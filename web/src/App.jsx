@@ -73,6 +73,14 @@ export default function App() {
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const settingsRef = useRef(null); // ➕ tambahkan useRef di import
 
+  // Mobile drawer hamburger state
+  const [isMenuOpen, setMenuOpen] = useState(false);
+
+  // Close mobile drawer menu on path change
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
   // Theme management
   const [theme, setTheme] = useState(() => localStorage.getItem('anomia_theme') || 'dark');
   const [accentIndex, setAccentIndex] = useState(() => {
@@ -197,7 +205,24 @@ export default function App() {
             <IconBack />
           </button>
         ) : (
-          <div style={{ width: 36 }}></div> // Spacer to keep logo centered
+          <>
+            <button
+              className={`hamburger-btn mobile-only ${isMenuOpen ? 'open' : ''}`}
+              onClick={() => {
+                navigator.vibrate?.(15);
+                setMenuOpen(!isMenuOpen);
+              }}
+              title="Menu"
+              aria-label="Menu"
+            >
+              <div className="hamburger-icon">
+                <span className="hamburger-bar"></span>
+                <span className="hamburger-bar"></span>
+                <span className="hamburger-bar"></span>
+              </div>
+            </button>
+            <div className="desktop-only" style={{ width: 36 }}></div>
+          </>
         )}
 
         {/* GANTI BAGIAN INI */}
@@ -231,17 +256,35 @@ export default function App() {
           <button className="top-bar-action" onClick={toggleTheme} title="Ganti Tema">
             <IconTheme dark={theme === 'dark'} />
           </button>
-          {user && (
-            <button className="top-bar-action mobile-only" onClick={() => { navigator.vibrate?.(15); navigate('/settings'); }} title="Pengaturan">
-              <IconSettings />
-            </button>
-          )}
         </div>
       </header>
 
+      {/* Sidebar Drawer Backdrop (Mobile only) */}
+      {isMenuOpen && (
+        <div className="sidebar-overlay mobile-only" onClick={() => setMenuOpen(false)}></div>
+      )}
+
       <div className="app-body">
-        {/* Left Sidebar (Desktop Only) */}
-        <aside className="sidebar">
+        {/* Left Sidebar (Desktop/Mobile Drawer) */}
+        <aside
+          className={`sidebar ${isMenuOpen ? 'open' : ''}`}
+          onClick={(e) => {
+            if (e.target.closest('a') || e.target.closest('button')) {
+              setMenuOpen(false);
+            }
+          }}
+        >
+          {/* Drawer Header (Mobile Only) */}
+          <div className="sidebar-drawer-header mobile-only">
+            <div className="drawer-logo">
+              <img src={anonLogo} alt="Anonimbuz" />
+              <span>Anonimbuz</span>
+            </div>
+            <button className="drawer-close-btn" onClick={() => setMenuOpen(false)} title="Tutup">
+              ✕
+            </button>
+          </div>
+
           <Link to="/" className={`sidebar-link ${location.pathname === '/' ? 'active' : ''}`}>
             <IconHome filled={location.pathname === '/'} />
             <span>Beranda</span>

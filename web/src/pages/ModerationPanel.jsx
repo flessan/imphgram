@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 
@@ -14,11 +14,41 @@ export default function ModerationPanel() {
     });
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
+    const [roleFilter, setRoleFilter] = useState('all');
+    const [sortField, setSortField] = useState('createdAt');
+    const [sortOrder, setSortOrder] = useState('desc');
+    const [currentPage, setCurrentPage] = useState(1);
+    const pageSize = 15;
+
+    // Selection state
+    const [selectedUsers, setSelectedUsers] = useState(new Set());
+
+    // Modals
     const [deleteModal, setDeleteModal] = useState({
         open: false,
         userId: null,
         username: null,
         confirmText: ''
+    });
+    const [bulkModal, setBulkModal] = useState({
+        open: false,
+        action: null, // 'delete' | 'ban' | 'role'
+        confirmText: '',
+        reason: '',
+        role: 'user'
+    });
+    const [banModal, setBanModal] = useState({
+        open: false,
+        userId: null,
+        username: null,
+        reason: ''
+    });
+    const [roleModal, setRoleModal] = useState({
+        open: false,
+        userId: null,
+        username: null,
+        currentRole: null,
+        newRole: 'user'
     });
 
     const navigate = useNavigate();
@@ -52,26 +82,161 @@ export default function ModerationPanel() {
 
     async function handleHardDelete() {
         const { userId, username, confirmText } = deleteModal;
-
         if (confirmText !== `DELETE ${username}`) {
             alert('Konfirmasi tidak cocok!');
             return;
         }
-
         try {
             await api.delete(`/moderation/user/${userId}/hard-delete`);
             alert(`User @${username} dan semua datanya telah dihapus permanen`);
             setDeleteModal({ open: false, userId: null, username: null, confirmText: '' });
+            setSelectedUsers(new Set());
             fetchAllData();
         } catch (e) {
             alert(e.response?.data?.error || 'Gagal hapus user');
         }
     }
 
-    const filteredUsers = allUsers.filter(user =>
-        user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (user.displayName && user.displayName.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
+    async function handleBulkAction() {
+        const { action, confirmText, reason, role } = bulkModal;
+        const userIds = Array.from(selectedUsers);
+        if (userIds.length === 0) return;
+
+        if (action === 'delete' && confirmText !== `DELETE ${userIds.length} USERS`) {
+            alert('Konfirmasi tidak cocok!');
+            return;
+        }
+
+        try {
+            if (action === 'delete') {
+                await api.post('/moderation/bulk-delete', { userIds });
+                alert(`${userIds.length} user berhasil dihapus permanen`);
+            } else if (action === 'ban') {
+                await api.post('/moderation/bulk-ban', { userIds, reason });
+                alert(`${userIds.length} user berhasil di-ban`);
+            } else if (action === 'role') {
+                await api.post('/moderation/bulk-role', { userIds, role });
+                alert(`${userIds.length} user rolenya diubah menjadi ${role.toUpperCase()}`);
+            }
+            setBulkModal({ open: false, action: null, confirmText: '', reason: '', role: 'user' });
+            setSelectedUsers(new Set());
+            fetchAllData();
+        } catch (e) {
+            alert(e.response?.data?.error || 'Gagal melakukan bulk action');
+        }
+    }
+
+    async function handleBan() {
+        const { userId, username, reason } = banModal;
+        if (!reason.trim()) {
+            alert('Alasan ban wajib diisi');
+            return;
+        }
+        try {
+            await api.post(`/moderation/user/${userId}/ban`, { reason });
+            alert(`User @${username} berhasil di-ban`);
+            setBanModal({ open: false, userId: null, username: null, reason: '' });
+            fetchAllData();
+        } catch (e) {
+            alert(e.response?.data?.error || 'Gagal ban user');
+        }
+    }
+
+    async function handleUnban(userId, username) {
+        if (!confirm(`Unban user @${username}?`)) return;
+        try {
+            await api.post(`/moderation/user/${userId}/unban`);
+            alert(`User @${username} berhasil di-unban`);
+            fetchAllData();
+        } catch (e) {
+            alert(e.response?.data?.error || 'Gagal unban user');
+        }
+    }
+
+    async function handleRoleChange() {
+        const { userId, username, newRole } = roleModal;
+        try {
+            await api.patch(`/moderation/user/${userId}/role`, { role: newRole });
+            alert(`Role @${username} diubah menjadi ${newRole.toUpperCase()}`);
+            setRoleModal({ open: false, userId: null, username: null, currentRole: null, newRole: 'user' });
+            fetchAllData();
+        } catch (e) {
+            alert(e.response?.data?.error || 'Gagal ubah role');
+        }
+    }
+
+    // Selection handlers
+    function toggleSelect(userId) {
+        setSelectedUsers(prev => {
+            const next = new Set(prev);
+            if (next.has(userId)) next.delete(userId);
+            else next.add(userId);
+            return next;
+        });
+    }
+
+    function toggleSelectAll(list) {
+        const allIds = list.map(u => u.id);
+        const allSelected = allIds.every(id => selectedUsers.has(id));
+        setSelectedUsers(prev => {
+            const next = new Set(prev);
+            if (allSelected) {
+                allIds.forEach(id => next.delete(id));
+            } else {
+                allIds.forEach(id => next.add(id));
+            }
+            return next;
+        });
+    }
+
+    function clearSelection() {
+        setSelectedUsers(new Set());
+    }
+
+    // Sorting
+    function handleSort(field) {
+        if (sortField === field) {
+            setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+        } else {
+            setSortField(field);
+            setSortOrder('asc');
+        }
+        setCurrentPage(1);
+    }
+
+    // Filtered + sorted + paginated users
+    const filteredUsers = useMemo(() => {
+        let list = allUsers.filter(user =>
+            user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (user.displayName && user.displayName.toLowerCase().includes(searchQuery.toLowerCase()))
+        );
+        if (roleFilter !== 'all') {
+            list = list.filter(u => u.role === roleFilter);
+        }
+        list = [...list].sort((a, b) => {
+            let aVal = a[sortField];
+            let bVal = b[sortField];
+            if (sortField === 'posts') {
+                aVal = a._count?.posts || 0;
+                bVal = b._count?.posts || 0;
+            }
+            if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
+            if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
+            return 0;
+        });
+        return list;
+    }, [allUsers, searchQuery, roleFilter, sortField, sortOrder]);
+
+    const totalPages = Math.ceil(filteredUsers.length / pageSize) || 1;
+    const paginatedUsers = filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+    const selectedCount = selectedUsers.size;
+    const allOnPageSelected = paginatedUsers.length > 0 && paginatedUsers.every(u => selectedUsers.has(u.id));
+
+    function SortIcon({ field }) {
+        if (sortField !== field) return <span style={{ opacity: 0.4, marginLeft: '4px' }}>↕</span>;
+        return <span style={{ marginLeft: '4px' }}>{sortOrder === 'asc' ? '▲' : '▼'}</span>;
+    }
 
     if (loading) {
         return <div className="center" style={{ padding: '40px' }}>Loading...</div>;
@@ -106,7 +271,7 @@ export default function ModerationPanel() {
                 ].map(tab => (
                     <button
                         key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
+                        onClick={() => { setActiveTab(tab.id); setSelectedUsers(new Set()); }}
                         style={{
                             padding: '10px 20px',
                             background: activeTab === tab.id ? 'var(--color-primary)' : 'transparent',
@@ -147,34 +312,120 @@ export default function ModerationPanel() {
             {/* All Users */}
             {activeTab === 'users' && (
                 <div className="card" style={{ padding: '20px' }}>
-                    <input
-                        type="text"
-                        placeholder="🔍 Search users..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        style={{
-                            width: '100%',
-                            padding: '12px',
+                    {/* Search + Filter Row */}
+                    <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
+                        <input
+                            type="text"
+                            placeholder="🔍 Search users..."
+                            value={searchQuery}
+                            onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                            style={{
+                                flex: 1, minWidth: '200px',
+                                padding: '12px',
+                                borderRadius: '8px',
+                                border: '1px solid var(--color-border)',
+                                background: 'var(--color-surface-2)'
+                            }}
+                        />
+                        <select
+                            value={roleFilter}
+                            onChange={(e) => { setRoleFilter(e.target.value); setCurrentPage(1); }}
+                            style={{
+                                padding: '12px',
+                                borderRadius: '8px',
+                                border: '1px solid var(--color-border)',
+                                background: 'var(--color-surface-2)',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            <option value="all">All Roles</option>
+                            <option value="user">User</option>
+                            <option value="mod">Mod</option>
+                            <option value="dev">Dev</option>
+                        </select>
+                    </div>
+
+                    {/* Bulk Action Toolbar */}
+                    {selectedCount > 0 && (
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px',
+                            padding: '12px 16px',
+                            marginBottom: '16px',
+                            background: 'var(--color-surface-2)',
                             borderRadius: '8px',
                             border: '1px solid var(--color-border)',
-                            background: 'var(--color-surface-2)',
-                            marginBottom: '16px'
-                        }}
-                    />
+                            flexWrap: 'wrap'
+                        }}>
+                            <strong style={{ fontSize: '14px' }}>
+                                ✅ {selectedCount} user dipilih
+                            </strong>
+                            <button
+                                onClick={() => setBulkModal({ open: true, action: 'ban', confirmText: '', reason: '', role: 'user' })}
+                                style={bulkBtnStyle('var(--color-warning)')}
+                            >
+                                🚫 Bulk Ban
+                            </button>
+                            <button
+                                onClick={() => setBulkModal({ open: true, action: 'role', confirmText: '', reason: '', role: 'user' })}
+                                style={bulkBtnStyle('var(--color-accent)')}
+                            >
+                                🎭 Bulk Change Role
+                            </button>
+                            <button
+                                onClick={() => setBulkModal({ open: true, action: 'delete', confirmText: '', reason: '', role: 'user' })}
+                                style={bulkBtnStyle('var(--color-danger)')}
+                            >
+                                🗑️ Bulk Delete
+                            </button>
+                            <button onClick={clearSelection} className="profile-btn" style={{ padding: '6px 12px', fontSize: '12px' }}>
+                                Clear Selection
+                            </button>
+                        </div>
+                    )}
+
                     <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-                            <thead>
+                            <thead style={{ position: 'sticky', top: 0, background: 'var(--color-surface)', zIndex: 1 }}>
                                 <tr style={{ borderBottom: '2px solid var(--color-border)' }}>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Username</th>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Role</th>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Posts</th>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Joined</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', width: '40px' }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={allOnPageSelected}
+                                            onChange={() => toggleSelectAll(paginatedUsers)}
+                                            style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                                        />
+                                    </th>
+                                    <th style={{ padding: '12px', textAlign: 'left', cursor: 'pointer' }} onClick={() => handleSort('username')}>
+                                        Username <SortIcon field="username" />
+                                    </th>
+                                    <th style={{ padding: '12px', textAlign: 'left', cursor: 'pointer' }} onClick={() => handleSort('role')}>
+                                        Role <SortIcon field="role" />
+                                    </th>
+                                    <th style={{ padding: '12px', textAlign: 'left', cursor: 'pointer' }} onClick={() => handleSort('posts')}>
+                                        Posts <SortIcon field="posts" />
+                                    </th>
+                                    <th style={{ padding: '12px', textAlign: 'left', cursor: 'pointer' }} onClick={() => handleSort('createdAt')}>
+                                        Joined <SortIcon field="createdAt" />
+                                    </th>
                                     <th style={{ padding: '12px', textAlign: 'left' }}>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredUsers.map(user => (
-                                    <tr key={user.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
+                                {paginatedUsers.map(user => (
+                                    <tr key={user.id} style={{
+                                        borderBottom: '1px solid var(--color-border)',
+                                        background: selectedUsers.has(user.id) ? 'var(--color-surface-2)' : 'transparent'
+                                    }}>
+                                        <td style={{ padding: '12px' }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedUsers.has(user.id)}
+                                                onChange={() => toggleSelect(user.id)}
+                                                style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                                            />
+                                        </td>
                                         <td style={{ padding: '12px' }}>
                                             <div style={{ fontWeight: '600' }}>@{user.username}</div>
                                             {user.displayName && (
@@ -191,7 +442,7 @@ export default function ModerationPanel() {
                                                 fontWeight: '700',
                                                 background: user.role === 'dev' ? 'var(--color-dev)' :
                                                     user.role === 'mod' ? 'var(--color-accent)' : 'var(--color-surface-2)',
-                                                color: 'white'
+                                                color: user.role === 'user' ? 'var(--color-text)' : 'white'
                                             }}>
                                                 {user.role.toUpperCase()}
                                             </span>
@@ -201,41 +452,105 @@ export default function ModerationPanel() {
                                             {new Date(user.createdAt).toLocaleDateString()}
                                         </td>
                                         <td style={{ padding: '12px' }}>
-                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                                 <button
                                                     onClick={() => navigate(`/u/${user.username}`)}
                                                     className="profile-btn"
-                                                    style={{ padding: '4px 12px', fontSize: '12px' }}
+                                                    style={{ padding: '4px 10px', fontSize: '12px' }}
                                                 >
                                                     👁️ View
                                                 </button>
-                                                {user.role !== 'dev' && user.role !== 'mod' && (
+                                                {user.role !== 'dev' && (
                                                     <button
-                                                        onClick={() => setDeleteModal({
+                                                        onClick={() => setRoleModal({
                                                             open: true,
                                                             userId: user.id,
                                                             username: user.username,
-                                                            confirmText: ''
+                                                            currentRole: user.role,
+                                                            newRole: user.role === 'mod' ? 'user' : 'mod'
                                                         })}
                                                         style={{
-                                                            padding: '4px 12px',
-                                                            fontSize: '12px',
-                                                            background: 'var(--color-danger)',
-                                                            color: 'white',
-                                                            border: 'none',
-                                                            borderRadius: '6px',
-                                                            cursor: 'pointer'
+                                                            padding: '4px 10px', fontSize: '12px',
+                                                            background: 'var(--color-accent)', color: 'white',
+                                                            border: 'none', borderRadius: '6px', cursor: 'pointer'
                                                         }}
                                                     >
-                                                        🗑️ Delete
+                                                        🎭 Role
                                                     </button>
+                                                )}
+                                                {user.role !== 'dev' && user.role !== 'mod' && (
+                                                    <>
+                                                        <button
+                                                            onClick={() => setBanModal({
+                                                                open: true,
+                                                                userId: user.id,
+                                                                username: user.username,
+                                                                reason: ''
+                                                            })}
+                                                            style={{
+                                                                padding: '4px 10px', fontSize: '12px',
+                                                                background: 'var(--color-warning)', color: 'white',
+                                                                border: 'none', borderRadius: '6px', cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            🚫 Ban
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setDeleteModal({
+                                                                open: true,
+                                                                userId: user.id,
+                                                                username: user.username,
+                                                                confirmText: ''
+                                                            })}
+                                                            style={{
+                                                                padding: '4px 10px', fontSize: '12px',
+                                                                background: 'var(--color-danger)', color: 'white',
+                                                                border: 'none', borderRadius: '6px', cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            🗑️ Delete
+                                                        </button>
+                                                    </>
                                                 )}
                                             </div>
                                         </td>
                                     </tr>
                                 ))}
+                                {paginatedUsers.length === 0 && (
+                                    <tr>
+                                        <td colSpan="6" style={{ padding: '24px', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
+                                            Tidak ada user ditemukan
+                                        </td>
+                                    </tr>
+                                )}
                             </tbody>
                         </table>
+                    </div>
+
+                    {/* Pagination */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '8px' }}>
+                        <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                            Menampilkan {paginatedUsers.length} dari {filteredUsers.length} user
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                disabled={currentPage === 1}
+                                style={pageBtnStyle(currentPage === 1)}
+                            >
+                                ◀ Prev
+                            </button>
+                            <span style={{ padding: '6px 12px', fontSize: '13px' }}>
+                                Hal {currentPage} / {totalPages}
+                            </span>
+                            <button
+                                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                disabled={currentPage === totalPages}
+                                style={pageBtnStyle(currentPage === totalPages)}
+                            >
+                                Next ▶
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -247,143 +562,388 @@ export default function ModerationPanel() {
                     {bannedUsers.length === 0 ? (
                         <p style={{ color: 'var(--color-text-secondary)' }}>Tidak ada user yang di-ban</p>
                     ) : (
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-                            <thead>
-                                <tr style={{ borderBottom: '2px solid var(--color-border)' }}>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Username</th>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Posts</th>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Banned At</th>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Reason</th>
-                                    <th style={{ padding: '12px', textAlign: 'left' }}>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {bannedUsers.map(user => (
-                                    <tr key={user.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                                        <td style={{ padding: '12px' }}>@{user.username}</td>
-                                        <td style={{ padding: '12px' }}>{user._count?.posts || 0}</td>
-                                        <td style={{ padding: '12px' }}>
-                                            {new Date(user.bannedAt).toLocaleString()}
-                                        </td>
-                                        <td style={{ padding: '12px', maxWidth: '300px' }}>
-                                            {user.banReason || '-'}
-                                        </td>
-                                        <td style={{ padding: '12px' }}>
-                                            <button
-                                                onClick={() => setDeleteModal({
-                                                    open: true,
-                                                    userId: user.id,
-                                                    username: user.username,
-                                                    confirmText: ''
-                                                })}
-                                                style={{
-                                                    padding: '6px 12px',
-                                                    background: 'var(--color-danger)',
-                                                    color: 'white',
-                                                    border: 'none',
-                                                    borderRadius: '6px',
-                                                    cursor: 'pointer',
-                                                    fontSize: '12px'
-                                                }}
-                                            >
-                                                🗑️ Hard Delete
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                        <>
+                            {selectedCount > 0 && (
+                                <div style={{
+                                    display: 'flex', alignItems: 'center', gap: '12px',
+                                    padding: '12px 16px', marginBottom: '16px',
+                                    background: 'var(--color-surface-2)', borderRadius: '8px',
+                                    border: '1px solid var(--color-border)', flexWrap: 'wrap'
+                                }}>
+                                    <strong style={{ fontSize: '14px' }}>✅ {selectedCount} user dipilih</strong>
+                                    <button
+                                        onClick={() => setBulkModal({ open: true, action: 'delete', confirmText: '', reason: '', role: 'user' })}
+                                        style={bulkBtnStyle('var(--color-danger)')}
+                                    >
+                                        🗑️ Bulk Hard Delete
+                                    </button>
+                                    <button onClick={clearSelection} className="profile-btn" style={{ padding: '6px 12px', fontSize: '12px' }}>
+                                        Clear Selection
+                                    </button>
+                                </div>
+                            )}
+                            <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+                                    <thead style={{ position: 'sticky', top: 0, background: 'var(--color-surface)', zIndex: 1 }}>
+                                        <tr style={{ borderBottom: '2px solid var(--color-border)' }}>
+                                            <th style={{ padding: '12px', textAlign: 'left', width: '40px' }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={bannedUsers.length > 0 && bannedUsers.every(u => selectedUsers.has(u.id))}
+                                                    onChange={() => toggleSelectAll(bannedUsers)}
+                                                    style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                                                />
+                                            </th>
+                                            <th style={{ padding: '12px', textAlign: 'left' }}>Username</th>
+                                            <th style={{ padding: '12px', textAlign: 'left' }}>Posts</th>
+                                            <th style={{ padding: '12px', textAlign: 'left' }}>Banned At</th>
+                                            <th style={{ padding: '12px', textAlign: 'left' }}>Reason</th>
+                                            <th style={{ padding: '12px', textAlign: 'left' }}>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {bannedUsers.map(user => (
+                                            <tr key={user.id} style={{
+                                                borderBottom: '1px solid var(--color-border)',
+                                                background: selectedUsers.has(user.id) ? 'var(--color-surface-2)' : 'transparent'
+                                            }}>
+                                                <td style={{ padding: '12px' }}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedUsers.has(user.id)}
+                                                        onChange={() => toggleSelect(user.id)}
+                                                        style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                                                    />
+                                                </td>
+                                                <td style={{ padding: '12px' }}>@{user.username}</td>
+                                                <td style={{ padding: '12px' }}>{user._count?.posts || 0}</td>
+                                                <td style={{ padding: '12px' }}>
+                                                    {new Date(user.bannedAt).toLocaleString()}
+                                                </td>
+                                                <td style={{ padding: '12px', maxWidth: '300px' }}>
+                                                    {user.banReason || '-'}
+                                                </td>
+                                                <td style={{ padding: '12px' }}>
+                                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                                        <button
+                                                            onClick={() => handleUnban(user.id, user.username)}
+                                                            style={{
+                                                                padding: '6px 12px',
+                                                                background: 'var(--color-success)', color: 'white',
+                                                                border: 'none', borderRadius: '6px',
+                                                                cursor: 'pointer', fontSize: '12px'
+                                                            }}
+                                                        >
+                                                            ✅ Unban
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setDeleteModal({
+                                                                open: true,
+                                                                userId: user.id,
+                                                                username: user.username,
+                                                                confirmText: ''
+                                                            })}
+                                                            style={{
+                                                                padding: '6px 12px',
+                                                                background: 'var(--color-danger)', color: 'white',
+                                                                border: 'none', borderRadius: '6px',
+                                                                cursor: 'pointer', fontSize: '12px'
+                                                            }}
+                                                        >
+                                                            🗑️ Hard Delete
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     )}
                 </div>
             )}
 
             {/* Delete Confirmation Modal */}
             {deleteModal.open && (
-                <div style={{
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background: 'rgba(0,0,0,0.8)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 9999
-                }}>
-                    <div style={{
-                        background: 'var(--color-surface)',
-                        padding: '24px',
-                        borderRadius: '12px',
-                        maxWidth: '500px',
-                        width: '90%'
-                    }}>
-                        <h2 style={{ color: 'var(--color-danger)', marginBottom: '16px' }}>
-                            ⚠️ Hard Delete User
-                        </h2>
-                        <p style={{ marginBottom: '16px', lineHeight: '1.6' }}>
-                            Anda akan menghapus <strong>PERMANEN</strong> user <strong>@{deleteModal.username}</strong> dan SEMUA datanya:
-                        </p>
-                        <ul style={{ marginBottom: '16px', paddingLeft: '20px', color: 'var(--color-text-secondary)' }}>
-                            <li>Semua posts</li>
-                            <li>Semua comments</li>
-                            <li>Semua likes & reactions</li>
-                            <li>Semua bookmarks</li>
-                            <li>Semua follows</li>
-                            <li>Semua notifications</li>
-                        </ul>
-                        <p style={{ marginBottom: '16px', color: 'var(--color-danger)', fontWeight: '600' }}>
-                            ⚠️ Tindakan ini TIDAK BISA di-undo!
-                        </p>
+                <ModalWrapper>
+                    <h2 style={{ color: 'var(--color-danger)', marginBottom: '16px' }}>
+                        ⚠️ Hard Delete User
+                    </h2>
+                    <p style={{ marginBottom: '16px', lineHeight: '1.6' }}>
+                        Anda akan menghapus <strong>PERMANEN</strong> user <strong>@{deleteModal.username}</strong> dan SEMUA datanya:
+                    </p>
+                    <ul style={{ marginBottom: '16px', paddingLeft: '20px', color: 'var(--color-text-secondary)' }}>
+                        <li>Semua posts</li>
+                        <li>Semua comments</li>
+                        <li>Semua likes & reactions</li>
+                        <li>Semua bookmarks</li>
+                        <li>Semua follows</li>
+                        <li>Semua notifications</li>
+                    </ul>
+                    <p style={{ marginBottom: '16px', color: 'var(--color-danger)', fontWeight: '600' }}>
+                        ⚠️ Tindakan ini TIDAK BISA di-undo!
+                    </p>
+                    <div style={{ marginBottom: '16px' }}>
+                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
+                            Ketik <code style={{ background: 'var(--color-surface-2)', padding: '2px 6px', borderRadius: '4px' }}>DELETE {deleteModal.username}</code> untuk konfirmasi:
+                        </label>
+                        <input
+                            type="text"
+                            value={deleteModal.confirmText}
+                            onChange={(e) => setDeleteModal({ ...deleteModal, confirmText: e.target.value })}
+                            placeholder={`DELETE ${deleteModal.username}`}
+                            style={inputStyle}
+                        />
+                    </div>
+                    <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                        <button onClick={() => setDeleteModal({ open: false, userId: null, username: null, confirmText: '' })} className="profile-btn">
+                            Batal
+                        </button>
+                        <button
+                            onClick={handleHardDelete}
+                            disabled={deleteModal.confirmText !== `DELETE ${deleteModal.username}`}
+                            style={dangerBtnStyle(deleteModal.confirmText === `DELETE ${deleteModal.username}`)}
+                        >
+                            🗑️ Hapus Permanen
+                        </button>
+                    </div>
+                </ModalWrapper>
+            )}
+
+            {/* Ban Modal */}
+            {banModal.open && (
+                <ModalWrapper>
+                    <h2 style={{ color: 'var(--color-warning)', marginBottom: '16px' }}>🚫 Ban User</h2>
+                    <p style={{ marginBottom: '16px' }}>
+                        Ban user <strong>@{banModal.username}</strong>? User tidak bisa login/membuat post sampai di-unban.
+                    </p>
+                    <div style={{ marginBottom: '16px' }}>
+                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>Alasan Ban:</label>
+                        <textarea
+                            value={banModal.reason}
+                            onChange={(e) => setBanModal({ ...banModal, reason: e.target.value })}
+                            placeholder="Tulis alasan ban..."
+                            rows={4}
+                            style={{ ...inputStyle, resize: 'vertical' }}
+                        />
+                    </div>
+                    <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                        <button onClick={() => setBanModal({ open: false, userId: null, username: null, reason: '' })} className="profile-btn">
+                            Batal
+                        </button>
+                        <button
+                            onClick={handleBan}
+                            disabled={!banModal.reason.trim()}
+                            style={{
+                                padding: '8px 16px',
+                                background: banModal.reason.trim() ? 'var(--color-warning)' : 'var(--color-surface-2)',
+                                color: banModal.reason.trim() ? 'white' : 'var(--color-text-secondary)',
+                                border: 'none', borderRadius: '6px',
+                                cursor: banModal.reason.trim() ? 'pointer' : 'not-allowed',
+                                fontWeight: '600'
+                            }}
+                        >
+                            🚫 Ban User
+                        </button>
+                    </div>
+                </ModalWrapper>
+            )}
+
+            {/* Role Change Modal */}
+            {roleModal.open && (
+                <ModalWrapper>
+                    <h2 style={{ marginBottom: '16px' }}>🎭 Ubah Role User</h2>
+                    <p style={{ marginBottom: '16px' }}>
+                        Ubah role <strong>@{roleModal.username}</strong> (current: <strong>{roleModal.currentRole?.toUpperCase()}</strong>)
+                    </p>
+                    <div style={{ marginBottom: '16px' }}>
+                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>Role Baru:</label>
+                        <select
+                            value={roleModal.newRole}
+                            onChange={(e) => setRoleModal({ ...roleModal, newRole: e.target.value })}
+                            style={inputStyle}
+                        >
+                            <option value="user">USER</option>
+                            <option value="mod">MOD</option>
+                        </select>
+                    </div>
+                    <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                        <button onClick={() => setRoleModal({ open: false, userId: null, username: null, currentRole: null, newRole: 'user' })} className="profile-btn">
+                            Batal
+                        </button>
+                        <button
+                            onClick={handleRoleChange}
+                            style={{
+                                padding: '8px 16px',
+                                background: 'var(--color-accent)', color: 'white',
+                                border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600'
+                            }}
+                        >
+                            🎭 Update Role
+                        </button>
+                    </div>
+                </ModalWrapper>
+            )}
+
+            {/* Bulk Action Modal */}
+            {bulkModal.open && (
+                <ModalWrapper>
+                    <h2 style={{ color: bulkModal.action === 'delete' ? 'var(--color-danger)' : bulkModal.action === 'ban' ? 'var(--color-warning)' : 'var(--color-accent)', marginBottom: '16px' }}>
+                        {bulkModal.action === 'delete' && '🗑️ Bulk Hard Delete'}
+                        {bulkModal.action === 'ban' && '🚫 Bulk Ban'}
+                        {bulkModal.action === 'role' && '🎭 Bulk Change Role'}
+                    </h2>
+                    <p style={{ marginBottom: '16px' }}>
+                        Tindakan ini akan mempengaruhi <strong>{selectedCount} user</strong> terpilih.
+                    </p>
+
+                    {bulkModal.action === 'ban' && (
                         <div style={{ marginBottom: '16px' }}>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
-                                Ketik <code style={{ background: 'var(--color-surface-2)', padding: '2px 6px', borderRadius: '4px' }}>DELETE {deleteModal.username}</code> untuk konfirmasi:
-                            </label>
-                            <input
-                                type="text"
-                                value={deleteModal.confirmText}
-                                onChange={(e) => setDeleteModal({ ...deleteModal, confirmText: e.target.value })}
-                                placeholder={`DELETE ${deleteModal.username}`}
-                                style={{
-                                    width: '100%',
-                                    padding: '12px',
-                                    borderRadius: '8px',
-                                    border: '1px solid var(--color-border)',
-                                    background: 'var(--color-surface-2)',
-                                    fontFamily: 'monospace'
-                                }}
+                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>Alasan Ban:</label>
+                            <textarea
+                                value={bulkModal.reason}
+                                onChange={(e) => setBulkModal({ ...bulkModal, reason: e.target.value })}
+                                placeholder="Tulis alasan ban..."
+                                rows={3}
+                                style={{ ...inputStyle, resize: 'vertical' }}
                             />
                         </div>
-                        <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-                            <button
-                                onClick={() => setDeleteModal({ open: false, userId: null, username: null, confirmText: '' })}
-                                className="profile-btn"
+                    )}
+
+                    {bulkModal.action === 'role' && (
+                        <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>Role Baru:</label>
+                            <select
+                                value={bulkModal.role}
+                                onChange={(e) => setBulkModal({ ...bulkModal, role: e.target.value })}
+                                style={inputStyle}
                             >
-                                Batal
-                            </button>
-                            <button
-                                onClick={handleHardDelete}
-                                disabled={deleteModal.confirmText !== `DELETE ${deleteModal.username}`}
-                                style={{
-                                    padding: '8px 16px',
-                                    background: deleteModal.confirmText === `DELETE ${deleteModal.username}`
-                                        ? 'var(--color-danger)'
-                                        : 'var(--color-surface-2)',
-                                    color: deleteModal.confirmText === `DELETE ${deleteModal.username}`
-                                        ? 'white'
-                                        : 'var(--color-text-secondary)',
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    cursor: deleteModal.confirmText === `DELETE ${deleteModal.username}` ? 'pointer' : 'not-allowed',
-                                    fontWeight: '600'
-                                }}
-                            >
-                                🗑️ Hapus Permanen
-                            </button>
+                                <option value="user">USER</option>
+                                <option value="mod">MOD</option>
+                            </select>
                         </div>
+                    )}
+
+                    {bulkModal.action === 'delete' && (
+                        <>
+                            <ul style={{ marginBottom: '16px', paddingLeft: '20px', color: 'var(--color-text-secondary)' }}>
+                                <li>Semua posts, comments, likes, bookmarks</li>
+                                <li>Semua follows & notifications</li>
+                                <li>Akun secara permanen dihapus</li>
+                            </ul>
+                            <p style={{ marginBottom: '16px', color: 'var(--color-danger)', fontWeight: '600' }}>
+                                ⚠️ Tindakan ini TIDAK BISA di-undo!
+                            </p>
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
+                                    Ketik <code style={{ background: 'var(--color-surface-2)', padding: '2px 6px', borderRadius: '4px' }}>DELETE {selectedCount} USERS</code> untuk konfirmasi:
+                                </label>
+                                <input
+                                    type="text"
+                                    value={bulkModal.confirmText}
+                                    onChange={(e) => setBulkModal({ ...bulkModal, confirmText: e.target.value })}
+                                    placeholder={`DELETE ${selectedCount} USERS`}
+                                    style={{ ...inputStyle, fontFamily: 'monospace' }}
+                                />
+                            </div>
+                        </>
+                    )}
+
+                    <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                        <button onClick={() => setBulkModal({ open: false, action: null, confirmText: '', reason: '', role: 'user' })} className="profile-btn">
+                            Batal
+                        </button>
+                        <button
+                            onClick={handleBulkAction}
+                            disabled={
+                                (bulkModal.action === 'delete' && bulkModal.confirmText !== `DELETE ${selectedCount} USERS`) ||
+                                (bulkModal.action === 'ban' && !bulkModal.reason.trim())
+                            }
+                            style={dangerBtnStyle(
+                                !((bulkModal.action === 'delete' && bulkModal.confirmText !== `DELETE ${selectedCount} USERS`) ||
+                                    (bulkModal.action === 'ban' && !bulkModal.reason.trim())),
+                                bulkModal.action === 'ban' ? 'var(--color-warning)' : bulkModal.action === 'role' ? 'var(--color-accent)' : 'var(--color-danger)'
+                            )}
+                        >
+                            {bulkModal.action === 'delete' && '🗑️ Hapus Permanen'}
+                            {bulkModal.action === 'ban' && '🚫 Ban Sekarang'}
+                            {bulkModal.action === 'role' && '🎭 Update Role'}
+                        </button>
                     </div>
-                </div>
+                </ModalWrapper>
             )}
         </div>
     );
+}
+
+/* ---------- Helper components & styles ---------- */
+
+function ModalWrapper({ children }) {
+    return (
+        <div style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            background: 'rgba(0,0,0,0.8)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 9999, padding: '16px'
+        }}>
+            <div style={{
+                background: 'var(--color-surface)',
+                padding: '24px',
+                borderRadius: '12px',
+                maxWidth: '500px',
+                width: '100%',
+                maxHeight: '90vh',
+                overflowY: 'auto'
+            }}>
+                {children}
+            </div>
+        </div>
+    );
+}
+
+const inputStyle = {
+    width: '100%',
+    padding: '12px',
+    borderRadius: '8px',
+    border: '1px solid var(--color-border)',
+    background: 'var(--color-surface-2)',
+    boxSizing: 'border-box'
+};
+
+function bulkBtnStyle(bg) {
+    return {
+        padding: '6px 12px',
+        fontSize: '12px',
+        background: bg,
+        color: 'white',
+        border: 'none',
+        borderRadius: '6px',
+        cursor: 'pointer',
+        fontWeight: '600'
+    };
+}
+
+function pageBtnStyle(disabled) {
+    return {
+        padding: '6px 12px',
+        fontSize: '13px',
+        background: disabled ? 'var(--color-surface-2)' : 'var(--color-primary)',
+        color: disabled ? 'var(--color-text-secondary)' : 'white',
+        border: 'none',
+        borderRadius: '6px',
+        cursor: disabled ? 'not-allowed' : 'pointer'
+    };
+}
+
+function dangerBtnStyle(enabled, bg = 'var(--color-danger)') {
+    return {
+        padding: '8px 16px',
+        background: enabled ? bg : 'var(--color-surface-2)',
+        color: enabled ? 'white' : 'var(--color-text-secondary)',
+        border: 'none',
+        borderRadius: '6px',
+        cursor: enabled ? 'pointer' : 'not-allowed',
+        fontWeight: '600'
+    };
 }
