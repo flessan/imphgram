@@ -1,6 +1,9 @@
 // functions/api/routes/posts.js
 import { Hono } from 'hono';
 import { authRequired, authOptional } from '../middleware/auth.js';
+import { timeOnPageCheck } from '../middleware/timeOnPageCheck.js';
+import { ipReputationCheck } from '../middleware/ipReputationCheck.js';
+import { deviceFingerprintCheck } from '../middleware/deviceFingerprintCheck.js';
 
 const postsApp = new Hono();
 
@@ -205,7 +208,7 @@ function getPostIncludes() {
 }
 
 // POST /posts - Buat post baru
-postsApp.post('/', authRequired, async (c) => {
+postsApp.post('/', authRequired, timeOnPageCheck, ipReputationCheck, deviceFingerprintCheck, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
     const bodyData = await c.req.json().catch(() => ({}));

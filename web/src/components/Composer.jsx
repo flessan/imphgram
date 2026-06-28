@@ -4,6 +4,8 @@ import api from '../api';
 import { useAuth } from '../auth.jsx';
 import GifPicker from './GifPicker.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
+import useFormTimer from '../hooks/useFormTimer';
+import { getFingerprint } from '../utils/fingerprint';
 
 const CATEGORIES = ['genre', 'character', 'artist', 'group', 'language', 'format'];
 
@@ -39,6 +41,7 @@ export function CreatePostBar() {
 export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   const { user } = useAuth();
   const textareaRef = useRef(null);
+  const { getElapsedMs } = useFormTimer();
 
   const DRAFT_KEY = useMemo(() => `anonimbuz_draft_${user?.id || 'guest'}`, [user?.id]);
 
@@ -153,12 +156,17 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
         };
       }
 
+      const elapsed = getElapsedMs();
+      const deviceId = await getFingerprint();
+
       const res = await api.post('/posts', {
         content: content.trim(),
         embedUrl: embedUrl || undefined,
         tags: tags,
         turnstileToken,
-        poll: pollData
+        poll: pollData,
+        _ft: elapsed,
+        _did: deviceId
       });
 
       window.dispatchEvent(new CustomEvent('new-post-created', {

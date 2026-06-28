@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import useFormTimer from '../hooks/useFormTimer';
+import { getFingerprint } from '../utils/fingerprint';
 
 export default function Login() {
   const { login } = useAuth();
@@ -10,6 +12,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const { getElapsedMs } = useFormTimer();
 
   useEffect(() => {
     const errorParam = searchParams.get('error');
@@ -23,8 +26,14 @@ export default function Login() {
     setErr('');
     setBusy(true);
     try {
-      await login(username, password);
-      navigate('/');
+      const elapsed = getElapsedMs();
+      const deviceId = await getFingerprint();
+      const res = await login(username, password, elapsed, deviceId);
+      if (res.success) {
+        navigate('/');
+      } else {
+        setErr(res.error || 'Gagal login');
+      }
     } catch (e) {
       setErr(e.response?.data?.error || 'Gagal login');
     } finally {

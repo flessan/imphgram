@@ -3,6 +3,8 @@ import { Routes, Route, Link, Navigate, useNavigate, useLocation } from 'react-r
 import { useAuth } from './auth.jsx';
 import anonLogo from './assets/images/anon.svg';
 import { ComposerModal } from './components/Composer.jsx';
+import { initFingerprint } from './utils/fingerprint';
+import ModerationPanel from './pages/ModerationPanel.jsx';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import {
@@ -108,6 +110,10 @@ export default function App() {
     };
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  useEffect(() => {
+    initFingerprint();
   }, []);
 
   const handleInstallPWA = async () => {
@@ -321,13 +327,14 @@ export default function App() {
               <Route path="/p/:id" element={<PostDetail />} />
               <Route path="/tag/:slug" element={<TagPage />} />
               <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
-              <Route path="/admin" element={<RequireAuth><AdminPanel /></RequireAuth>} />
+              <Route path="/admin" element={<RequireAuth><ModerationPanel /></RequireAuth>} />
+              <Route path="/moderation" element={<RequireAuth><ModerationPanel /></RequireAuth>} />
               <Route path="/bookmarks" element={<RequireAuth><Bookmarks /></RequireAuth>} />
               <Route path="/settings/blocked" element={<RequireAuth><BlockedUsers /></RequireAuth>} />
               <Route path="/about" element={<About />} />
               <Route path="/settings" element={<RequireAuth><Settings theme={theme} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS} onOpenShortcuts={() => setShowShortcutsModal(true)} /></RequireAuth>} />
               <Route path="/embed/:id" element={<EmbedPost />} />
-              <Route path="*" element={<div className="center">404 - Halaman Tidak Ditemukan</div>} />
+              <Route path="*" element={<div className="center">404 - Halaman Tidak Ditemukan Nich, Untuk Kembali Klik Beranda</div>} />
             </Routes>
           </Suspense>
         </main>

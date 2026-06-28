@@ -3,6 +3,9 @@ import { Hono } from 'hono';
 import { sign } from 'hono/jwt';
 import { hashPassword as hashPasswordHelper, verifyPassword, needsPasswordUpgrade, upgradePasswordHash } from '../utils/password.js';
 import { authRequired } from '../middleware/auth.js';
+import { timeOnPageCheck } from '../middleware/timeOnPageCheck.js';
+import { ipReputationCheck } from '../middleware/ipReputationCheck.js';
+import { deviceFingerprintCheck } from '../middleware/deviceFingerprintCheck.js';
 
 const authApp = new Hono();
 
@@ -28,7 +31,7 @@ function userToPublicJSON(user) {
 }
 
 // Register
-authApp.post('/register', async (c) => {
+authApp.post('/register', timeOnPageCheck, ipReputationCheck, deviceFingerprintCheck, async (c) => {
     const prisma = c.get('prisma');
 
     try {
@@ -113,7 +116,7 @@ authApp.post('/register', async (c) => {
 });
 
 // Login
-authApp.post('/login', async (c) => {
+authApp.post('/login', timeOnPageCheck, ipReputationCheck, deviceFingerprintCheck, async (c) => {
     const prisma = c.get('prisma');
 
     try {

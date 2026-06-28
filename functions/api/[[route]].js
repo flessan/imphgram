@@ -8,6 +8,7 @@ import { PrismaClient } from '@prisma/client';
 // Import middleware dan routes
 import { securityMiddleware } from './middleware/security.js';
 import { rateLimiter } from './middleware/rateLimiter.js';
+import { requireCloudflare } from './middleware/requireCloudflare.js';
 import authRoutes from './routes/auth.js';
 import postRoutes from './routes/posts.js';
 import userRoutes from './routes/users.js';
@@ -18,14 +19,26 @@ import notificationRoutes from './routes/notifications.js';
 import bookmarksRoutes from './routes/bookmarks.js';
 import blocksRoutes from './routes/blocks.js';
 import embedsRoutes from './routes/embeds.js';
+import adminRoutes from './routes/admin.js';
+import moderationApp from './routes/moderation.js';
 
 // ✅ 1. BUAT APP INSTANCE DULU
 const app = new Hono().basePath('/api');
 
-// ✅ 2. TERAPKAN MIDDLEWARE
+// ✅ 2. TERAPKAN MIDDLEWARE (URUTAN PENTING!)
 securityMiddleware(app);
-app.use('*', rateLimiter({ windowMs: 60 * 1000, maxRequests: 100 })); // Global rate limit
-app.use('/api/auth/*', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 15 })); // Stricter auth rate limit
+
+// ✅ Comment out ipBanCheck DULU untuk test
+// import { ipBanCheck } from './middleware/ipBanCheck.js';
+// app.use('*', ipBanCheck);
+
+app.use('*', requireCloudflare);
+
+// ✅ Global rate limiter (pakai path tanpa /api karena sudah ada basePath)
+app.use('*', rateLimiter({ windowMs: 60 * 1000, maxRequests: 100 }));
+
+// ✅ Stricter auth rate limit (FIX: hapus /api)
+app.use('/auth/*', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 15 }));
 
 // ✅ 3. DATABASE CONNECTION MIDDLEWARE
 app.use('*', async (c, next) => {
@@ -46,7 +59,7 @@ app.use('*', async (c, next) => {
   }
 });
 
-// ✅ 4. MOUNT SEMUA ROUTES (setelah app dibuat)
+// ✅ 4. MOUNT SEMUA ROUTES (path tanpa /api karena sudah ada basePath)
 app.route('/auth', authRoutes);
 app.route('/posts', postRoutes);
 app.route('/users', userRoutes);
@@ -54,10 +67,12 @@ app.route('/comments', commentRoutes);
 app.route('/tags', tagRoutes);
 app.route('/notifications', notificationRoutes);
 app.route('/feed', feedRoutes);
-app.route('/', bookmarksRoutes);  // Untuk POST/DELETE /posts/:id/bookmark
-app.route('/bookmarks', bookmarksRoutes);  // Untuk GET /bookmarks
+app.route('/', bookmarksRoutes);
+app.route('/bookmarks', bookmarksRoutes);
 app.route('/blocks', blocksRoutes);
 app.route('/embeds', embedsRoutes);
+app.route('/admin', adminRoutes);
+app.route('/moderation', moderationApp);
 
 // ✅ 5. EXPORT HANDLER
 export const onRequest = handle(app);

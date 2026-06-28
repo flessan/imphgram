@@ -57,10 +57,20 @@ model User {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  // Ban system
+  isBanned         Boolean   @default(false)
+  bannedAt         DateTime?
+  bannedBy         String?
+  bannedById       String?   @db.VarChar(36)
+  bannedByUser     User?     @relation("ModeratorActions", fields: [bannedById], references: [id], onDelete: SetNull)
+  moderatorActions User[]    @relation("ModeratorActions")
+  banReason        String?   @db.Text
+  bannedIp         String?   @db.VarChar(45)
+
   // Streaks
-  currentStreak  Int      @default(0)
-  longestStreak  Int      @default(0)
-  lastPostDate   DateTime?
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastPostDate  DateTime?
 
   // Relations
   posts      Post[]    @relation("UserPosts")
@@ -85,6 +95,7 @@ model User {
 
   pollVotes PollVote[]
   reactions Reaction[]
+  Session   Session[]
 
   @@index([username])
   @@index([createdAt])
@@ -157,6 +168,35 @@ model Post {
   @@index([createdAt(sort: Desc)])
   @@index([status])
   @@index([quotedPostId])
+}
+
+// Model baru untuk banned IPs
+model BannedIp {
+  id         String   @id @default(uuid())
+  ip         String   @unique @db.VarChar(45)
+  reason     String   @db.Text
+  bannedAt   DateTime @default(now())
+  bannedBy   String
+  bannedById String   @db.VarChar(36)
+
+  @@index([ip])
+  @@index([bannedAt])
+}
+
+// Model untuk session tracking (optional tapi recommended)
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  ipAddress String?  @db.VarChar(45)
+  userAgent String?  @db.Text
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
 }
 
 model Comment {
@@ -333,3 +373,18 @@ model Reaction {
   @@index([postId])
 }
 
+// ============================================
+// BLOCKED DEVICE MODEL
+// ============================================
+model BlockedDevice {
+  id            String    @id @default(uuid())
+  deviceId      String    @unique
+  isBlocked     Boolean   @default(false)
+  blockedReason String?
+  blockedAt     DateTime?
+  lastSeenAt    DateTime?
+  activity      Json      @default("[]")
+  createdAt     DateTime  @default(now())
+
+  @@index([deviceId])
+}

@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fingerprintjs/fingerprintjs": "^5.2.0",
     "@marsidev/react-turnstile": "^1.5.3",
     "axios": "^1.7.4",
     "dompurify": "^3.4.11",

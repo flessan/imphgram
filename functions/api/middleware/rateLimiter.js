@@ -17,7 +17,7 @@ function cleanupExpired() {
 export function rateLimiter(options = {}) {
   const {
     windowMs = 60 * 1000, // 1 minute default
-    maxRequests = 100,
+    maxRequests = 150,
     keyGenerator = (c) => {
       // Use IP address as key
       return c.req.header('CF-Connecting-IP') ||

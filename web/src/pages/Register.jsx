@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { Turnstile } from '@marsidev/react-turnstile';
+import useFormTimer from '../hooks/useFormTimer';
+import { getFingerprint } from '../utils/fingerprint';
 
 export default function Register() {
   const { register } = useAuth();
@@ -14,6 +16,7 @@ export default function Register() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
+  const { getElapsedMs } = useFormTimer();
 
   async function submit(e) {
     e.preventDefault();
@@ -26,7 +29,9 @@ export default function Register() {
 
     setBusy(true);
     try {
-      const result = await register(username, password, displayName || username, turnstileToken);
+      const elapsed = getElapsedMs();
+      const deviceId = await getFingerprint();
+      const result = await register(username, password, displayName || username, turnstileToken, elapsed, deviceId);
 
       if (result.success) {
         navigate('/');
