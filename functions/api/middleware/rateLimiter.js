@@ -16,10 +16,14 @@ function cleanupExpired() {
 // Rate limiter middleware factory
 export function rateLimiter(options = {}) {
   const {
-    windowMs = 60 * 1000, // 1 minute default
+    windowMs = 60 * 1000,
     maxRequests = 150,
+    authMaxRequests,       // NEW: higher limit for authenticated users
     keyGenerator = (c) => {
-      // Use IP address as key
+      // PRIORITY: authenticated user → userId, else IP
+      const userId = c.get('userId');
+      if (userId) return `user:${userId}`;
+      
       return c.req.header('CF-Connecting-IP') ||
         c.req.header('X-Forwarded-For') ||
         'unknown';
@@ -27,10 +31,11 @@ export function rateLimiter(options = {}) {
   } = options;
 
   return async (c, next) => {
-    // ✅ Cleanup dilakukan di dalam handler, bukan global scope
     cleanupExpired();
 
     const key = keyGenerator(c);
+    const userId = c.get('userId');
+    const effectiveMax = userId && authMaxRequests ? authMaxRequests : maxRequests;
     const now = Date.now();
 
     let record = rateLimitStore.get(key);

@@ -6,6 +6,7 @@ import { PrismaNeon } from '@prisma/adapter-neon';
 import { PrismaClient } from '@prisma/client';
 
 // Import middleware dan routes
+import { authOptional } from './middleware/auth.js';
 import { securityMiddleware } from './middleware/security.js';
 import { rateLimiter } from './middleware/rateLimiter.js';
 import { requireCloudflare } from './middleware/requireCloudflare.js';
@@ -34,8 +35,13 @@ securityMiddleware(app);
 
 app.use('*', requireCloudflare);
 
-// ✅ Global rate limiter (pakai path tanpa /api karena sudah ada basePath)
-app.use('*', rateLimiter({ windowMs: 60 * 1000, maxRequests: 100 }));
+app.use('*', authOptional);
+
+app.use('*', rateLimiter({ 
+  windowMs: 60 * 1000, 
+  maxRequests: 100,
+  authMaxRequests: 500  // 5x limit for authenticated users
+}));
 
 // ✅ Stricter auth rate limit (FIX: hapus /api)
 app.use('/auth/*', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 15 }));
