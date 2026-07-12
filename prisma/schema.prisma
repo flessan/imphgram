@@ -96,6 +96,8 @@ model User {
   pollVotes PollVote[]
   reactions Reaction[]
   Session   Session[]
+  drafts    Draft[]       @relation("UserDrafts")
+  series    PostSeries[]  @relation("UserSeries")
 
   @@index([username])
   @@index([createdAt])
@@ -168,6 +170,8 @@ model Post {
 
   poll      Poll?
   reactions Reaction[]
+  views     PostView[]    @relation("PostViews")
+  seriesEntries SeriesPost[]
 
   @@index([authorId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
@@ -400,7 +404,7 @@ model BlockedDevice {
 model Draft {
   id        String   @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation("UserDrafts", fields: [userId], references: [id], onDelete: Cascade)
   content   String   @db.Text
   tags      Json?    @default("[]")
   embedUrl  String?  @db.VarChar(500)
@@ -418,7 +422,7 @@ model Draft {
 model PostView {
   id        String   @id @default(uuid())
   postId    String
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post      Post     @relation("PostViews", fields: [postId], references: [id], onDelete: Cascade)
   userId    String?
   ipAddress String?  @db.VarChar(45)
   createdAt DateTime @default(now())
@@ -433,7 +437,7 @@ model PostView {
 model PostSeries {
   id          String   @id @default(uuid())
   userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User     @relation("UserSeries", fields: [userId], references: [id], onDelete: Cascade)
   title       String   @db.VarChar(300)
   description String?  @db.VarChar(1000)
   slug        String   @unique
