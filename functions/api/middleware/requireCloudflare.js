@@ -3,8 +3,14 @@
 export const requireCloudflare = async (c, next) => {
   const host = c.req.header('Host') || '';
 
-  // Lewati pengecekan di localhost (development)
-  if (host.includes('localhost') || host.includes('127.0.0.1') || host.includes('::1') || host.includes('3000')) {
+  // Lewati pengecekan di localhost atau Cloudflare Pages preview (*.pages.dev)
+  if (
+    host.includes('localhost') ||
+    host.includes('127.0.0.1') ||
+    host.includes('::1') ||
+    host.includes('3000') ||
+    host.includes('pages.dev')
+  ) {
     return await next();
   }
 

@@ -1,6 +1,7 @@
 {
   "name": "anonimbuz",
   "version": "2.0.0",
+  "type": "module",
   "description": "Anonimbuz - Platform sosial anonim dengan Material Design 3 (Hono + Prisma + React)",
   "main": "functions/api/[[route]].js",
   "scripts": {
