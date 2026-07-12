@@ -32,6 +32,9 @@ function anonymizePost(post, currentUserId) {
         isMine,
         isPinned: post.isPinned || false,
         isBookmarked,
+        viewCount: post.viewCount || 0,
+        isSensitive: post.isSensitive || false,
+        scheduleAt: post.scheduleAt || null,
         author: post.isAnonymous ? {
             _id: 'anonim',
             id: 'anonim',

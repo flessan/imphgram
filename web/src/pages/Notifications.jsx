@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 
+import { IconHeart, IconComment, IconUser, IconRepost, IconBell } from '../components/Icons.jsx';
+
 const NOTIF_ICONS = {
-  LIKE: '❤️',
-  COMMENT: '💬',
-  FOLLOW: '👤',
-  REPOST: '🔄',
-  QUOTE: '💭',
-  MENTION: '📢',
+  LIKE:    IconHeart,
+  COMMENT: IconComment,
+  FOLLOW:  IconUser,
+  REPOST:  IconRepost,
+  QUOTE:   IconComment,
+  MENTION: IconBell,
 };
 
 function formatTime(dateStr) {
@@ -92,7 +94,7 @@ export default function Notifications() {
             <div key={n.id} className="notification-item" style={{ position: 'relative' }}
               onClick={() => handleClick(n)}>
               {!n.isRead && <div className="notification-dot" />}
-              <div className="notification-icon-container">{NOTIF_ICONS[n.type] || '🔔'}</div>
+              <div className="notification-icon-container">{/* replaced by SVG */ (() => { const NI = NOTIF_ICONS[n.type]; return NI ? React.createElement(NI, {size:22}) : React.createElement(IconBell, {size:22}); })()}</div>
               <div className="notification-content" style={{ flex: 1 }}>
                 <p className="notification-message">
                   <strong>{n.sender?.displayName || n.sender?.username || 'Seseorang'}</strong>{' '}

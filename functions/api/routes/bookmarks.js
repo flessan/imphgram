@@ -25,7 +25,10 @@ function anonymizePost(post, currentUserId) {
         likes: (post.likedBy || []).map((u) => u.id),
         commentsCount: post._count?.comments || 0,
         isMine,
-        isBookmarked: true, // Semua post di sini pasti sudah di-bookmark
+        isBookmarked: true,
+        viewCount: post.viewCount || 0,
+        isSensitive: post.isSensitive || false,
+        isPinned: post.isPinned || false, // Semua post di sini pasti sudah di-bookmark
         role: post.author?.role || null,
         author: post.isAnonymous ? {
             _id: 'anonim',
