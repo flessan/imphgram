@@ -9,7 +9,7 @@
 
   <!-- Prevent initial theme flash -->
   <script>
-    (function() {
+    (function () {
       const savedTheme = localStorage.getItem('anomia_theme') || 'dark';
       document.documentElement.setAttribute('data-theme', savedTheme);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -20,22 +20,20 @@
   </script>
 
   <!-- SEO -->
-  <title>Anonimbuz — Platform Sosial Anonim</title>
+  <title>Anonimbuz - Platform Sosial Anonim</title>
   <meta name="description"
     content="Anonimbuz adalah platform media sosial anonim untuk membagikan pemikiran, cerita, dan ekspresi tanpa batas." />
   <meta name="keywords" content="media sosial anonim, anonimbuz, curhat anonim, komunitas" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Anonimbuz — Platform Sosial Anonim" />
-  <meta property="og:description"
-    content="Bagikan cerita dan pemikiran tanpa identitas di Anonimbuz." />
+  <meta property="og:title" content="Anonimbuz - Platform Sosial Anonim" />
+  <meta property="og:description" content="Bagikan cerita dan pemikiran tanpa identitas di Anonimbuz." />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Anonimbuz — Platform Sosial Anonim" />
-  <meta name="twitter:description"
-    content="Bagikan cerita dan pemikiran tanpa identitas di Anonimbuz." />
+  <meta name="twitter:title" content="Anonimbuz - Platform Sosial Anonim" />
+  <meta name="twitter:description" content="Bagikan cerita dan pemikiran tanpa identitas di Anonimbuz." />
 
   <!-- PWA -->
   <link rel="manifest" href="/manifest.json" />
@@ -48,7 +46,9 @@
   <!-- Fonts: Google Sans / Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
 
   <!-- Splash Screen Styles -->
   <style>
@@ -86,7 +86,7 @@
     .loader-bar {
       width: 120px;
       height: 3px;
-      background: rgba(255,255,255,0.1);
+      background: rgba(255, 255, 255, 0.1);
       border-radius: 3px;
       overflow: hidden;
     }
@@ -100,13 +100,25 @@
     }
 
     @keyframes pulse-logo {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.05); }
+
+      0%,
+      100% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.05);
+      }
     }
 
     @keyframes loading-bar {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(350%); }
+      0% {
+        transform: translateX(-100%);
+      }
+
+      100% {
+        transform: translateX(350%);
+      }
     }
 
     .loader-text {
@@ -122,12 +134,12 @@
 
 <body>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  
+
   <!-- Splash Screen -->
   <div id="initial-loader" class="initial-loader">
     <div class="loader-logo">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       </svg>
     </div>
     <div class="loader-bar">

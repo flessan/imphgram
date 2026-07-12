@@ -112,7 +112,7 @@ export default function About() {
         {activeTab === 'features' && (
           <div style={{ display: 'grid', gap: 12 }}>
             {[
-              { icon: '📝', title: 'Postingan Teks (2000 Karakter)', desc: 'Tulis dengan format Markdown lengkap — tebal, miring, kode, tautan, mentions, dan hashtags.' },
+              { icon: '📝', title: 'Postingan Teks (2000 Karakter)', desc: 'Tulis dengan format Markdown lengkap - tebal, miring, kode, tautan, mentions, dan hashtags.' },
               { icon: '🔗', title: 'Super Embed System', desc: 'Sematkan YouTube, Spotify, TikTok, Instagram, dan gambar langsung hanya dengan menempel tautan.' },
               { icon: '🛡️', title: 'Mode Anonim', desc: 'Posting dengan nama samaran acak. Identitas aslimu tetap aman dan terjaga.' },
               { icon: '📊', title: 'Poling & Reaksi Emoji', desc: 'Buat jajak pendapat hingga 4 pilihan. Berikan reaksi emoji pada postingan favorit.' },
@@ -217,10 +217,10 @@ export default function About() {
                 Cukup salin dan tempel tautan URL lengkap ke dalam postingan. Sistem akan merender otomatis:
               </p>
               <ul style={{ paddingLeft: 20, marginTop: 12, fontSize: 14, color: 'var(--md-on-surface-variant)', lineHeight: 2 }}>
-                <li><strong>YouTube</strong> — Video & Shorts</li>
-                <li><strong>Spotify</strong> — Lagu, Album, Playlist</li>
-                <li><strong>Instagram / TikTok</strong> — Postingan publik</li>
-                <li><strong>Gambar & Video</strong> — URL langsung (.png, .jpg, .gif, .mp4)</li>
+                <li><strong>YouTube</strong> - Video & Shorts</li>
+                <li><strong>Spotify</strong> - Lagu, Album, Playlist</li>
+                <li><strong>Instagram / TikTok</strong> - Postingan publik</li>
+                <li><strong>Gambar & Video</strong> - URL langsung (.png, .jpg, .gif, .mp4)</li>
               </ul>
             </div>
 
@@ -315,7 +315,7 @@ export default function About() {
               {
                 version: 'v2.0.0',
                 date: 'Juli 2026',
-                title: '🎨 Redesign Total — Material Design 3',
+                title: '🎨 Redesign Total - Material Design 3',
                 changes: [
                   'UI/UX baru terinspirasi Material Design 3 (Android)',
                   'Sistem warna dinamis dengan 6 pilihan aksen',

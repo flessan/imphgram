@@ -1,5 +1,5 @@
 {
-  "name": "Anonimbuz — Platform Sosial Anonim",
+  "name": "Anonimbuz - Platform Sosial Anonim",
   "short_name": "Anonimbuz",
   "description": "Platform media sosial anonim untuk berbagi pemikiran dan cerita.",
   "start_url": "/",
@@ -7,7 +7,10 @@
   "background_color": "#141218",
   "theme_color": "#6750A4",
   "orientation": "portrait-primary",
-  "categories": ["social", "entertainment"],
+  "categories": [
+    "social",
+    "entertainment"
+  ],
   "lang": "id",
   "icons": [
     {
@@ -29,7 +32,12 @@
       "short_name": "Post",
       "description": "Buat post baru",
       "url": "/?compose=true",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Jelajah",

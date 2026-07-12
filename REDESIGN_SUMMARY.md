@@ -1,4 +1,4 @@
-# 🎨 Anonimbuz v2.0 — Redesign Summary
+# 🎨 Anonimbuz v2.0 - Redesign Summary
 
 ## Ringkasan Perubahan
 
@@ -61,12 +61,12 @@ Error: #B3261E (light) / #F2B8B5 (dark)
 ```
 
 ### 6 Accent Presets
-1. **Purple** — Default Material You
-2. **Blue** — Professional
-3. **Green** — Fresh
-4. **Rose** — Warm
-5. **Teal** — Calm
-6. **Orange** — Energetic
+1. **Purple** - Default Material You
+2. **Blue** - Professional
+3. **Green** - Fresh
+4. **Rose** - Warm
+5. **Teal** - Calm
+6. **Orange** - Energetic
 
 ### Typography
 - Font: **Google Sans / Inter** (system fallback)
@@ -288,26 +288,26 @@ npm run build
 ## 📦 File yang Diubah
 
 ### Modified (13 files)
-- `README.md` — Updated dengan info v2.0
-- `package.json` — Version bump ke 2.0.0
-- `web/index.html` — New splash screen, fonts, meta tags
-- `web/package.json` — Version bump
-- `web/public/manifest.json` — MD3 colors, shortcuts
-- `web/public/sw.js` — v2.0 dengan offline page MD3
-- `web/src/App.jsx` — Native navigation, transitions
-- `web/src/main.jsx` — SnackbarProvider
-- `web/src/styles.css` — Complete MD3 rewrite (86KB)
-- `web/src/components/PostCard.jsx` — Haptic feedback
-- `web/src/pages/Feed.jsx` — Stories, pull-to-refresh
-- `web/src/pages/Login.jsx` — MD3 form design
-- `web/src/pages/Register.jsx` — MD3 form design
-- `web/src/pages/About.jsx` — Segmented tabs
-- `web/src/pages/Settings.jsx` — Native settings layout
+- `README.md` - Updated dengan info v2.0
+- `package.json` - Version bump ke 2.0.0
+- `web/index.html` - New splash screen, fonts, meta tags
+- `web/package.json` - Version bump
+- `web/public/manifest.json` - MD3 colors, shortcuts
+- `web/public/sw.js` - v2.0 dengan offline page MD3
+- `web/src/App.jsx` - Native navigation, transitions
+- `web/src/main.jsx` - SnackbarProvider
+- `web/src/styles.css` - Complete MD3 rewrite (86KB)
+- `web/src/components/PostCard.jsx` - Haptic feedback
+- `web/src/pages/Feed.jsx` - Stories, pull-to-refresh
+- `web/src/pages/Login.jsx` - MD3 form design
+- `web/src/pages/Register.jsx` - MD3 form design
+- `web/src/pages/About.jsx` - Segmented tabs
+- `web/src/pages/Settings.jsx` - Native settings layout
 
 ### New (3 files)
-- `web/src/components/Snackbar.jsx` — Toast notification system
-- `web/src/components/StoriesContainer.jsx` — Stories feature
-- `web/src/assets/images/anon-icon.png` — New app icon
+- `web/src/components/Snackbar.jsx` - Toast notification system
+- `web/src/components/StoriesContainer.jsx` - Stories feature
+- `web/src/assets/images/anon-icon.png` - New app icon
 
 ---
 
