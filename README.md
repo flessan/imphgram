@@ -1,65 +1,85 @@
-# Anonimbuz v2.0
+# Anonimbuz — Platform Menulis & Berdiskusi
 
-Platform media sosial anonim berbasis teks dengan desain **Material Design 3** dan pengalaman seperti aplikasi Android native.
+**Text-first social platform.** Dibangun untuk membaca, menulis, berdiskusi, dan berbagi ide melalui tulisan.
+
+> "Tulisan adalah produk utama. Media hanya memperkaya konteks."
 
 ## ✨ Fitur Utama
 
-- 📝 **Postingan Teks** — Hingga 2000 karakter dengan format Markdown
-- 🛡️ **Mode Anonim** — Posting dengan nama samaran tanpa identitas
-- 📊 **Poling & Reaksi** — Jajak pendapat interaktif dan emoji reactions
-- 💬 **Komentar Bersarang** — Diskusi thread yang terstruktur
-- 🔗 **Super Embed** — YouTube, Spotify, TikTok, Instagram, dan lainnya
-- 🎨 **Material Design 3** — 6 warna aksen, dark/light mode
-- 📱 **Native App Feel** — PWA, haptic feedback, smooth animations
-- 📖 **Stories** — Fitur cerita di halaman utama
-- ⚡ **Pull to Refresh** — Refresh feed dengan gesture
+- 📝 **Rich Text Editor** — Bold, italic, code, link, GIF, emoji
+- 💬 **Komentar Berlapis** — Diskusi terstruktur dengan thread
+- 📊 **Polling** — Buat jajak pendapat interaktif
+- 😄 **Reactions** — 👍 ❤️ 😂 😮 😢 🔥
+- 🔖 **Bookmark** — Simpan postingan favorit
+- 📌 **Pin Post** — Sematkan postingan di profil
+- 🔍 **Pencarian** — Postingan, pengguna, tag
+- 🔥 **Trending** — Postingan populer 7 hari terakhir
+- 🌓 **Dark/Light Theme** — Material You dynamic color
+- 📱 **PWA** — Installable, offline-capable
+- 🎨 **Material You** — Modern, clean, typography-first design
 
-## 🛠️ Teknologi
+## 🛠️ Tech Stack
 
-| Layer | Stack |
-|-------|-------|
-| Frontend | React 18, Vite, React Router |
-| Backend | Hono.js (Cloudflare Pages Functions) |
-| Database | PostgreSQL (Neon DB), Prisma ORM |
-| Design | Material Design 3, CSS Custom Properties |
-| PWA | Service Worker, Web Manifest |
+| Layer | Technology |
+|-------|-----------|
+| **Frontend** | React 18, Vite, Cloudflare Pages |
+| **Backend** | Hono (Edge-first) |
+| **Database** | Neon PostgreSQL (Serverless) |
+| **ORM** | Prisma |
+| **Media** | Cloudinary (avatars & banners only) |
+| **GIF** | Giphy API |
+| **Security** | Cloudflare Turnstile |
+| **Design** | Material You (M3 Design System) |
 
-## 🚀 Getting Started
+## 🏗️ Arsitektur
+
+```
+Anonimbuz/
+├── functions/api/       # Backend Hono
+│   ├── [[route]].js     # Main router
+│   ├── middleware/       # Auth, rate limiting, security
+│   ├── routes/          # API endpoints
+│   └── services/        # Business logic
+├── web/                 # Frontend React
+│   └── src/
+│       ├── pages/       # Route pages
+│       ├── components/  # Reusable components
+│       ├── hooks/       # Custom hooks
+│       ├── utils/       # Utilities
+│       └── context/     # React context
+└── prisma/              # Database schema
+```
+
+## 🚀 Development
 
 ```bash
 # Install dependencies
 npm install
-npm install --prefix web
+cd web && npm install
 
-# Generate Prisma client
-npx prisma generate
-
-# Development (backend)
-npm run dev:backend
-
-# Development (frontend)
+# Run frontend dev server
 cd web && npm run dev
+
+# Run backend locally
+npx wrangler pages dev --port 3000
+
+# Build for production
+npm run build
 ```
 
-## 📱 Install sebagai PWA
+## 🔒 Prinsip Keamanan
 
-1. Buka Anonimbuz di browser
-2. Klik banner "Pasang" atau icon install di address bar
-3. Aplikasi akan terinstall seperti aplikasi native
+- Cloudflare Turnstile (anti-bot)
+- Rate limiting per endpoint
+- Input validation & HTML sanitization
+- JWT authentication
+- SSRF prevention untuk embed
+- CSP headers
 
-## ⌨️ Pintasan Keyboard
+## 📐 Design Philosophy
 
-| Key | Action |
-|-----|--------|
-| `N` | Buat post baru |
-| `T` | Toggle tema |
-| `?` | Tampilkan pintasan |
-| `Esc` | Tutup modal |
-
-## 📄 Lisensi
-
-MIT
-
----
-
-Dibuat dengan 💜 untuk komunitas.
+- **Typography > Decoration** — Fokus pada keterbacaan
+- **Mobile-first** — Nyaman digunakan satu tangan
+- **Minimal & Clean** — UI yang menghilang
+- **Text-first** — Tulisan adalah raja
+- **No media bloat** — Hanya avatar & banner yang diizinkan

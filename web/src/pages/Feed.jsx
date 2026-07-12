@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
@@ -11,14 +11,13 @@ import StoriesContainer from '../components/StoriesContainer.jsx';
 function SkeletonLoader() {
   return (
     <>
-      {[1, 2, 3].map((i) => (
+      {[1, 2, 3].map(i => (
         <div key={i} className="skeleton-card">
-          <div className="skeleton-avatar"></div>
+          <div className="skeleton-avatar" />
           <div className="skeleton-body">
-            <div className="skeleton-line short"></div>
-            <div className="skeleton-line medium"></div>
-            <div className="skeleton-line long"></div>
-            <div className="skeleton-line media"></div>
+            <div className="skeleton-line short" />
+            <div className="skeleton-line long" />
+            <div className="skeleton-line medium" />
           </div>
         </div>
       ))}
@@ -26,11 +25,8 @@ function SkeletonLoader() {
   );
 }
 
-// Cache untuk menyimpan state feed per tab
-const feedCache = {
-  for_you: { posts: [], page: 1, hasMore: true, scrollY: 0 },
-  following: { posts: [], page: 1, hasMore: true, scrollY: 0 },
-};
+// Simple per-tab cache
+const feedCache = {};
 
 export default function Feed() {
   const { user } = useAuth();
@@ -41,273 +37,181 @@ export default function Feed() {
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
+  const bottomRef = useRef(null);
+
+  // Show onboarding for new users
   useEffect(() => {
     if (user && !localStorage.getItem('anonimbuz_onboarded')) {
       setShowOnboarding(true);
     }
   }, [user]);
 
-  const bottomRef = useRef(null);
-  const mountedRef = useRef(false);
-
-  // ✅ 1. SAVE/LOAD CACHE
-  function saveCacheFromState() {
-    feedCache[activeTab] = {
-      posts: posts,
-      page: page,
-      hasMore: hasMore,
-      scrollY: window.scrollY,
-    };
-  }
-
-  // ✅ 2. LOAD FEED FUNCTION
-  async function loadFeed(pageNum = 1, append = false) {
-    if (!append) {
-      setLoading(true);
-    } else {
-      setLoadingMore(true);
-    }
+  const loadFeed = useCallback(async (pageNum = 1, append = false, tab = activeTab) => {
+    if (!append) setLoading(true);
+    else setLoadingMore(true);
 
     try {
-      // Pilih endpoint berdasarkan tab
-      let endpoint = '/feed/recent'; // Default: recent posts
+      let endpoint = '/feed/recent';
+      if (tab === 'for_you') endpoint = '/feed/for-you';
+      else if (tab === 'following' && user) endpoint = '/posts/feed';
 
-      if (activeTab === 'for_you') {
-        endpoint = '/feed/for-you';
-      } else if (activeTab === 'following' && user) {
-        endpoint = '/posts/feed';
-      }
-
-      const res = await api.get(`${endpoint}?page=${pageNum}`);
+      const res = await api.get(`${endpoint}?page=${pageNum}&limit=20`);
       const fetchedPosts = res.data.posts || [];
-      const fetchedHasMore = fetchedPosts.length === 20;
+      const fetchedHasMore = res.data.hasMore ?? (fetchedPosts.length === 20);
 
       if (append) {
-        setPosts((prev) => [...prev, ...fetchedPosts]);
+        setPosts(prev => [...prev, ...fetchedPosts]);
       } else {
         setPosts(fetchedPosts);
       }
-
       setPage(pageNum);
       setHasMore(fetchedHasMore);
 
       // Save to cache
-      saveCacheFromState();
+      feedCache[tab] = { posts: append ? [...(feedCache[tab]?.posts || []), ...fetchedPosts] : fetchedPosts, page: pageNum, hasMore: fetchedHasMore };
     } catch (err) {
       console.error('Failed to load feed:', err);
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
-  }
+  }, [activeTab, user]);
 
-  // ✅ 3. LOAD FROM CACHE ON MOUNT/TAB CHANGE
+  // Load feed on mount and tab change
   useEffect(() => {
     const cached = feedCache[activeTab];
-
-    if (cached && cached.posts.length > 0 && !mountedRef.current) {
-      // Restore from cache
+    if (cached?.posts?.length) {
       setPosts(cached.posts);
       setPage(cached.page);
       setHasMore(cached.hasMore);
       setLoading(false);
-
-      // Restore scroll position
-      requestAnimationFrame(() => {
-        window.scrollTo(0, cached.scrollY);
-      });
     } else {
-      // Load fresh data
-      loadFeed(1, false);
+      loadFeed(1, false, activeTab);
     }
+  }, [activeTab, loadFeed]);
 
-    mountedRef.current = true;
-  }, [activeTab]);
-
-  // ✅ 4. SAVE CACHE ON UNMOUNT/NAVIGATE
-  useEffect(() => {
-    const handleBeforeNavigate = () => {
-      saveCacheFromState();
-    };
-
-    window.addEventListener('beforeunload', handleBeforeNavigate);
-
-    // Intercept navigation
-    const origPushState = history.pushState;
-    const origReplaceState = history.replaceState;
-
-    history.pushState = function (...args) {
-      saveCacheFromState();
-      return origPushState.apply(this, args);
-    };
-
-    history.replaceState = function (...args) {
-      saveCacheFromState();
-      return origReplaceState.apply(this, args);
-    };
-
-    return () => {
-      saveCacheFromState();
-      window.removeEventListener('beforeunload', handleBeforeNavigate);
-      history.pushState = origPushState;
-      history.replaceState = origReplaceState;
-    };
-  }, [activeTab, posts, page, hasMore]);
-
-  // ✅ 5. EVENT LISTENER UNTUK REAL-TIME POST (HANYA 1x)
-  useEffect(() => {
-    const handleNewPostCreated = (e) => {
-      const newPost = e.detail;
-      if (newPost && activeTab === 'for_you') {
-        setPosts((prev) => {
-          const updated = [newPost, ...prev];
-          feedCache[activeTab].posts = updated;
-          return updated;
-        });
-      }
-    };
-
-    window.addEventListener('new-post-created', handleNewPostCreated);
-    return () => window.removeEventListener('new-post-created', handleNewPostCreated);
-  }, [activeTab]);
-
-  // ✅ 6. INFINITE SCROLL OBSERVER
+  // Infinite scroll
   useEffect(() => {
     if (!bottomRef.current || loading || loadingMore || !hasMore) return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && hasMore && !loading && !loadingMore) {
+        loadFeed(page + 1, true);
+      }
+    }, { threshold: 0.1 });
+    obs.observe(bottomRef.current);
+    return () => obs.disconnect();
+  }, [bottomRef.current, hasMore, loading, loadingMore, page, loadFeed]);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && hasMore && !loading && !loadingMore) {
-          loadFeed(page + 1, true);
-        }
-      },
-      { threshold: 0.1 }
-    );
+  // Listen for new posts
+  useEffect(() => {
+    const handler = (e) => {
+      const newPost = e.detail;
+      if (newPost && activeTab === 'for_you') {
+        setPosts(prev => [newPost, ...prev]);
+        if (feedCache[activeTab]) feedCache[activeTab].posts = [newPost, ...feedCache[activeTab].posts];
+      }
+    };
+    window.addEventListener('new-post-created', handler);
+    return () => window.removeEventListener('new-post-created', handler);
+  }, [activeTab]);
 
-    observer.observe(bottomRef.current);
-    return () => observer.disconnect();
-  }, [bottomRef.current, hasMore, loading, loadingMore, page]);
-
-  // ✅ 7. TAB CLICK HANDLER
   const handleTabClick = (tab) => {
     if (activeTab === tab) {
-      // Click tab yang sama = refresh
+      // Refresh current tab
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      feedCache[tab] = { posts: [], page: 1, hasMore: true, scrollY: 0 };
-      loadFeed(1, false);
+      feedCache[tab] = null;
+      loadFeed(1, false, tab);
     } else {
-      // Ganti tab
-      saveCacheFromState();
-      mountedRef.current = false;
       setActiveTab(tab);
     }
   };
 
-  // ✅ 8. POST DELETE HANDLER
   const handlePostDeleted = (id) => {
-    setPosts((prev) => {
-      const filtered = prev.filter((p) => p.id !== id);
-      feedCache[activeTab].posts = filtered;
-      return filtered;
-    });
+    setPosts(prev => prev.filter(p => p.id !== id));
   };
-
-  // Pull-to-refresh state
-  const [refreshing, setRefreshing] = useState(false);
 
   const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
     navigator.vibrate?.(15);
-    feedCache[activeTab] = { posts: [], page: 1, hasMore: true, scrollY: 0 };
-    await loadFeed(1, false);
+    feedCache[activeTab] = null;
+    await loadFeed(1, false, activeTab);
     setTimeout(() => setRefreshing(false), 500);
   };
 
   return (
     <div style={{ minHeight: '100%' }}>
-
-      {/* Pull to refresh indicator */}
+      {/* Pull to refresh */}
       <div className={`ptr-indicator ${refreshing ? 'active' : ''}`}>
-        <div className="ptr-spinner"></div>
+        <div className="ptr-spinner" />
       </div>
 
-      {/* Stories Row — Material 3 */}
+      {/* Stories */}
       <StoriesContainer />
 
-      {/* Tab Navigation */}
+      {/* Tabs */}
       <div className="feed-tabs">
-        <button
-          className={`feed-tab ${activeTab === 'for_you' ? 'active' : ''}`}
-          onClick={() => handleTabClick('for_you')}
-        >
+        <button className={`feed-tab ${activeTab === 'for_you' ? 'active' : ''}`} onClick={() => handleTabClick('for_you')}>
           Untuk Kamu
         </button>
         {user && (
-          <button
-            className={`feed-tab ${activeTab === 'following' ? 'active' : ''}`}
-            onClick={() => handleTabClick('following')}
-          >
+          <button className={`feed-tab ${activeTab === 'following' ? 'active' : ''}`} onClick={() => handleTabClick('following')}>
             Mengikuti
           </button>
         )}
       </div>
 
-      {/* Weekly Prompts - Only show in for_you tab */}
+      {/* Weekly Prompts */}
       {user && activeTab === 'for_you' && <WeeklyPrompt />}
 
       {/* Create Post Bar */}
       {user && <CreatePostBar />}
 
-      {/* Feed Content */}
+      {/* Content */}
       {loading ? (
         <SkeletonLoader />
       ) : posts.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">📭</div>
-          <h3 className="empty-state-title">Belum Ada Postingan</h3>
+          <div className="empty-state-icon">📝</div>
+          <h3 className="empty-state-title">
+            {activeTab === 'following' ? 'Ikuti Seseorang' : 'Belum Ada Postingan'}
+          </h3>
           <p className="empty-state-text">
             {activeTab === 'following'
-              ? 'Anda belum mengikuti siapa pun. Jelajahi dan ikuti user lain untuk mengisi Feed Anda!'
-              : 'Belum ada postingan di platform ini. Jadilah yang pertama memposting cerita menarik!'}
+              ? 'Feed Mengikuti akan terisi saat Anda mengikuti pengguna lain. Jelajahi dan temukan komunitas Anda!'
+              : 'Jadilah yang pertama membagikan tulisan. Platform ini hidup dari kata-kata Anda.'}
           </p>
           {activeTab === 'following' ? (
-            <Link to="/explore" className="profile-btn primary">
-              Jelajahi Pengguna
-            </Link>
+            <Link to="/explore" className="profile-btn primary">Jelajahi Pengguna</Link>
           ) : (
             <button className="profile-btn primary" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
-              Buat Post Pertama
+              Tulis Sesuatu
             </button>
           )}
         </div>
       ) : (
         <div className="feed-list">
-          {posts.map((p) => (
-            <PostCard key={p.id} post={p} onDeleted={handlePostDeleted} />
-          ))}
+          {posts.map(p => <PostCard key={p.id} post={p} onDeleted={handlePostDeleted} />)}
         </div>
       )}
 
-      {/* Infinite Scroll Trigger */}
+      {/* Infinite scroll trigger */}
       {hasMore && !loading && (
-        <div ref={bottomRef} style={{ height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {loadingMore && <div className="muted" style={{ fontSize: '14px' }}>Memuat lebih banyak...</div>}
+        <div ref={bottomRef} style={{ height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {loadingMore && <div style={{ fontSize: 13, color: 'var(--md-on-surface-variant)' }}>Memuat...</div>}
         </div>
       )}
 
-      {/* End of feed message */}
       {!hasMore && posts.length > 0 && (
-        <div className="center" style={{ padding: '20px', color: 'var(--color-text-secondary)' }}>
-          Anda telah mencapai akhir feed
+        <div className="center" style={{ padding: 24, fontSize: 13 }}>
+          — Anda telah mencapai akhir —
         </div>
       )}
 
-      {/* Onboarding Modal Wizard */}
-      {showOnboarding && (
-        <OnboardingModal user={user} onClose={() => setShowOnboarding(false)} />
-      )}
+      {/* Onboarding */}
+      {showOnboarding && <OnboardingModal user={user} onClose={() => setShowOnboarding(false)} />}
     </div>
   );
 }

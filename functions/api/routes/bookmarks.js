@@ -17,7 +17,8 @@ function anonymizePost(post, currentUserId) {
         anonymousName: post.anonymousName || '',
         mood: post.mood || 'default',
         status: post.status,
-        isEdited: post.isEdited,
+        isEdited: post.isEdited || false,
+        isPinned: post.isPinned || false,
         createdAt: post.createdAt,
         updatedAt: post.updatedAt,
         tags: post.tags || [],
@@ -25,6 +26,7 @@ function anonymizePost(post, currentUserId) {
         commentsCount: post._count?.comments || 0,
         isMine,
         isBookmarked: true, // Semua post di sini pasti sudah di-bookmark
+        role: post.author?.role || null,
         author: post.isAnonymous ? {
             _id: 'anonim',
             id: 'anonim',
@@ -33,12 +35,12 @@ function anonymizePost(post, currentUserId) {
             avatarUrl: '',
             bio: 'Akun anonim di Anonimbuz.'
         } : {
-            _id: post.author.id,
-            id: post.author.id,
-            username: post.author.username,
-            displayName: post.author.displayName || post.author.username,
-            avatarUrl: post.author.avatarUrl || '',
-            bio: post.author.bio || ''
+            _id: post.author?.id || 'unknown',
+            id: post.author?.id || 'unknown',
+            username: post.author?.username || 'unknown',
+            displayName: post.author?.displayName || post.author?.username || 'Unknown',
+            avatarUrl: post.author?.avatarUrl || '',
+            bio: post.author?.bio || ''
         }
     };
 }

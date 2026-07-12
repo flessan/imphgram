@@ -29,6 +29,11 @@ function anonymizePost(post, currentUserId) {
 
     const authorData = post.author || fallbackAuthor;
 
+    // ✅ Cek bookmark status
+    const isBookmarked = currentUserId && post.bookmarks
+        ? post.bookmarks.some(b => String(b.userId) === String(currentUserId))
+        : false;
+
     const result = {
         _id: post.id,
         id: post.id,
@@ -38,6 +43,7 @@ function anonymizePost(post, currentUserId) {
         anonymousName: post.anonymousName || '',
         mood: post.mood || 'default',
         status: post.status,
+        isEdited: post.isEdited || false,
         createdAt: post.createdAt,
         updatedAt: post.updatedAt,
         tags: post.tags || [],
@@ -45,6 +51,7 @@ function anonymizePost(post, currentUserId) {
         commentsCount: post._count?.comments || 0,
         isMine,
         isPinned: post.isPinned || false,
+        isBookmarked, // ✅ Tambahkan isBookmarked
         // ✅ Gunakan authorData yang sudah di-fallback
         author: post.isAnonymous ? {
             _id: 'anonim',
@@ -60,7 +67,8 @@ function anonymizePost(post, currentUserId) {
             displayName: authorData.displayName || authorData.username,
             avatarUrl: authorData.avatarUrl || '',
             bio: authorData.bio || ''
-        }
+        },
+        role: authorData.role || null // ✅ Add role for badge display
     };
 
     // Handle poll
@@ -180,12 +188,13 @@ async function verifyTurnstile(turnstileToken, clientIp, env) {
 }
 
 // Helper untuk include relations yang lengkap
-function getPostIncludes() {
+function getPostIncludes(currentUserId) {
     return {
         author: true,
         tags: true,
         likedBy: { select: { id: true } },
         _count: { select: { comments: true } },
+        bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
         quotedPost: {
             include: {
                 author: true,
@@ -195,15 +204,21 @@ function getPostIncludes() {
                 poll: {
                     include: {
                         options: {
-                            include: {
-                                votes: true
-                            }
+                            include: { votes: true }
                         }
                     }
                 },
                 reactions: true
             }
-        }
+        },
+        poll: {
+            include: {
+                options: {
+                    include: { votes: true }
+                }
+            }
+        },
+        reactions: true
     };
 }
 
@@ -691,40 +706,7 @@ postsApp.get('/:id', authOptional, async (c) => {
 
     const post = await prisma.post.findUnique({
         where: { id: postId },
-        include: {
-            author: true,
-            tags: true,
-            likedBy: { select: { id: true } },
-            _count: { select: { comments: true } },
-            quotedPost: {
-                include: {
-                    author: true,
-                    tags: true,
-                    likedBy: { select: { id: true } },
-                    _count: { select: { comments: true } },
-                    poll: {
-                        include: {
-                            options: {
-                                include: {
-                                    votes: true
-                                }
-                            }
-                        }
-                    },
-                    reactions: true
-                }
-            },
-            poll: {
-                include: {
-                    options: {
-                        include: {
-                            votes: true
-                        }
-                    }
-                }
-            },
-            reactions: true
-        }
+        include: getPostIncludes(currentUserId)
     });
 
     if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);

@@ -31,7 +31,7 @@ export default function LinkPreview({ url }) {
     setFailed(false);
     setMeta(null);
 
-    api.get(`/embed/preview?url=${encodeURIComponent(url)}`)
+    api.get(`/embeds/preview?url=${encodeURIComponent(url)}`)
       .then(res => {
         if (!cancelled && res.data?.title) {
           // Backend returns { title, description, domain, thumbnail }

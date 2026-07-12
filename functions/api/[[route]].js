@@ -73,7 +73,6 @@ app.route('/comments', commentRoutes);
 app.route('/tags', tagRoutes);
 app.route('/notifications', notificationRoutes);
 app.route('/feed', feedRoutes);
-app.route('/', bookmarksRoutes);
 app.route('/bookmarks', bookmarksRoutes);
 app.route('/blocks', blocksRoutes);
 app.route('/embeds', embedsRoutes);

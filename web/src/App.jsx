@@ -238,11 +238,9 @@ export default function App() {
               title="Menu"
               aria-label="Menu"
             >
-              <div className="hamburger-icon">
-                <span className="hamburger-bar"></span>
-                <span className="hamburger-bar"></span>
-                <span className="hamburger-bar"></span>
-              </div>
+              <span className="hamburger-bar"></span>
+              <span className="hamburger-bar"></span>
+              <span className="hamburger-bar"></span>
             </button>
             <div className="desktop-only" style={{ width: 40 }}></div>
           </>
