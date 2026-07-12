@@ -31,6 +31,13 @@ function userToPublicJSON(user) {
 authApp.post('/register', async (c) => {
     const prisma = c.get('prisma');
 
+    // Guard: pastikan konfigurasi JWT tersedia
+    const jwtSecret = c.env?.JWT_SECRET;
+    if (!jwtSecret) {
+        console.error('[Register] JWT_SECRET not configured');
+        return c.json({ error: 'Konfigurasi server belum lengkap. Hubungi admin.' }, 500);
+    }
+
     try {
         const body = await c.req.json();
         const { username, password, displayName, turnstileToken } = body;
@@ -102,7 +109,7 @@ authApp.post('/register', async (c) => {
             sub: user.id,
             exp: Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 7)
         };
-        const token = await sign(jwtPayload, c.env.JWT_SECRET);
+        const token = await sign(jwtPayload, jwtSecret);
 
         return c.json({ token, user: userToPublicJSON(user) }, 201);
 
@@ -115,6 +122,13 @@ authApp.post('/register', async (c) => {
 // Login — Turnstile opsional (frontend tidak kirim token login), tanpa middleware tambahan
 authApp.post('/login', async (c) => {
     const prisma = c.get('prisma');
+
+    // Guard: pastikan konfigurasi JWT tersedia
+    const jwtSecret = c.env?.JWT_SECRET;
+    if (!jwtSecret) {
+        console.error('[Login] JWT_SECRET not configured');
+        return c.json({ error: 'Konfigurasi server belum lengkap. Hubungi admin.' }, 500);
+    }
 
     try {
         const { username, password } = await c.req.json();
@@ -157,7 +171,7 @@ authApp.post('/login', async (c) => {
         }
 
         const jwtPayload = { sub: user.id, exp: Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 7) };
-        const token = await sign(jwtPayload, c.env.JWT_SECRET);
+        const token = await sign(jwtPayload, jwtSecret);
 
         return c.json({ token, user: userToPublicJSON(user) });
 

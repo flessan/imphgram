@@ -80,5 +80,14 @@ app.route('/embeds', embedsRoutes);
 app.route('/admin', adminRoutes);
 app.route('/moderation', moderationApp);
 
-// ✅ 5. EXPORT HANDLER
+// ✅ 5. GLOBAL ERROR HANDLER — tangkap semua uncaught exception
+app.onError((err, c) => {
+  console.error('[GlobalError]', err.message, err.stack?.slice(0, 300));
+  return c.json({
+    error: 'Terjadi kesalahan internal server',
+    detail: c.env?.ENVIRONMENT === 'development' ? err.message : undefined
+  }, 500);
+});
+
+// ✅ 6. EXPORT HANDLER
 export const onRequest = handle(app);
