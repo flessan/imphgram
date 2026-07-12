@@ -4,15 +4,15 @@ Platform media sosial anonim berbasis teks dengan desain **Material Design 3** d
 
 ## ✨ Fitur Utama
 
-- 📝 **Postingan Teks** - Hingga 2000 karakter dengan format Markdown
-- 🛡️ **Mode Anonim** - Posting dengan nama samaran tanpa identitas
-- 📊 **Poling & Reaksi** - Jajak pendapat interaktif dan emoji reactions
-- 💬 **Komentar Bersarang** - Diskusi thread yang terstruktur
-- 🔗 **Super Embed** - YouTube, Spotify, TikTok, Instagram, dan lainnya
-- 🎨 **Material Design 3** - 6 warna aksen, dark/light mode
-- 📱 **Native App Feel** - PWA, haptic feedback, smooth animations
-- 📖 **Stories** - Fitur cerita di halaman utama
-- ⚡ **Pull to Refresh** - Refresh feed dengan gesture
+- 📝 **Postingan Teks** — Hingga 2000 karakter dengan format Markdown
+- 🛡️ **Mode Anonim** — Posting dengan nama samaran tanpa identitas
+- 📊 **Poling & Reaksi** — Jajak pendapat interaktif dan emoji reactions
+- 💬 **Komentar Bersarang** — Diskusi thread yang terstruktur
+- 🔗 **Super Embed** — YouTube, Spotify, TikTok, Instagram, dan lainnya
+- 🎨 **Material Design 3** — 6 warna aksen, dark/light mode
+- 📱 **Native App Feel** — PWA, haptic feedback, smooth animations
+- 📖 **Stories** — Fitur cerita di halaman utama
+- ⚡ **Pull to Refresh** — Refresh feed dengan gesture
 
 ## 🛠️ Teknologi
 

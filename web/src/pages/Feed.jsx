@@ -233,7 +233,7 @@ export default function Feed() {
         <div className="ptr-spinner"></div>
       </div>
 
-      {/* Stories Row - Material 3 */}
+      {/* Stories Row — Material 3 */}
       <StoriesContainer />
 
       {/* Tab Navigation */}
