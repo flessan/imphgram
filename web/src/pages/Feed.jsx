@@ -6,7 +6,17 @@ import { CreatePostBar } from '../components/Composer.jsx';
 import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
 import WeeklyPrompt from '../components/WeeklyPrompt.jsx';
-import StoriesContainer from '../components/StoriesContainer.jsx';
+
+/**
+ * Feed — Text-First Timeline
+ * 
+ * Tabs follow the product spec:
+ * - Following: Posts dari user yang diikuti (chronological)
+ * - Latest: Semua post terbaru (chronological)
+ * - Trending: Post dengan diskusi berkualitas (ranking by engagement)
+ * 
+ * No manipulative algorithms. No passive consumption features.
+ */
 
 function SkeletonLoader() {
   return (
@@ -16,9 +26,8 @@ function SkeletonLoader() {
           <div className="skeleton-avatar"></div>
           <div className="skeleton-body">
             <div className="skeleton-line short"></div>
-            <div className="skeleton-line medium"></div>
             <div className="skeleton-line long"></div>
-            <div className="skeleton-line media"></div>
+            <div className="skeleton-line medium"></div>
           </div>
         </div>
       ))}
@@ -26,16 +35,17 @@ function SkeletonLoader() {
   );
 }
 
-// Cache untuk menyimpan state feed per tab
+// Feed cache per tab
 const feedCache = {
-  for_you: { posts: [], page: 1, hasMore: true, scrollY: 0 },
   following: { posts: [], page: 1, hasMore: true, scrollY: 0 },
+  latest: { posts: [], page: 1, hasMore: true, scrollY: 0 },
+  trending: { posts: [], page: 1, hasMore: true, scrollY: 0 },
 };
 
 export default function Feed() {
   const { user } = useAuth();
   const [posts, setPosts] = useState([]);
-  const [activeTab, setActiveTab] = useState('for_you');
+  const [activeTab, setActiveTab] = useState(user ? 'following' : 'latest');
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -51,7 +61,6 @@ export default function Feed() {
   const bottomRef = useRef(null);
   const mountedRef = useRef(false);
 
-  // ✅ 1. SAVE/LOAD CACHE
   function saveCacheFromState() {
     feedCache[activeTab] = {
       posts: posts,
@@ -61,27 +70,29 @@ export default function Feed() {
     };
   }
 
-  // ✅ 2. LOAD FEED FUNCTION
   async function loadFeed(pageNum = 1, append = false) {
-    if (!append) {
-      setLoading(true);
-    } else {
-      setLoadingMore(true);
-    }
+    if (!append) setLoading(true);
+    else setLoadingMore(true);
 
     try {
-      // Pilih endpoint berdasarkan tab
-      let endpoint = '/feed/recent'; // Default: recent posts
+      let endpoint;
 
-      if (activeTab === 'for_you') {
-        endpoint = '/feed/for-you';
-      } else if (activeTab === 'following' && user) {
-        endpoint = '/posts/feed';
+      switch (activeTab) {
+        case 'following':
+          endpoint = '/posts/feed';
+          break;
+        case 'trending':
+          endpoint = '/feed/trending';
+          break;
+        case 'latest':
+        default:
+          endpoint = '/feed/recent';
+          break;
       }
 
       const res = await api.get(`${endpoint}?page=${pageNum}`);
       const fetchedPosts = res.data.posts || [];
-      const fetchedHasMore = fetchedPosts.length === 20;
+      const fetchedHasMore = fetchedPosts.length >= 20;
 
       if (append) {
         setPosts((prev) => [...prev, ...fetchedPosts]);
@@ -91,8 +102,6 @@ export default function Feed() {
 
       setPage(pageNum);
       setHasMore(fetchedHasMore);
-
-      // Save to cache
       saveCacheFromState();
     } catch (err) {
       console.error('Failed to load feed:', err);
@@ -102,38 +111,25 @@ export default function Feed() {
     }
   }
 
-  // ✅ 3. LOAD FROM CACHE ON MOUNT/TAB CHANGE
+  // Load from cache on mount/tab change
   useEffect(() => {
     const cached = feedCache[activeTab];
 
     if (cached && cached.posts.length > 0 && !mountedRef.current) {
-      // Restore from cache
       setPosts(cached.posts);
       setPage(cached.page);
       setHasMore(cached.hasMore);
       setLoading(false);
-
-      // Restore scroll position
-      requestAnimationFrame(() => {
-        window.scrollTo(0, cached.scrollY);
-      });
+      requestAnimationFrame(() => window.scrollTo(0, cached.scrollY));
     } else {
-      // Load fresh data
       loadFeed(1, false);
     }
 
     mountedRef.current = true;
   }, [activeTab]);
 
-  // ✅ 4. SAVE CACHE ON UNMOUNT/NAVIGATE
+  // Save cache on navigate
   useEffect(() => {
-    const handleBeforeNavigate = () => {
-      saveCacheFromState();
-    };
-
-    window.addEventListener('beforeunload', handleBeforeNavigate);
-
-    // Intercept navigation
     const origPushState = history.pushState;
     const origReplaceState = history.replaceState;
 
@@ -141,7 +137,6 @@ export default function Feed() {
       saveCacheFromState();
       return origPushState.apply(this, args);
     };
-
     history.replaceState = function (...args) {
       saveCacheFromState();
       return origReplaceState.apply(this, args);
@@ -149,17 +144,16 @@ export default function Feed() {
 
     return () => {
       saveCacheFromState();
-      window.removeEventListener('beforeunload', handleBeforeNavigate);
       history.pushState = origPushState;
       history.replaceState = origReplaceState;
     };
   }, [activeTab, posts, page, hasMore]);
 
-  // ✅ 5. EVENT LISTENER UNTUK REAL-TIME POST (HANYA 1x)
+  // New post event
   useEffect(() => {
-    const handleNewPostCreated = (e) => {
+    const handleNewPost = (e) => {
       const newPost = e.detail;
-      if (newPost && activeTab === 'for_you') {
+      if (newPost && activeTab === 'latest') {
         setPosts((prev) => {
           const updated = [newPost, ...prev];
           feedCache[activeTab].posts = updated;
@@ -168,11 +162,11 @@ export default function Feed() {
       }
     };
 
-    window.addEventListener('new-post-created', handleNewPostCreated);
-    return () => window.removeEventListener('new-post-created', handleNewPostCreated);
+    window.addEventListener('new-post-created', handleNewPost);
+    return () => window.removeEventListener('new-post-created', handleNewPost);
   }, [activeTab]);
 
-  // ✅ 6. INFINITE SCROLL OBSERVER
+  // Infinite scroll
   useEffect(() => {
     if (!bottomRef.current || loading || loadingMore || !hasMore) return;
 
@@ -189,22 +183,18 @@ export default function Feed() {
     return () => observer.disconnect();
   }, [bottomRef.current, hasMore, loading, loadingMore, page]);
 
-  // ✅ 7. TAB CLICK HANDLER
   const handleTabClick = (tab) => {
     if (activeTab === tab) {
-      // Click tab yang sama = refresh
       window.scrollTo({ top: 0, behavior: 'smooth' });
       feedCache[tab] = { posts: [], page: 1, hasMore: true, scrollY: 0 };
       loadFeed(1, false);
     } else {
-      // Ganti tab
       saveCacheFromState();
       mountedRef.current = false;
       setActiveTab(tab);
     }
   };
 
-  // ✅ 8. POST DELETE HANDLER
   const handlePostDeleted = (id) => {
     setPosts((prev) => {
       const filtered = prev.filter((p) => p.id !== id);
@@ -213,49 +203,32 @@ export default function Feed() {
     });
   };
 
-  // Pull-to-refresh state
-  const [refreshing, setRefreshing] = useState(false);
+  // Tab definitions
+  const tabs = [
+    { id: 'following', label: 'Mengikuti', requiresAuth: true },
+    { id: 'latest', label: 'Terbaru', requiresAuth: false },
+    { id: 'trending', label: 'Trending', requiresAuth: false },
+  ];
 
-  const handleRefresh = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    navigator.vibrate?.(15);
-    feedCache[activeTab] = { posts: [], page: 1, hasMore: true, scrollY: 0 };
-    await loadFeed(1, false);
-    setTimeout(() => setRefreshing(false), 500);
-  };
+  const visibleTabs = tabs.filter(t => !t.requiresAuth || user);
 
   return (
     <div style={{ minHeight: '100%' }}>
-
-      {/* Pull to refresh indicator */}
-      <div className={`ptr-indicator ${refreshing ? 'active' : ''}`}>
-        <div className="ptr-spinner"></div>
-      </div>
-
-      {/* Stories Row — Material 3 */}
-      <StoriesContainer />
-
-      {/* Tab Navigation */}
+      {/* Feed Tabs — Following, Latest, Trending */}
       <div className="feed-tabs">
-        <button
-          className={`feed-tab ${activeTab === 'for_you' ? 'active' : ''}`}
-          onClick={() => handleTabClick('for_you')}
-        >
-          Untuk Kamu
-        </button>
-        {user && (
+        {visibleTabs.map(tab => (
           <button
-            className={`feed-tab ${activeTab === 'following' ? 'active' : ''}`}
-            onClick={() => handleTabClick('following')}
+            key={tab.id}
+            className={`feed-tab ${activeTab === tab.id ? 'active' : ''}`}
+            onClick={() => handleTabClick(tab.id)}
           >
-            Mengikuti
+            {tab.label}
           </button>
-        )}
+        ))}
       </div>
 
-      {/* Weekly Prompts - Only show in for_you tab */}
-      {user && activeTab === 'for_you' && <WeeklyPrompt />}
+      {/* Weekly Prompts — Only on Latest tab */}
+      {user && activeTab === 'latest' && <WeeklyPrompt />}
 
       {/* Create Post Bar */}
       {user && <CreatePostBar />}
@@ -265,20 +238,30 @@ export default function Feed() {
         <SkeletonLoader />
       ) : posts.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">📭</div>
-          <h3 className="empty-state-title">Belum Ada Postingan</h3>
+          <div className="empty-state-icon">
+            {activeTab === 'following' ? '👥' : activeTab === 'trending' ? '📈' : '✍️'}
+          </div>
+          <h3 className="empty-state-title">
+            {activeTab === 'following'
+              ? 'Belum Mengikuti Siapa Pun'
+              : activeTab === 'trending'
+                ? 'Belum Ada Trending'
+                : 'Belum Ada Postingan'}
+          </h3>
           <p className="empty-state-text">
             {activeTab === 'following'
-              ? 'Anda belum mengikuti siapa pun. Jelajahi dan ikuti user lain untuk mengisi Feed Anda!'
-              : 'Belum ada postingan di platform ini. Jadilah yang pertama memposting cerita menarik!'}
+              ? 'Ikuti penulis menarik untuk melihat tulisan mereka di feed Anda.'
+              : activeTab === 'trending'
+                ? 'Postingan dengan diskusi berkualitas akan muncul di sini.'
+                : 'Jadilah yang pertama membagikan tulisan menarik!'}
           </p>
           {activeTab === 'following' ? (
-            <Link to="/explore" className="profile-btn primary">
-              Jelajahi Pengguna
+            <Link to="/explore" className="btn-filled" style={{ textDecoration: 'none' }}>
+              Jelajahi Penulis
             </Link>
           ) : (
-            <button className="profile-btn primary" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
-              Buat Post Pertama
+            <button className="btn-filled" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
+              Tulis Sesuatu
             </button>
           )}
         </div>
@@ -292,19 +275,19 @@ export default function Feed() {
 
       {/* Infinite Scroll Trigger */}
       {hasMore && !loading && (
-        <div ref={bottomRef} style={{ height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {loadingMore && <div className="muted" style={{ fontSize: '14px' }}>Memuat lebih banyak...</div>}
+        <div ref={bottomRef} style={{ height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {loadingMore && <div className="ptr-spinner" style={{ width: 20, height: 20 }}></div>}
         </div>
       )}
 
-      {/* End of feed message */}
+      {/* End of feed */}
       {!hasMore && posts.length > 0 && (
-        <div className="center" style={{ padding: '20px', color: 'var(--color-text-secondary)' }}>
-          Anda telah mencapai akhir feed
+        <div className="center" style={{ padding: '24px', fontSize: 13, color: 'var(--text-tertiary)' }}>
+          — Akhir feed —
         </div>
       )}
 
-      {/* Onboarding Modal Wizard */}
+      {/* Onboarding */}
       {showOnboarding && (
         <OnboardingModal user={user} onClose={() => setShowOnboarding(false)} />
       )}

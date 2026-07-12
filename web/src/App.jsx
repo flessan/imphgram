@@ -72,15 +72,15 @@ function RequireAuth({ children }) {
   return children;
 }
 
-// Page transition wrapper
+// Page transition wrapper — subtle, not distracting
 function PageTransition({ children }) {
   return (
-    <div style={{ animation: 'page-enter 0.25s cubic-bezier(0.05, 0.7, 0.1, 1)' }}>
+    <div style={{ animation: 'page-enter 0.15s ease-out' }}>
       {children}
       <style>{`
         @keyframes page-enter {
-          from { opacity: 0; transform: translateY(8px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; }
+          to { opacity: 1; }
         }
       `}</style>
     </div>
