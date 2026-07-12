@@ -7,11 +7,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
   const [exportErr, setExportErr] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState('');
-  const [activeSection, setActiveSection] = useState(null);
-
-  const toggleSection = (section) => {
-    setActiveSection(prev => prev === section ? null : section);
-  };
 
   const handleExportData = async () => {
     setExporting(true);
@@ -26,7 +21,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
       downloadAnchor.click();
       downloadAnchor.remove();
     } catch (err) {
-      console.error(err);
       setExportErr(err.response?.data?.error || 'Gagal mengunduh ekspor data.');
     } finally {
       setExporting(false);
@@ -34,135 +28,296 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
   };
 
   const handleDeleteAccount = async () => {
-    if (!window.confirm('PERINGATAN: Apakah Anda yakin ingin menghapus akun secara permanen? Semua data postingan, komentar, dan pengaturan akan dihapus dan tidak dapat dikembalikan.')) return;
+    if (!window.confirm('PERINGATAN: Apakah Anda yakin ingin menghapus akun secara permanen? Semua data akan dihapus dan tidak dapat dikembalikan.')) return;
     
     setDeleting(true);
     setDeleteErr('');
     try {
       await api.delete('/users/me');
-      localStorage.removeItem('token');
+      localStorage.removeItem('anomia_token');
       window.location.href = '/';
     } catch (err) {
-      console.error(err);
       setDeleteErr(err.response?.data?.error || 'Gagal menghapus akun.');
       setDeleting(false);
     }
   };
 
-  const AccordionItem = ({ id, title, subtitle, children, isDanger = false }) => (
-    <div style={{ borderBottom: '1px solid var(--color-border)' }}>
-      <button 
-        onClick={() => toggleSection(id)}
-        style={{
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '16px 0',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          textAlign: 'left'
-        }}
-      >
-        <div>
-          <h3 style={{ fontSize: '16px', fontWeight: '600', color: isDanger ? 'var(--color-danger)' : 'var(--color-text-primary)' }}>{title}</h3>
-          {subtitle && <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>{subtitle}</p>}
-        </div>
-        <span style={{ 
-          transform: activeSection === id ? 'rotate(180deg)' : 'rotate(0deg)', 
-          transition: 'transform 0.3s ease',
-          color: 'var(--color-text-secondary)',
-          fontSize: '20px'
-        }}>
-          ▼
-        </span>
-      </button>
-      <div style={{
-        maxHeight: activeSection === id ? '500px' : '0',
-        overflow: 'hidden',
-        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-        opacity: activeSection === id ? 1 : 0
-      }}>
-        <div style={{ padding: '0 0 20px 0' }}>
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="card settings-container" style={{ padding: '24px' }}>
-      <div style={{ paddingBottom: '16px' }}>
-        <h2 style={{ fontSize: '22px', fontWeight: '700', color: 'var(--color-text-primary)' }}>Pengaturan</h2>
-        <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)' }}>Sesuaikan preferensi aplikasi Anda</p>
+    <div style={{ padding: '20px 16px', maxWidth: 640, margin: '0 auto' }}>
+      {/* Header */}
+      <div style={{ marginBottom: 24 }}>
+        <h2 style={{ fontSize: 24, fontWeight: 600, color: 'var(--md-on-surface)' }}>Pengaturan</h2>
+        <p style={{ fontSize: 14, color: 'var(--md-on-surface-variant)', marginTop: 4 }}>
+          Sesuaikan preferensi aplikasimu
+        </p>
       </div>
 
-      <AccordionItem id="theme" title="Tema Tampilan" subtitle={`Saat ini: ${theme === 'dark' ? 'Gelap 🌙' : 'Terang ☀️'}`}>
-        <button className="profile-btn" onClick={toggleTheme} style={{ minWidth: '120px' }}>
-          Ubah ke {theme === 'dark' ? 'Terang' : 'Gelap'}
-        </button>
-      </AccordionItem>
+      {/* Settings Sections */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
-      <AccordionItem id="accent" title="Warna Aksen" subtitle="Pilih warna aksen kustom">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-          {presets.map((preset, idx) => (
+        {/* Appearance Section */}
+        <div style={{
+          background: 'var(--md-surface-1)',
+          borderRadius: 'var(--md-shape-lg)',
+          border: '1px solid var(--md-outline-variant)',
+          overflow: 'hidden',
+        }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--md-outline-variant)' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--md-on-surface)', margin: 0 }}>
+              🎨 Tampilan
+            </h3>
+          </div>
+
+          {/* Theme Toggle */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '16px 20px',
+            borderBottom: '1px solid var(--md-outline-variant)',
+          }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--md-on-surface)' }}>Tema</div>
+              <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)', marginTop: 2 }}>
+                {theme === 'dark' ? 'Mode Gelap 🌙' : 'Mode Terang ☀️'}
+              </div>
+            </div>
             <button
-              key={preset.name}
-              className={`accent-swatch ${accentIndex === idx ? 'active' : ''}`}
+              onClick={() => { toggleTheme(); navigator.vibrate?.(10); }}
               style={{
-                background: preset.dark,
-                width: '40px',
-                height: '40px',
-                borderRadius: '50%',
-                border: accentIndex === idx ? '3px solid #ffffff' : '2px solid transparent',
+                width: 52,
+                height: 32,
+                borderRadius: 'var(--md-shape-full)',
+                border: 'none',
+                background: theme === 'dark' ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                position: 'relative',
                 cursor: 'pointer',
-                transition: 'all 0.2s',
-                boxShadow: accentIndex === idx ? `0 0 12px ${preset.dark}` : 'none'
+                transition: 'background 0.3s ease',
               }}
-              onClick={() => setAccent(idx)}
-              title={preset.name}
-            />
-          ))}
+            >
+              <div style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: 'var(--md-surface)',
+                position: 'absolute',
+                top: 4,
+                left: theme === 'dark' ? 24 : 4,
+                transition: 'left 0.3s cubic-bezier(0.2, 0, 0, 1)',
+                boxShadow: 'var(--md-elevation-1)',
+              }} />
+            </button>
+          </div>
+
+          {/* Accent Colors */}
+          <div style={{ padding: '16px 20px' }}>
+            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--md-on-surface)', marginBottom: 12 }}>
+              Warna Aksen
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              {presets.map((preset, idx) => (
+                <button
+                  key={preset.name}
+                  className={`accent-swatch ${accentIndex === idx ? 'active' : ''}`}
+                  style={{
+                    background: preset.dark,
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    border: accentIndex === idx ? '3px solid var(--md-on-surface)' : '2px solid transparent',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    boxShadow: accentIndex === idx ? `0 0 12px ${preset.dark}40` : 'none',
+                  }}
+                  onClick={() => { setAccent(idx); navigator.vibrate?.(10); }}
+                  title={preset.name}
+                />
+              ))}
+            </div>
+          </div>
         </div>
-      </AccordionItem>
 
-      <AccordionItem id="shortcuts" title="Pintasan Keyboard" subtitle="Navigasi dengan cepat menggunakan keyboard">
-        <button className="profile-btn" onClick={onOpenShortcuts} style={{ minWidth: '120px' }}>
-          Buka Pintasan
-        </button>
-      </AccordionItem>
+        {/* Navigation Section */}
+        <div style={{
+          background: 'var(--md-surface-1)',
+          borderRadius: 'var(--md-shape-lg)',
+          border: '1px solid var(--md-outline-variant)',
+          overflow: 'hidden',
+        }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--md-outline-variant)' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--md-on-surface)', margin: 0 }}>
+              ⚡ Navigasi & Produktivitas
+            </h3>
+          </div>
 
-      <AccordionItem id="privacy" title="Privasi & Informasi" subtitle="Pengaturan privasi dan daftar blokir">
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-          <Link to="/settings/blocked" className="profile-btn" style={{ textDecoration: 'none', color: 'inherit', display: 'inline-flex', alignItems: 'center' }}>
-            🚫 Daftar Blokir
-          </Link>
-          <Link to="/about" className="profile-btn" style={{ textDecoration: 'none', color: 'inherit', display: 'inline-flex', alignItems: 'center' }}>
-            ℹ️ Tentang
-          </Link>
+          <button
+            onClick={onOpenShortcuts}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '16px 20px',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              textAlign: 'left',
+              color: 'var(--md-on-surface)',
+              fontSize: 14,
+              fontWeight: 500,
+            }}
+          >
+            <div>
+              <div>Pintasan Keyboard</div>
+              <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)', marginTop: 2 }}>
+                Navigasi cepat dengan keyboard
+              </div>
+            </div>
+            <span style={{ color: 'var(--md-on-surface-variant)', fontSize: 18 }}>›</span>
+          </button>
         </div>
-      </AccordionItem>
 
-      <AccordionItem id="export" title="Ekspor Data GDPR" subtitle="Unduh seluruh data Anda dalam format JSON">
-        <button className="profile-btn primary" onClick={handleExportData} disabled={exporting}>
-          {exporting ? 'Mengekspor...' : 'Ekspor JSON'}
-        </button>
-        {exportErr && <div style={{ marginTop: '8px', color: 'var(--color-danger)', fontSize: '13px' }}>{exportErr}</div>}
-      </AccordionItem>
+        {/* Privacy Section */}
+        <div style={{
+          background: 'var(--md-surface-1)',
+          borderRadius: 'var(--md-shape-lg)',
+          border: '1px solid var(--md-outline-variant)',
+          overflow: 'hidden',
+        }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--md-outline-variant)' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--md-on-surface)', margin: 0 }}>
+              🔒 Privasi & Keamanan
+            </h3>
+          </div>
 
-      <AccordionItem id="delete" title="Hapus Akun" subtitle="Hapus akun permanen dan seluruh data" isDanger={true}>
-        <button 
-          className="profile-btn" 
-          style={{ borderColor: 'var(--color-danger)', color: 'var(--color-danger)' }} 
-          onClick={handleDeleteAccount} 
-          disabled={deleting}
-        >
-          {deleting ? 'Menghapus...' : 'Hapus Akun Permanen'}
-        </button>
-        {deleteErr && <div style={{ marginTop: '8px', color: 'var(--color-danger)', fontSize: '13px' }}>{deleteErr}</div>}
-      </AccordionItem>
+          <Link
+            to="/settings/blocked"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '16px 20px',
+              borderBottom: '1px solid var(--md-outline-variant)',
+              textDecoration: 'none',
+              color: 'var(--md-on-surface)',
+              fontSize: 14,
+              fontWeight: 500,
+            }}
+          >
+            <div>
+              <div>Daftar Blokir</div>
+              <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)', marginTop: 2 }}>
+                Kelola pengguna yang diblokir
+              </div>
+            </div>
+            <span style={{ color: 'var(--md-on-surface-variant)', fontSize: 18 }}>›</span>
+          </Link>
+
+          <Link
+            to="/about"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '16px 20px',
+              borderBottom: '1px solid var(--md-outline-variant)',
+              textDecoration: 'none',
+              color: 'var(--md-on-surface)',
+              fontSize: 14,
+              fontWeight: 500,
+            }}
+          >
+            <div>
+              <div>Tentang Aplikasi</div>
+              <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)', marginTop: 2 }}>
+                Informasi, fitur, dan panduan
+              </div>
+            </div>
+            <span style={{ color: 'var(--md-on-surface-variant)', fontSize: 18 }}>›</span>
+          </Link>
+
+          <button
+            onClick={handleExportData}
+            disabled={exporting}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '16px 20px',
+              background: 'none',
+              border: 'none',
+              cursor: exporting ? 'not-allowed' : 'pointer',
+              textAlign: 'left',
+              color: 'var(--md-on-surface)',
+              fontSize: 14,
+              fontWeight: 500,
+              opacity: exporting ? 0.6 : 1,
+            }}
+          >
+            <div>
+              <div>Ekspor Data (GDPR)</div>
+              <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)', marginTop: 2 }}>
+                {exporting ? 'Mengekspor...' : 'Unduh seluruh data dalam format JSON'}
+              </div>
+            </div>
+            <span style={{ color: 'var(--md-on-surface-variant)', fontSize: 18 }}>↓</span>
+          </button>
+          {exportErr && (
+            <div style={{ padding: '0 20px 12px', color: 'var(--md-error)', fontSize: 13 }}>{exportErr}</div>
+          )}
+        </div>
+
+        {/* Danger Zone */}
+        <div style={{
+          background: 'var(--md-surface-1)',
+          borderRadius: 'var(--md-shape-lg)',
+          border: '1px solid var(--md-error)',
+          overflow: 'hidden',
+        }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--md-outline-variant)' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--md-error)', margin: 0 }}>
+              ⚠️ Zona Berbahaya
+            </h3>
+          </div>
+
+          <div style={{ padding: '16px 20px' }}>
+            <p style={{ fontSize: 13, color: 'var(--md-on-surface-variant)', marginBottom: 12, lineHeight: 1.5 }}>
+              Menghapus akun akan menghapus seluruh data secara permanen dan tidak dapat dikembalikan.
+            </p>
+            <button
+              onClick={handleDeleteAccount}
+              disabled={deleting}
+              style={{
+                padding: '10px 20px',
+                background: 'transparent',
+                color: 'var(--md-error)',
+                border: '1px solid var(--md-error)',
+                borderRadius: 'var(--md-shape-full)',
+                fontSize: 14,
+                fontWeight: 500,
+                cursor: deleting ? 'not-allowed' : 'pointer',
+                opacity: deleting ? 0.6 : 1,
+              }}
+            >
+              {deleting ? 'Menghapus...' : 'Hapus Akun Permanen'}
+            </button>
+            {deleteErr && (
+              <div style={{ marginTop: 8, color: 'var(--md-error)', fontSize: 13 }}>{deleteErr}</div>
+            )}
+          </div>
+        </div>
+
+        {/* Version Info */}
+        <div style={{
+          textAlign: 'center',
+          padding: '16px',
+          fontSize: 12,
+          color: 'var(--md-on-surface-variant)',
+        }}>
+          Anonimbuz v2.0.0 • Material Design 3
+        </div>
+      </div>
     </div>
   );
 }
-

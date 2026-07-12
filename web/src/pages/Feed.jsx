@@ -1,10 +1,12 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import { CreatePostBar } from '../components/Composer.jsx';
 import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
 import WeeklyPrompt from '../components/WeeklyPrompt.jsx';
+import StoriesContainer from '../components/StoriesContainer.jsx';
 
 function SkeletonLoader() {
   return (
@@ -211,8 +213,28 @@ export default function Feed() {
     });
   };
 
+  // Pull-to-refresh state
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    navigator.vibrate?.(15);
+    feedCache[activeTab] = { posts: [], page: 1, hasMore: true, scrollY: 0 };
+    await loadFeed(1, false);
+    setTimeout(() => setRefreshing(false), 500);
+  };
+
   return (
     <div style={{ minHeight: '100%' }}>
+
+      {/* Pull to refresh indicator */}
+      <div className={`ptr-indicator ${refreshing ? 'active' : ''}`}>
+        <div className="ptr-spinner"></div>
+      </div>
+
+      {/* Stories Row — Material 3 */}
+      <StoriesContainer />
 
       {/* Tab Navigation */}
       <div className="feed-tabs">

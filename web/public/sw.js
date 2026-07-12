@@ -1,15 +1,15 @@
 // ============================================
-// Anonimbuz Service Worker v1.0
-// Strategy: Network-First with Cache Fallback
+// Anonimbuz Service Worker v2.0
+// Material Design 3 PWA - Offline Support
 // ============================================
 
-const CACHE_NAME = 'anonimbuz-v1';
+const CACHE_NAME = 'anonimbuz-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
 ];
 
-// ── Install: Cache static shell ──────────────
+// ── Install ──────────────────────────────────
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -21,7 +21,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// ── Activate: Clean old caches ───────────────
+// ── Activate ─────────────────────────────────
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -35,11 +35,11 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// ── Fetch: Network-first, fallback to cache ──
+// ── Fetch ────────────────────────────────────
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Skip API calls and non-GET requests
+  // Skip API and non-GET
   if (
     event.request.method !== 'GET' ||
     url.pathname.startsWith('/api/') ||
@@ -48,12 +48,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For navigation requests (HTML pages): network first, then offline page
+  // Navigation: network-first
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          // Cache a fresh copy of the page
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           return res;
@@ -65,20 +64,51 @@ self.addEventListener('fetch', (event) => {
             <head>
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <meta name="theme-color" content="#141218">
               <title>Anonimbuz - Offline</title>
               <style>
-                body { font-family: 'Inter', sans-serif; background: #09090b; color: #f4f4f5;
-                  display: flex; align-items: center; justify-content: center; min-height: 100vh;
-                  text-align: center; flex-direction: column; gap: 16px; margin: 0; }
-                h1 { font-size: 2rem; font-weight: 800; }
-                p { color: #a1a1aa; }
-                button { padding: 12px 24px; background: #818cf8; color: white; border: none;
-                  border-radius: 8px; font-size: 16px; cursor: pointer; }
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body {
+                  font-family: 'Inter', system-ui, sans-serif;
+                  background: #141218;
+                  color: #E6E0E9;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  min-height: 100vh;
+                  text-align: center;
+                  flex-direction: column;
+                  gap: 16px;
+                  padding: 24px;
+                }
+                .icon {
+                  width: 64px;
+                  height: 64px;
+                  border-radius: 16px;
+                  background: #4F378B;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  font-size: 32px;
+                }
+                h1 { font-size: 1.5rem; font-weight: 600; }
+                p { color: #CAC4D0; font-size: 14px; line-height: 1.5; }
+                button {
+                  padding: 12px 24px;
+                  background: #D0BCFF;
+                  color: #381E72;
+                  border: none;
+                  border-radius: 20px;
+                  font-size: 14px;
+                  font-weight: 500;
+                  cursor: pointer;
+                  margin-top: 8px;
+                }
               </style>
             </head>
             <body>
-              <div>📡</div>
-              <h1>Kamu Offline</h1>
+              <div class="icon">📡</div>
+              <h1>Kamu Sedang Offline</h1>
               <p>Periksa koneksi internetmu dan coba lagi.</p>
               <button onclick="location.reload()">Coba Lagi</button>
             </body>
@@ -90,10 +120,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For static assets (JS/CSS/fonts): cache first
-  if (
-    url.pathname.match(/\.(js|css|woff2?|ttf|svg|png|ico|jpg|jpeg|webp)$/)
-  ) {
+  // Static assets: cache-first
+  if (url.pathname.match(/\.(js|css|woff2?|ttf|svg|png|ico|jpg|jpeg|webp|gif)$/)) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
@@ -109,16 +137,17 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// ── Push notifications (future use) ──────────
+// ── Push Notifications ───────────────────────
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   const data = event.data.json();
   event.waitUntil(
     self.registration.showNotification(data.title || 'Anonimbuz', {
       body: data.body || '',
-      icon: '/favicon-32x32.png',
-      badge: '/favicon-16x16.png',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
       data: data.url ? { url: data.url } : {},
+      vibrate: [100, 50, 100],
     })
   );
 });

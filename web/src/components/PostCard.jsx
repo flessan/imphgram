@@ -444,6 +444,7 @@ export default function PostCard({ post, onDeleted }) {
   // ✅ HANDLER FUNCTIONS
   async function toggleLike() {
     if (!user || busy) return;
+    navigator.vibrate?.(10);
     setBusy(true);
     try {
       if (liked) {
@@ -452,6 +453,7 @@ export default function PostCard({ post, onDeleted }) {
       } else {
         await api.post(`/posts/${originalPost.id}/like`);
         setLikes([...likes, user.id]);
+        navigator.vibrate?.([10, 30, 10]);
       }
     } catch (e) { console.error(e); } finally { setBusy(false); }
   }
@@ -484,6 +486,7 @@ export default function PostCard({ post, onDeleted }) {
 
   async function toggleBookmark() {
     if (!user || bookmarkBusy) return;
+    navigator.vibrate?.(15);
     setBookmarkBusy(true);
     try {
       if (isBookmarked) {
