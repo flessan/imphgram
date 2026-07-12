@@ -192,4 +192,139 @@ feedApp.get('/for-you', authOptional, async (c) => {
     }
 });
 
+// GET /search - Search posts by keyword
+feedApp.get('/search', authOptional, async (c) => {
+    const prisma = c.get('prisma');
+    const currentUserId = c.get('userId');
+    const q = (c.req.query('q') || '').trim();
+    const sort = c.req.query('sort') || 'recent'; // 'recent' | 'popular'
+    const page = Math.max(1, parseInt(c.req.query('page')) || 1);
+    const limit = Math.min(50, parseInt(c.req.query('limit')) || 20);
+
+    if (!q) {
+        return c.json({ posts: [], total: 0, page, hasMore: false });
+    }
+
+    try {
+        const where = {
+            status: 'ACTIVE',
+            deletedAt: null,
+            OR: [
+                { content: { contains: q, mode: 'insensitive' } },
+                { author: { username: { contains: q, mode: 'insensitive' } } },
+                { author: { displayName: { contains: q, mode: 'insensitive' } } },
+                { tags: { some: { name: { contains: q, mode: 'insensitive' } } } }
+            ]
+        };
+
+        const orderBy = sort === 'popular'
+            ? [{ likedBy: { _count: 'desc' } }, { createdAt: 'desc' }]
+            : { createdAt: 'desc' };
+
+        const [posts, total] = await Promise.all([
+            prisma.post.findMany({
+                where,
+                orderBy,
+                skip: (page - 1) * limit,
+                take: limit,
+                include: {
+                    author: true,
+                    tags: true,
+                    likedBy: { select: { id: true } },
+                    _count: { select: { comments: true } },
+                    poll: {
+                        include: {
+                            options: {
+                                include: { votes: true }
+                            }
+                        }
+                    },
+                    reactions: true,
+                    quotedPost: {
+                        include: {
+                            author: true,
+                            tags: true,
+                            likedBy: { select: { id: true } },
+                            _count: { select: { comments: true } },
+                            reactions: true
+                        }
+                    }
+                }
+            }),
+            prisma.post.count({ where })
+        ]);
+
+        return c.json({
+            posts: posts.map(p => anonymizePost(p, currentUserId)),
+            total,
+            page,
+            hasMore: (page * limit) < total,
+            query: q
+        });
+    } catch (error) {
+        console.error('Error searching posts:', error);
+        return c.json({ error: 'Gagal mencari postingan' }, 500);
+    }
+});
+
+// GET /trending - Trending posts (by engagement)
+feedApp.get('/trending', authOptional, async (c) => {
+    const prisma = c.get('prisma');
+    const currentUserId = c.get('userId');
+    const page = Math.max(1, parseInt(c.req.query('page')) || 1);
+    const limit = Math.min(50, parseInt(c.req.query('limit')) || 20);
+
+    try {
+        // Get posts from last 7 days with most engagement
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+        const posts = await prisma.post.findMany({
+            where: {
+                status: 'ACTIVE',
+                deletedAt: null,
+                createdAt: { gte: sevenDaysAgo }
+            },
+            orderBy: [
+                { likedBy: { _count: 'desc' } },
+                { createdAt: 'desc' }
+            ],
+            skip: (page - 1) * limit,
+            take: limit,
+            include: {
+                author: true,
+                tags: true,
+                likedBy: { select: { id: true } },
+                _count: { select: { comments: true } },
+                poll: {
+                    include: {
+                        options: {
+                            include: { votes: true }
+                        }
+                    }
+                },
+                reactions: true,
+                quotedPost: {
+                    include: {
+                        author: true,
+                        tags: true,
+                        likedBy: { select: { id: true } },
+                        _count: { select: { comments: true } },
+                        reactions: true
+                    }
+                }
+            }
+        });
+
+        return c.json({
+            posts: posts.map(p => anonymizePost(p, currentUserId)),
+            page,
+            hasMore: posts.length === limit
+        });
+    } catch (error) {
+        console.error('Error fetching trending feed:', error);
+        return c.json({ error: 'Gagal memuat trending' }, 500);
+    }
+});
+
 export default feedApp;

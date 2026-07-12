@@ -3,338 +3,424 @@ import { Link } from 'react-router-dom';
 import anonLogo from '../assets/images/anon.svg';
 
 export default function About() {
-  const [activeTab, setActiveTab] = useState('features'); // 'features' | 'guide' | 'dev' | 'changelog'
+  const [activeTab, setActiveTab] = useState('features');
 
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px 16px' }}>
-      {/* Brand Header */}
-      <div className="card" style={{
+    <div style={{ maxWidth: 800, margin: '0 auto', padding: '20px 16px' }}>
+      {/* Brand Header - Material 3 */}
+      <div style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         textAlign: 'center',
-        padding: '32px 24px',
-        marginBottom: '24px',
-        background: 'radial-gradient(circle at top, var(--color-accent-soft) 0%, var(--color-surface) 100%)',
-        borderColor: 'var(--color-border-glow)'
+        padding: '40px 24px',
+        marginBottom: 24,
+        background: 'var(--md-surface-1)',
+        borderRadius: 'var(--md-shape-xl)',
+        border: '1px solid var(--md-outline-variant)',
       }}>
-        <img
-          src={anonLogo}
-          alt="Anonimbuz Logo"
-          style={{
-            width: '80px',
-            height: '80px',
-            marginBottom: '16px',
-            filter: 'drop-shadow(0 4px 12px var(--color-border-glow))'
-          }}
-        />
-        <h1 style={{ fontSize: '2.2rem', fontWeight: '800', marginBottom: '8px', color: 'var(--color-text-primary)' }}>
+        <div style={{
+          width: 88,
+          height: 88,
+          borderRadius: 24,
+          background: 'var(--md-primary-container)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 20,
+          boxShadow: 'var(--md-elevation-2)',
+        }}>
+          <img src={anonLogo} alt="Anonimbuz Logo" style={{ width: 48, height: 48 }} />
+        </div>
+        <h1 style={{
+          fontSize: 28,
+          fontWeight: 700,
+          marginBottom: 8,
+          color: 'var(--md-on-surface)',
+        }}>
           Anonimbuz
         </h1>
         <p style={{
-          fontSize: '1.1rem',
-          color: 'var(--color-text-secondary)',
-          maxWidth: '540px',
-          lineHeight: '1.6',
-          margin: 0
+          fontSize: 15,
+          color: 'var(--md-on-surface-variant)',
+          maxWidth: 520,
+          lineHeight: 1.6,
+          margin: 0,
         }}>
-          Platform sosial berbasis teks yang mengutamakan privasi. Tanpa pelacak invasif, tanpa iklan mengganggu, dan didukung oleh sistem penyematan media pintar.
+          Platform sosial berbasis teks yang mengutamakan privasi. Tanpa pelacak invasif, tanpa iklan mengganggu, dengan desain modern dan pengalaman native.
         </p>
+
+        {/* Version badge */}
+        <div style={{
+          marginTop: 16,
+          padding: '4px 14px',
+          borderRadius: 'var(--md-shape-full)',
+          background: 'var(--md-surface-3)',
+          fontSize: 12,
+          fontWeight: 500,
+          color: 'var(--md-on-surface-variant)',
+        }}>
+          v2.0.0 • Material Design 3
+        </div>
       </div>
 
-      {/* Glassmorphic Tabs Navigation */}
+      {/* Material 3 Segmented Tabs */}
       <div style={{
         display: 'flex',
-        gap: '8px',
-        marginBottom: '20px',
+        gap: 4,
+        marginBottom: 24,
+        padding: 4,
+        borderRadius: 'var(--md-shape-full)',
+        background: 'var(--md-surface-2)',
+        border: '1px solid var(--md-outline-variant)',
         overflowX: 'auto',
-        padding: '4px',
-        borderRadius: '12px',
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-border)',
-        backdropFilter: 'var(--glass-blur)'
+        scrollbarWidth: 'none',
       }}>
         {[
-          { id: 'features', label: '🚀 Fitur Utama', desc: 'Daftar kapabilitas platform' },
-          { id: 'guide', label: '📖 Cara Penggunaan', desc: 'Panduan format & media' },
-          { id: 'dev', label: '💻 Developer & Donasi', desc: 'Tim pengembang & dukungan' },
-          { id: 'changelog', label: '📅 Log Update', desc: 'Roadmap & riwayat perubahan' }
+          { id: 'features', label: 'Fitur' },
+          { id: 'guide', label: 'Panduan' },
+          { id: 'dev', label: 'Developer' },
+          { id: 'changelog', label: 'Changelog' }
         ].map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => { setActiveTab(tab.id); navigator.vibrate?.(10); }}
             style={{
-              flex: '1',
-              minWidth: '130px',
-              padding: '12px 16px',
-              borderRadius: '8px',
+              flex: 1,
+              minWidth: 80,
+              padding: '10px 16px',
+              borderRadius: 'var(--md-shape-full)',
               border: 'none',
-              background: activeTab === tab.id ? 'var(--color-accent)' : 'transparent',
-              color: activeTab === tab.id ? '#ffffff' : 'var(--color-text-secondary)',
+              background: activeTab === tab.id ? 'var(--md-primary)' : 'transparent',
+              color: activeTab === tab.id ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
               cursor: 'pointer',
-              fontWeight: '600',
-              fontSize: '14px',
-              transition: 'all var(--transition-fast)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '2px'
+              fontWeight: 500,
+              fontSize: 14,
+              transition: 'all 0.2s ease',
+              whiteSpace: 'nowrap',
             }}
           >
-            <span>{tab.label}</span>
-            <span style={{
-              fontSize: '10px',
-              opacity: activeTab === tab.id ? 0.9 : 0.6,
-              fontWeight: '400'
-            }} className="desktop-only">
-              {tab.desc}
-            </span>
+            {tab.label}
           </button>
         ))}
       </div>
 
       {/* Tab Contents */}
-      <div className="tab-content" style={{ animation: 'fadeIn 0.3s ease-in-out' }}>
+      <div style={{ animation: 'page-enter 0.25s cubic-bezier(0.05, 0.7, 0.1, 1)' }}>
 
-        {/* TAB 1: FEATURES */}
+        {/* FEATURES TAB */}
         {activeTab === 'features' && (
-          <div style={{ display: 'grid', gap: '16px' }}>
-            <div className="card" style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-              <div style={{ fontSize: '24px' }}>📝</div>
-              <div>
-                <h3 style={{ marginBottom: '6px', color: 'var(--color-text-primary)' }}>Postingan Berbasis Teks (Hingga 2000 Karakter)</h3>
-                <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px', lineHeight: '1.5', margin: 0 }}>
-                  Tulis pikiranmu dengan leluasa. Kami mendukung format Markdown lengkap untuk teks tebal, miring, kode terformat, tautan eksternal, sebutan user (mentions), dan tagar (hashtags).
-                </p>
+          <div style={{ display: 'grid', gap: 12 }}>
+            {[
+              { icon: '📝', title: 'Postingan Teks (2000 Karakter)', desc: 'Tulis dengan format Markdown lengkap — tebal, miring, kode, tautan, mentions, dan hashtags.' },
+              { icon: '🔗', title: 'Super Embed System', desc: 'Sematkan YouTube, Spotify, TikTok, Instagram, dan gambar langsung hanya dengan menempel tautan.' },
+              { icon: '🛡️', title: 'Mode Anonim', desc: 'Posting dengan nama samaran acak. Identitas aslimu tetap aman dan terjaga.' },
+              { icon: '📊', title: 'Poling & Reaksi Emoji', desc: 'Buat jajak pendapat hingga 4 pilihan. Berikan reaksi emoji pada postingan favorit.' },
+              { icon: '💬', title: 'Komentar Bersarang', desc: 'Diskusi interaktif dengan thread bersarang. Simpan ke bookmark untuk dibaca lagi.' },
+              { icon: '🎨', title: 'Tema Kustom Material 3', desc: '6 pilihan warna aksen, mode gelap/terang otomatis, dan desain yang ramah di semua device.' },
+              { icon: '📱', title: 'Native App Experience', desc: 'PWA dengan install prompt, haptic feedback, dan animasi fluida seperti aplikasi Android.' },
+              { icon: '🚫', title: 'Sistem Blokir & Moderasi', desc: 'Kontrol lini masa dengan blokir pengguna. Tim moderasi aktif menjaga keamanan komunitas.' },
+            ].map((feature, i) => (
+              <div key={i} style={{
+                display: 'flex',
+                gap: 16,
+                alignItems: 'flex-start',
+                padding: '18px 20px',
+                background: 'var(--md-surface-1)',
+                borderRadius: 'var(--md-shape-lg)',
+                border: '1px solid var(--md-outline-variant)',
+                transition: 'all 0.2s ease',
+              }}>
+                <div style={{
+                  fontSize: 24,
+                  width: 44,
+                  height: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'var(--md-surface-3)',
+                  borderRadius: 'var(--md-shape-md)',
+                  flexShrink: 0,
+                }}>
+                  {feature.icon}
+                </div>
+                <div>
+                  <h3 style={{ marginBottom: 4, fontSize: 15, fontWeight: 600, color: 'var(--md-on-surface)' }}>
+                    {feature.title}
+                  </h3>
+                  <p style={{ color: 'var(--md-on-surface-variant)', fontSize: 13, lineHeight: 1.5, margin: 0 }}>
+                    {feature.desc}
+                  </p>
+                </div>
               </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-              <div style={{ fontSize: '24px' }}>🔗</div>
-              <div>
-                <h3 style={{ marginBottom: '6px', color: 'var(--color-text-primary)' }}>Super Embed System</h3>
-                <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px', lineHeight: '1.5', margin: 0 }}>
-                  Meskipun kami membatasi unggahan gambar langsung demi kecepatan dan privasi, kamu bisa menempelkan tautan dari YouTube, Spotify, TikTok, Instagram, Facebook, GIF (via pemilih GIF bawaan), atau gambar langsung untuk disematkan secara instan.
-                </p>
-              </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-              <div style={{ fontSize: '24px' }}>🛡️</div>
-              <div>
-                <h3 style={{ marginBottom: '6px', color: 'var(--color-text-primary)' }}>Mode Anonim & Pseudonim</h3>
-                <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px', lineHeight: '1.5', margin: 0 }}>
-                  Ingin berbicara tanpa beban? Centang opsi "Posting secara anonim" untuk mempublikasikan postingan menggunakan nama samaran acak yang keren. Identitas aslimu aman terjaga.
-                </p>
-              </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-              <div style={{ fontSize: '24px' }}>📊</div>
-              <div>
-                <h3 style={{ marginBottom: '6px', color: 'var(--color-text-primary)' }}>Poling & Reaksi Emoji</h3>
-                <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px', lineHeight: '1.5', margin: 0 }}>
-                  Buat jajak pendapat hingga 4 pilihan jawaban untuk mengumpulkan opini publik. Berikan respon pada postingan dengan berbagai emoji unik untuk mengekspresikan perasaanmu.
-                </p>
-              </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-              <div style={{ fontSize: '24px' }}>💬</div>
-              <div>
-                <h3 style={{ marginBottom: '6px', color: 'var(--color-text-primary)' }}>Komentar Bersarang & Bookmark</h3>
-                <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px', lineHeight: '1.5', margin: 0 }}>
-                  Lakukan diskusi interaktif melalui komentar bersarang (nested threads). Simpan postingan menarik ke dalam Bookmark pribadimu untuk dibaca kembali kapan saja.
-                </p>
-              </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-              <div style={{ fontSize: '24px' }}>🚫</div>
-              <div>
-                <h3 style={{ marginBottom: '6px', color: 'var(--color-text-primary)' }}>Sistem Blokir & Keamanan</h3>
-                <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px', lineHeight: '1.5', margin: 0 }}>
-                  Kendalikan lini masa-mu dengan memblokir pengguna yang mengganggu. Blokir akan menyembunyikan postingan dan komentar mereka secara menyeluruh dari hadapanmu.
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
         )}
 
-        {/* TAB 2: GUIDE */}
+        {/* GUIDE TAB */}
         {activeTab === 'guide' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div className="card">
-              <h3 style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>✍️</span> Cara Menulis Format Teks (Markdown)
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{
+              padding: '20px',
+              background: 'var(--md-surface-1)',
+              borderRadius: 'var(--md-shape-lg)',
+              border: '1px solid var(--md-outline-variant)',
+            }}>
+              <h3 style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
+                ✍️ Format Markdown
               </h3>
-              <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', lineHeight: '1.6', marginBottom: '12px' }}>
-                Kamu bisa mempercantik tulisanmu menggunakan format Markdown sederhana di bawah ini:
-              </p>
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                gap: '12px',
-                fontSize: '13px',
-                lineHeight: '1.5'
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 10,
               }}>
-                <div style={{ padding: '10px', background: 'var(--color-surface-2)', borderRadius: '6px' }}>
-                  <strong>Tebal</strong>: Gunakan <code>**teks**</code> untuk menghasilkan <strong>teks</strong>.
-                </div>
-                <div style={{ padding: '10px', background: 'var(--color-surface-2)', borderRadius: '6px' }}>
-                  <strong>Miring</strong>: Gunakan <code>*teks*</code> untuk menghasilkan <em>teks</em>.
-                </div>
-                <div style={{ padding: '10px', background: 'var(--color-surface-2)', borderRadius: '6px' }}>
-                  <strong>Kode Segaris</strong>: Gunakan <code>`kode`</code> untuk menghasilkan <code>kode</code>.
-                </div>
-                <div style={{ padding: '10px', background: 'var(--color-surface-2)', borderRadius: '6px' }}>
-                  <strong>Tautan</strong>: Gunakan <code>[Nama](https://...)</code> untuk menyematkan link.
-                </div>
-                <div style={{ padding: '10px', background: 'var(--color-surface-2)', borderRadius: '6px' }}>
-                  <strong>Sebutan</strong>: Ketik <code>@username</code> untuk me-mention pengguna terdaftar.
-                </div>
-                <div style={{ padding: '10px', background: 'var(--color-surface-2)', borderRadius: '6px' }}>
-                  <strong>Tagar</strong>: Ketik <code>#tag</code> untuk menambahkan topik ke dalam pencarian.
-                </div>
+                {[
+                  { label: 'Tebal', syntax: '**teks**', result: 'teks' },
+                  { label: 'Miring', syntax: '*teks*', result: 'teks' },
+                  { label: 'Kode', syntax: '`kode`', result: 'kode' },
+                  { label: 'Tautan', syntax: '[Nama](url)', result: 'Nama' },
+                  { label: 'Mention', syntax: '@username', result: '@username' },
+                  { label: 'Tagar', syntax: '#tag', result: '#tag' },
+                ].map((item, i) => (
+                  <div key={i} style={{
+                    padding: '10px 12px',
+                    background: 'var(--md-surface-3)',
+                    borderRadius: 'var(--md-shape-sm)',
+                    fontSize: 13,
+                  }}>
+                    <strong style={{ color: 'var(--md-on-surface)' }}>{item.label}</strong>
+                    <div style={{ marginTop: 4, color: 'var(--md-on-surface-variant)' }}>
+                      <code style={{
+                        background: 'var(--md-surface-4)',
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        fontFamily: 'var(--md-font-mono)',
+                        fontSize: 12,
+                        color: 'var(--md-primary)',
+                      }}>{item.syntax}</code>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="card">
-              <h3 style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>🎵</span> Cara Menyematkan Media & Musik
+            <div style={{
+              padding: '20px',
+              background: 'var(--md-surface-1)',
+              borderRadius: 'var(--md-shape-lg)',
+              border: '1px solid var(--md-outline-variant)',
+            }}>
+              <h3 style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
+                🎵 Embed Media
               </h3>
-              <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', lineHeight: '1.6', marginBottom: '12px' }}>
-                Cukup salin dan tempelkan alamat URL lengkap media ke dalam konten postinganmu. Sistem kami akan mendeteksi dan merendernya secara otomatis:
+              <p style={{ fontSize: 14, color: 'var(--md-on-surface-variant)', lineHeight: 1.6, margin: 0 }}>
+                Cukup salin dan tempel tautan URL lengkap ke dalam postingan. Sistem akan merender otomatis:
               </p>
-              <ul style={{ paddingLeft: '20px', fontSize: '14px', color: 'var(--color-text-secondary)', lineHeight: '1.8' }}>
-                <li><strong>YouTube</strong>: Tempelkan tautan video standar atau Shorts.</li>
-                <li><strong>Spotify</strong>: Tempelkan tautan lagu, album, atau daftar putar (Playlist).</li>
-                <li><strong>Instagram/TikTok</strong>: Tempelkan tautan kiriman publik mereka.</li>
-                <li><strong>Gambar & Video</strong>: Tempelkan tautan langsung file berakhiran <code>.png</code>, <code>.jpg</code>, <code>.gif</code>, atau <code>.mp4</code>.</li>
+              <ul style={{ paddingLeft: 20, marginTop: 12, fontSize: 14, color: 'var(--md-on-surface-variant)', lineHeight: 2 }}>
+                <li><strong>YouTube</strong> — Video & Shorts</li>
+                <li><strong>Spotify</strong> — Lagu, Album, Playlist</li>
+                <li><strong>Instagram / TikTok</strong> — Postingan publik</li>
+                <li><strong>Gambar & Video</strong> — URL langsung (.png, .jpg, .gif, .mp4)</li>
               </ul>
             </div>
 
-            <div className="card">
-              <h3 style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>🤖</span> Verifikasi Keamanan Turnstile
-              </h3>
-              <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', lineHeight: '1.6', margin: 0 }}>
-                Untuk meminimalkan spam dan bot liar, kami menggunakan <strong>Cloudflare Turnstile</strong> pada modal pembuat post (Composer). Pastikan indikator Turnstile telah verifikasi secara otomatis sebelum menekan tombol publikasi kiriman.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: DEVELOPER & DONATION */}
-        {activeTab === 'dev' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div className="card" style={{
-              background: 'linear-gradient(135deg, var(--color-accent-soft) 0%, var(--color-surface) 100%)',
-              borderColor: 'var(--color-border-glow)',
-              padding: '24px'
+            <div style={{
+              padding: '20px',
+              background: 'var(--md-surface-1)',
+              borderRadius: 'var(--md-shape-lg)',
+              border: '1px solid var(--md-outline-variant)',
             }}>
-              <h3 style={{ marginBottom: '8px', fontSize: '1.3rem', color: 'var(--color-accent)' }}>☕ Dukung Pengembangan Anonimbuz</h3>
-              <p style={{ fontSize: '14px', color: 'var(--color-text-primary)', lineHeight: '1.6', marginBottom: '16px' }}>
-                Anonimbuz dikembangkan secara independen dan dijalankan menggunakan dana pribadi untuk biaya server database serta infrastruktur Cloudflare. Setiap donasi dari Anda sangat berarti untuk kelangsungan hidup platform ini!
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-                <a
-                  href="https://tako.id/fLeSs/gift"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="profile-btn primary"
-                  style={{
-                    display: 'inline-flex',
+              <h3 style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
+                ⌨️ Pintasan Keyboard
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, marginTop: 12 }}>
+                {[
+                  { keys: 'N', desc: 'Buat post baru' },
+                  { keys: 'T', desc: 'Ganti tema' },
+                  { keys: '?', desc: 'Lihat pintasan' },
+                  { keys: 'Esc', desc: 'Tutup modal' },
+                ].map((s, i) => (
+                  <div key={i} style={{
+                    display: 'flex',
                     alignItems: 'center',
-                    gap: '8px',
-                    padding: '12px 24px',
-                    fontWeight: 'bold',
-                    textDecoration: 'none',
-                    borderRadius: '8px',
-                    background: 'var(--color-accent)',
-                    color: '#ffffff',
-                    boxShadow: '0 4px 14px rgba(129, 140, 248, 0.4)'
-                  }}
-                >
-                  ❤️ Donasi via Tako.id/fless
-                </a>
+                    gap: 10,
+                    padding: '8px 12px',
+                    background: 'var(--md-surface-3)',
+                    borderRadius: 'var(--md-shape-sm)',
+                    fontSize: 13,
+                  }}>
+                    <span style={{
+                      background: 'var(--md-surface-4)',
+                      border: '1px solid var(--md-outline-variant)',
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      fontWeight: 600,
+                      fontFamily: 'var(--md-font-mono)',
+                      fontSize: 12,
+                    }}>{s.keys}</span>
+                    <span style={{ color: 'var(--md-on-surface-variant)' }}>{s.desc}</span>
+                  </div>
+                ))}
               </div>
-              <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '12px', margin: '12px 0 0 0' }}>
-                *Silakan kirimkan pesan penyemangat setelah mendonasikan dukungan Anda!
-              </p>
-            </div>
-
-            <div className="card">
-              <h3 style={{ marginBottom: '12px' }}>💻 Tim Pengembang</h3>
-              <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', lineHeight: '1.6', margin: 0 }}>
-                Aplikasi ini dibangun menggunakan teknologi mutakhir: <strong>React</strong> di sisi Frontend, <strong>Hono.js</strong> pada <strong>Cloudflare Pages Functions</strong> untuk sisi Backend serverless, serta database <strong>PostgreSQL (Neon DB)</strong> dengan <strong>Prisma ORM</strong>.
-              </p>
             </div>
           </div>
         )}
 
-        {/* TAB 4: CHANGELOG & ROADMAP */}
+        {/* DEVELOPER TAB */}
+        {activeTab === 'dev' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{
+              padding: '24px',
+              background: 'linear-gradient(135deg, var(--md-primary-container) 0%, var(--md-surface-1) 100%)',
+              borderRadius: 'var(--md-shape-xl)',
+              border: '1px solid var(--md-outline-variant)',
+            }}>
+              <h3 style={{ marginBottom: 8, fontSize: 18, fontWeight: 600, color: 'var(--md-on-primary-container)' }}>
+                ☕ Dukung Pengembangan
+              </h3>
+              <p style={{ fontSize: 14, color: 'var(--md-on-surface-variant)', lineHeight: 1.6, marginBottom: 20 }}>
+                Anonimbuz dikembangkan secara independen. Setiap donasi sangat berarti untuk kelangsungan platform ini!
+              </p>
+              <a
+                href="https://tako.id/fLeSs/gift"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-filled"
+                style={{ display: 'inline-flex', textDecoration: 'none' }}
+              >
+                ❤️ Donasi via Tako.id
+              </a>
+            </div>
+
+            <div style={{
+              padding: '20px',
+              background: 'var(--md-surface-1)',
+              borderRadius: 'var(--md-shape-lg)',
+              border: '1px solid var(--md-outline-variant)',
+            }}>
+              <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600 }}>🛠️ Teknologi</h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {['React 18', 'Vite', 'Hono.js', 'Prisma ORM', 'PostgreSQL (Neon)', 'Cloudflare Pages', 'Material Design 3'].map((tech, i) => (
+                  <span key={i} className="chip selected" style={{ fontSize: 12 }}>{tech}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CHANGELOG TAB */}
         {activeTab === 'changelog' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div className="card">
-              <h3 style={{ marginBottom: '12px', color: 'var(--color-accent)' }}>📢 Pembaruan Terkini</h3>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '12px' }}>
-                <div style={{ borderLeft: '3px solid var(--color-accent)', paddingLeft: '12px' }}>
-                  <div style={{ fontWeight: 'bold', fontSize: '14px' }}>Visual Overhaul & Polish Pass (Juni 2026)</div>
-                  <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>v0.1.5</div>
-                  <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: 0 }}>
-                    Pemberian konsistensi visual di seluruh komponen, transisi glassmorphism yang halus, peningkatan status muatan kosong (empty states), indikator skeleton screens untuk memuat data, serta penambahan halaman informasi ini.
-                  </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {[
+              {
+                version: 'v2.0.0',
+                date: 'Juli 2026',
+                title: '🎨 Redesign Total — Material Design 3',
+                changes: [
+                  'UI/UX baru terinspirasi Material Design 3 (Android)',
+                  'Sistem warna dinamis dengan 6 pilihan aksen',
+                  'Navigasi bottom bar & drawer ala native Android',
+                  'Fitur Stories di feed utama',
+                  'Snackbar notification system',
+                  'Page transitions yang halus',
+                  'Haptic feedback pada interaksi',
+                  'Optimasi performa & skeleton loading',
+                ]
+              },
+              {
+                version: 'v1.0.0',
+                date: 'Juni 2026',
+                title: '🚀 Rilis Stabilitas',
+                changes: [
+                  'Poling & reaksi emoji',
+                  'Komentar bersarang (nested threads)',
+                  'PWA install prompt',
+                  'Pintasan keyboard',
+                  'Live markdown preview',
+                ]
+              },
+            ].map((release, i) => (
+              <div key={i} style={{
+                padding: '20px',
+                background: 'var(--md-surface-1)',
+                borderRadius: 'var(--md-shape-lg)',
+                border: '1px solid var(--md-outline-variant)',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                  <span style={{
+                    padding: '3px 10px',
+                    borderRadius: 'var(--md-shape-full)',
+                    background: i === 0 ? 'var(--md-primary)' : 'var(--md-surface-3)',
+                    color: i === 0 ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
+                    fontSize: 12,
+                    fontWeight: 600,
+                  }}>{release.version}</span>
+                  <span style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>{release.date}</span>
                 </div>
-
-                <div style={{ borderLeft: '3px solid var(--color-border)', paddingLeft: '12px' }}>
-                  <div style={{ fontWeight: 'bold', fontSize: '14px' }}>Stabilitas Embed & Chat Socket Removal</div>
-                  <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>v0.1.2</div>
-                  <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: 0 }}>
-                    Penghapusan integrasi Socket.io lama untuk performa koneksi yang lebih stabil, perbaikan deteksi fallbacks URL Facebook, penanganan crash null authors, dan integrasi modul Turnstile yang diperbarui.
-                  </p>
-                </div>
+                <h4 style={{ marginBottom: 10, fontSize: 15, fontWeight: 600, color: 'var(--md-on-surface)' }}>
+                  {release.title}
+                </h4>
+                <ul style={{ paddingLeft: 18, margin: 0, fontSize: 13, color: 'var(--md-on-surface-variant)', lineHeight: 1.8 }}>
+                  {release.changes.map((change, j) => (
+                    <li key={j}>{change}</li>
+                  ))}
+                </ul>
               </div>
-            </div>
+            ))}
 
-            <div className="card">
-              <h3 style={{ marginBottom: '12px' }}>🗺️ Peta Jalan (Roadmap)</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <span style={{ color: 'var(--color-mod)' }}>[✓]</span>
-                  <span><strong>Fase 1: Polish & Stabilitas (Sekarang)</strong> - Perbaikan bug visual, optimasi feed loading, dan error boundaries.</span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <span style={{ color: 'var(--color-dev)' }}>[▶]</span>
-                  <span><strong>Fase 2: Peningkatan UX</strong> - Konversi ke PWA, pintasan keyboard, tema khusus, pratinjau markdown langsung.</span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <span style={{ color: 'var(--color-text-secondary)' }}>[ ]</span>
-                  <span><strong>Fase 3: Fitur Privasi Tingkat Lanjut</strong> - AnonStory (Postingan terhapus otomatis dalam 24 jam).</span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <span style={{ color: 'var(--color-text-secondary)' }}>[ ]</span>
-                  <span><strong>Fase 4: Alat Penulisan</strong> - Blok kode dengan sintaks warna (syntax highlighting), mode thread cerita bersambung, draf, dan jadwal postingan.</span>
-                </div>
+            {/* Roadmap */}
+            <div style={{
+              padding: '20px',
+              background: 'var(--md-surface-1)',
+              borderRadius: 'var(--md-shape-lg)',
+              border: '1px solid var(--md-outline-variant)',
+            }}>
+              <h4 style={{ marginBottom: 12, fontSize: 15, fontWeight: 600 }}>🗺️ Roadmap</h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+                {[
+                  { done: true, text: 'Material Design 3 redesign' },
+                  { done: true, text: 'Stories & pull-to-refresh' },
+                  { done: false, text: 'Direct messaging (DM)' },
+                  { done: false, text: 'Voice notes' },
+                  { done: false, text: 'AI-powered content suggestions' },
+                  { done: false, text: 'Real-time collaborative threads' },
+                ].map((item, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: '50%',
+                      background: item.done ? 'var(--md-primary)' : 'var(--md-surface-3)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 11,
+                      color: item.done ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
+                      flexShrink: 0,
+                    }}>
+                      {item.done ? '✓' : '·'}
+                    </span>
+                    <span style={{ color: item.done ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)' }}>
+                      {item.text}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         )}
-
       </div>
 
-      {/* Footer support prompt */}
+      {/* Footer */}
       <div style={{
-        marginTop: '32px',
+        marginTop: 32,
         textAlign: 'center',
-        fontSize: '12px',
-        color: 'var(--color-text-secondary)',
+        fontSize: 12,
+        color: 'var(--md-on-surface-variant)',
         padding: '16px 0',
-        borderTop: '1px solid var(--color-border)'
+        borderTop: '1px solid var(--md-outline-variant)',
       }}>
-        Anonimbuz v0.1.5 • Dibuat dengan 💜 untuk komunitas.
+        Anonimbuz v2.0 • Dibuat dengan 💜 untuk komunitas
       </div>
     </div>
   );

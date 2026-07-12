@@ -5,6 +5,7 @@ import App from './App.jsx';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './auth.jsx';
 import { FeatureFlagProvider } from './context/FeatureFlagContext.jsx';
+import { SnackbarProvider } from './components/Snackbar.jsx';
 import './styles.css';
 import api from './api.js';
 import { auditAllEndpoints } from './utils/apiAudit.js';
@@ -18,11 +19,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <ErrorBoundary>
       <BrowserRouter>
         <FeatureFlagProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
+          <SnackbarProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </SnackbarProvider>
         </FeatureFlagProvider>
       </BrowserRouter>
     </ErrorBoundary>
   </React.StrictMode>
-);  
+); 

@@ -3,63 +3,54 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0E0E10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#FEF7FF" media="(prefers-color-scheme: light)" />
 
   <!-- Prevent initial theme flash -->
   <script>
     (function() {
       const savedTheme = localStorage.getItem('anomia_theme') || 'dark';
       document.documentElement.setAttribute('data-theme', savedTheme);
-      if (savedTheme === 'light') {
-        const style = document.createElement('style');
-        style.innerHTML = '.initial-loader { background-color: #f8fafc !important; } .loader-text { color: #0f172a !important; } .spinner { border-top-color: #4f46e5 !important; }';
-        document.head.appendChild(style);
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (savedTheme === 'light' && metaTheme) {
+        metaTheme.setAttribute('content', '#FEF7FF');
       }
     })();
   </script>
 
-  <!-- SEO & Meta Tags Dasar -->
-  <title>Anonimbuz — Bisikan Suaramu Tanpa Identitas</title>
+  <!-- SEO -->
+  <title>Anonimbuz — Platform Sosial Anonim</title>
   <meta name="description"
-    content="Anonimbuz adalah platform media sosial anonim khusus teks untuk membagikan pemikiran, keluh kesah, dan cerita jujur tanpa takut dihakimi." />
-  <meta name="keywords" content="media sosial anonim, anonimbuz, anomia, curhat anonim, wadah teks anonim" />
+    content="Anonimbuz adalah platform media sosial anonim untuk membagikan pemikiran, cerita, dan ekspresi tanpa batas." />
+  <meta name="keywords" content="media sosial anonim, anonimbuz, curhat anonim, komunitas" />
 
-  <!-- Open Graph (Facebook / WhatsApp / Discord Preview) -->
+  <!-- Open Graph -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://anon.thio.qzz.io" />
-  <meta property="og:title" content="Anonimbuz — Bisikan Suaramu Tanpa Identitas" />
+  <meta property="og:title" content="Anonimbuz — Platform Sosial Anonim" />
   <meta property="og:description"
-    content="Bagikan keluh kesah dan cerita jujurmu secara anonim tanpa identitas di Anonimbuz." />
-  <meta property="og:image" content="/og-image.png" /> <!-- Buat gambar 1200x630px di folder public -->
+    content="Bagikan cerita dan pemikiran tanpa identitas di Anonimbuz." />
 
-  <!-- Twitter Meta Tags -->
+  <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Anonimbuz — Bisikan Suaramu Tanpa Identitas" />
+  <meta name="twitter:title" content="Anonimbuz — Platform Sosial Anonim" />
   <meta name="twitter:description"
-    content="Bagikan keluh kesah dan cerita jujurmu secara anonim tanpa identitas di Anonimbuz." />
-  <meta name="twitter:image" content="/og-image.png" />
+    content="Bagikan cerita dan pemikiran tanpa identitas di Anonimbuz." />
 
-  <!-- Favicon Tradisional & Modern -->
-  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-
-  <!-- PWA Manifest -->
+  <!-- PWA -->
   <link rel="manifest" href="/manifest.json" />
 
-  <!-- Optimasi Apple PWA (iOS Mobile App Feel) -->
+  <!-- Apple PWA -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Anonimbuz" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" /> <!-- Gambar 180x180px di folder public -->
 
-  <!-- Web Fonts Preconnect & Swap (Mempercepat Loading Font) -->
+  <!-- Fonts: Google Sans / Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <!-- CSS Loading Spinner Animasi (Mencegah Layar Blank Putih Saat Awal Memuat Script) -->
+  <!-- Splash Screen Styles -->
   <style>
     .initial-loader {
       display: flex;
@@ -67,55 +58,89 @@
       align-items: center;
       justify-content: center;
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: #0E0E10;
+      inset: 0;
+      background-color: #141218;
       z-index: 9999;
-      font-family: 'Inter', sans-serif;
+      font-family: 'Inter', system-ui, sans-serif;
+      transition: opacity 0.3s ease;
     }
 
-    .spinner {
-      width: 40px;
-      height: 40px;
-      border: 4px solid rgba(59, 59, 59, 0.1);
-      border-radius: 50%;
-      border-top-color: #e8e8e8;
-      /* Menggunakan warna ungu aksen Anonimbuz */
-      animation: spin 1s ease-in-out infinite;
+    .loader-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #D0BCFF, #EFB8C8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      animation: pulse-logo 2s ease-in-out infinite;
+    }
+
+    .loader-logo svg {
+      width: 32px;
+      height: 32px;
+      color: #381E72;
+    }
+
+    .loader-bar {
+      width: 120px;
+      height: 3px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .loader-bar-fill {
+      height: 100%;
+      width: 40%;
+      background: #D0BCFF;
+      border-radius: 3px;
+      animation: loading-bar 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse-logo {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    @keyframes loading-bar {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
     }
 
     .loader-text {
-      color: #ffffff;
+      color: #E6E0E9;
       margin-top: 16px;
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      opacity: 0.8;
-    }
-
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      opacity: 0.7;
     }
   </style>
 </head>
 
 <body>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  <!-- Tampilan Loader Awal: Otomatis hilang saat ReactJS selesai memuat -->
+  
+  <!-- Splash Screen -->
   <div id="initial-loader" class="initial-loader">
-    <div class="spinner"></div>
-    <div class="loader-text">MEMUAT ANONIMBUZ...</div>
+    <div class="loader-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+    </div>
+    <div class="loader-bar">
+      <div class="loader-bar-fill"></div>
+    </div>
+    <div class="loader-text">Anonimbuz</div>
   </div>
 
   <div id="root"></div>
 
   <script type="module" src="/src/main.jsx"></script>
 
-  <!-- PWA Service Worker Registration -->
+  <!-- PWA Service Worker -->
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -128,17 +153,15 @@
     }
   </script>
 
-  <!-- Script Penghapus Tampilan Loader Ketika React Sudah Siap Menempel -->
+  <!-- Remove loader when React is ready -->
   <script>
     window.addEventListener('DOMContentLoaded', () => {
       const loader = document.getElementById('initial-loader');
       if (loader) {
-        // Beri sedikit delay halus agar transisi tidak patah
         setTimeout(() => {
           loader.style.opacity = '0';
-          loader.style.transition = 'opacity 0.3s ease';
           setTimeout(() => loader.remove(), 300);
-        }, 200);
+        }, 300);
       }
     });
   </script>

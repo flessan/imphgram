@@ -1,7 +1,7 @@
 {
-  "name": "anomia",
-  "version": "0.1.0",
-  "description": "Anomia - Social media REST API (Hono + Prisma)",
+  "name": "anonimbuz",
+  "version": "2.0.0",
+  "description": "Anonimbuz - Platform sosial anonim dengan Material Design 3 (Hono + Prisma + React)",
   "main": "functions/api/[[route]].js",
   "scripts": {
     "build": "npx prisma generate && npm install --prefix web && npm run build --prefix web",
