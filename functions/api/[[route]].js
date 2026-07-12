@@ -39,12 +39,13 @@ app.use('*', authOptional);
 
 app.use('*', rateLimiter({ 
   windowMs: 60 * 1000, 
-  maxRequests: 100,
-  authMaxRequests: 500  // 5x limit for authenticated users
+  maxRequests: 150,       // generous untuk anonymous user
+  authMaxRequests: 600    // 4x untuk authenticated user
 }));
 
-// ✅ Stricter auth rate limit (FIX: hapus /api)
-app.use('/auth/*', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 15 }));
+// ❌ HAPUS: rate limiter terpisah untuk /auth/* terlalu agresif
+//    global rate limiter (150/min) sudah cukup + Turnstile sudah menangkal bot
+// app.use('/auth/*', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 15 }));
 
 // ✅ 3. DATABASE CONNECTION MIDDLEWARE
 app.use('*', async (c, next) => {
