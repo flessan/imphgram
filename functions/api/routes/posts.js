@@ -52,6 +52,9 @@ function anonymizePost(post, currentUserId) {
         isMine,
         isPinned: post.isPinned || false,
         isBookmarked, // ✅ Tambahkan isBookmarked
+        viewCount: post.viewCount || 0, // ⭐ View counter
+        isSensitive: post.isSensitive || false, // ⭐ Sensitive content flag
+        scheduleAt: post.scheduleAt || null, // ⭐ Scheduled post
         // ✅ Gunakan authorData yang sudah di-fallback
         author: post.isAnonymous ? {
             _id: 'anonim',
@@ -1156,7 +1159,7 @@ postsApp.post('/:id/comments', authRequired, async (c) => {
     }, 201);
 });
 
-// ✅ DELETE /posts/:id/comments/:commentId - Hapus komentar
+// DELETE /posts/:id/comments/:commentId - Hapus komentar
 postsApp.delete('/:id/comments/:commentId', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
@@ -1183,6 +1186,61 @@ postsApp.delete('/:id/comments/:commentId', authRequired, async (c) => {
     });
 
     return c.json({ ok: true, message: 'Komentar berhasil dihapus' });
+});
+
+
+// ⭐ POST /posts/:id/view — Track post view (increment counter)
+postsApp.post('/:id/view', authOptional, async (c) => {
+    const prisma = c.get('prisma');
+    const postId = c.req.param('id');
+
+    try {
+        await prisma.post.update({
+            where: { id: postId },
+            data: { viewCount: { increment: 1 } }
+        });
+        return c.json({ ok: true });
+    } catch (e) {
+        return c.json({ ok: true }); // never fail on view tracking
+    }
+});
+
+// ⭐ GET /posts/stats/:username — Writing statistics for a user
+postsApp.get('/stats/:username', authOptional, async (c) => {
+    const prisma = c.get('prisma');
+    const username = c.req.param('username');
+
+    try {
+        const user = await prisma.user.findUnique({ where: { username } });
+        if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+        const [totalPosts, totalComments, totalViews, postsData] = await Promise.all([
+            prisma.post.count({ where: { authorId: user.id, status: 'ACTIVE', deletedAt: null } }),
+            prisma.comment.count({ where: { authorId: user.id, deletedAt: null } }),
+            prisma.post.aggregate({ where: { authorId: user.id, status: 'ACTIVE' }, _sum: { viewCount: true } }),
+            prisma.post.findMany({
+                where: { authorId: user.id, status: 'ACTIVE', deletedAt: null },
+                select: { content: true, createdAt: true }
+            })
+        ]);
+
+        const totalWords = postsData.reduce((sum, p) => sum + (p.content || '').trim().split(/\s+/).filter(Boolean).length, 0);
+        const uniqueDays = new Set(postsData.map(p => new Date(p.createdAt).toDateString())).size;
+
+        return c.json({
+            totalPosts,
+            totalComments,
+            totalViews: totalViews._sum?.viewCount || 0,
+            totalWords,
+            uniqueDays,
+            avgWordsPerPost: totalPosts > 0 ? Math.round(totalWords / totalPosts) : 0,
+            currentStreak: user.currentStreak,
+            longestStreak: user.longestStreak
+        });
+    } catch (e) {
+        console.error('Error fetching stats:', e);
+        return c.json({ error: 'Gagal memuat statistik' }, 500);
+    }
 });
 
 export default postsApp;

@@ -39,6 +39,7 @@ const BlockedUsers = lazy(() => import('./pages/BlockedUsers.jsx'));
 const About = lazy(() => import('./pages/About.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const EmbedPost = lazy(() => import('./pages/EmbedPost.jsx'));
+const Drafts = lazy(() => import('./pages/Drafts.jsx'));
 
 // Accent presets (Material 3 color system)
 const ACCENT_PRESETS = [
@@ -321,6 +322,11 @@ export default function App() {
                 <span>Bookmark</span>
               </Link>
 
+              <Link to="/drafts" className={`sidebar-link ${location.pathname === '/drafts' ? 'active' : ''}`}>
+                <span style={{ fontSize: 20, width: 24, textAlign: 'center' }}>📝</span>
+                <span>Draft</span>
+              </Link>
+
               <Link to={`/u/${user.username}`} className={`sidebar-link ${location.pathname.startsWith('/u/') ? 'active' : ''}`}>
                 <IconProfile filled={location.pathname.startsWith('/u/')} />
                 <span>Profil</span>
@@ -394,6 +400,7 @@ export default function App() {
                 <Route path="/bookmarks" element={<RequireAuth><Bookmarks /></RequireAuth>} />
                 <Route path="/settings/blocked" element={<RequireAuth><BlockedUsers /></RequireAuth>} />
                 <Route path="/about" element={<About />} />
+                <Route path="/drafts" element={<RequireAuth><Drafts /></RequireAuth>} />
                 <Route path="/settings" element={<RequireAuth><Settings theme={theme} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS} onOpenShortcuts={() => setShowShortcutsModal(true)} /></RequireAuth>} />
                 <Route path="/embed/:id" element={<EmbedPost />} />
                 <Route path="*" element={

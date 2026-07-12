@@ -5,7 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { CreatePostBar } from '../components/Composer.jsx';
 import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
-import WeeklyPrompt from '../components/WeeklyPrompt.jsx';
+import DailyPromptCard from '../components/DailyPromptCard.jsx';
 import StoriesContainer from '../components/StoriesContainer.jsx';
 
 function SkeletonLoader() {
@@ -163,8 +163,8 @@ export default function Feed() {
         )}
       </div>
 
-      {/* Weekly Prompts */}
-      {user && activeTab === 'for_you' && <WeeklyPrompt />}
+      {/* Daily Prompt */}
+      {user && activeTab === 'for_you' && <DailyPromptCard />}
 
       {/* Create Post Bar */}
       {user && <CreatePostBar />}

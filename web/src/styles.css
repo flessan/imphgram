@@ -2077,3 +2077,129 @@ input:focus, textarea:focus, select:focus {
 /* ---- Post Content extra ---- */
 .post-content .mention { color: var(--md-primary); font-weight: 600; }
 .post-content .hashtag { color: var(--md-tertiary); font-weight: 500; }
+
+/* ============================================
+   ⭐ FOCUS MODE — distraction-free writing
+   ============================================ */
+.composer-focus-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--md-surface);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fade-in 0.25s var(--md-motion-easing-standard);
+}
+.composer-focus-wrapper {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.composer-focus-textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--md-on-surface);
+  font-size: 20px;
+  line-height: 1.8;
+  resize: none;
+  outline: none;
+  min-height: 60vh;
+  font-family: var(--font-sans);
+}
+.composer-focus-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--md-outline-variant);
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+}
+
+/* ============================================
+   ⭐ SENSITIVE CONTENT WARNING
+   ============================================ */
+.sensitive-overlay {
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-corner-md);
+  padding: 20px;
+  text-align: center;
+  margin: 12px 0;
+}
+.sensitive-overlay-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--md-on-surface);
+}
+.sensitive-overlay-desc {
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+  margin-bottom: 12px;
+}
+
+/* ============================================
+   ⭐ VIEW COUNT BADGE
+   ============================================ */
+.view-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+  background: var(--md-surface-container-high);
+  border-radius: var(--md-shape-corner-full);
+  padding: 2px 8px;
+}
+
+/* ============================================
+   ⭐ WRITING STATS ROW
+   ============================================ */
+.writing-stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.writing-stat-card {
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-corner-md);
+  padding: 14px;
+  text-align: center;
+}
+.writing-stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--md-primary);
+}
+.writing-stat-label {
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ============================================
+   ⭐ STREAK SECONDARY
+   ============================================ */
+.streak-badge-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: var(--md-shape-corner-full);
+  border: 1px solid var(--md-outline-variant);
+}

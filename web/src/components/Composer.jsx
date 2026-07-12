@@ -46,6 +46,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
+  const [focusMode, setFocusMode] = useState(false); // ⭐ Focus mode: fullscreen distraction-free
 
   // Poll
   const [showPollForm, setShowPollForm] = useState(false);
@@ -97,6 +98,16 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
 
   if (!isOpen) return null;
 
+  // Save to server-side drafts
+  async function saveToServer() {
+    if (!content.trim()) return;
+    try {
+      await api.post('/drafts', { content, tags, embedUrl, mood: 'default' });
+      setHasDraft(false);
+      localStorage.removeItem(DRAFT_KEY);
+    } catch { /* silent */ }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (!content.trim() || busy) return;
@@ -131,7 +142,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
       setContent(''); setTags([]); setTagName(''); setEmbedUrl('');
       setDetectedUrls([]); setTurnstileToken('');
       setShowPollForm(false); setPollOptions(['', '']); setPollDuration('1');
-      setPreviewMode(false); setHasDraft(false);
+      setPreviewMode(false); setHasDraft(false); setFocusMode(false);
       localStorage.removeItem(DRAFT_KEY);
       onClose();
     } catch (error) {
@@ -208,6 +219,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
           )}
 
           {/* Rich text toolbar */}
+          {!focusMode && (
           <div className="composer-toolbar">
             <button type="button" className={`composer-toolbar-btn ${!previewMode ? 'active-tab' : ''}`}
               onClick={() => setPreviewMode(false)}>✏️ Tulis</button>
@@ -230,7 +242,15 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
               onClick={() => setShowPollForm(!showPollForm)}
               style={showPollForm ? { background: 'var(--md-primary-container)', color: 'var(--md-on-primary-container)' } : {}}
               disabled={previewMode}>📊 Poll</button>
+            <div className="composer-toolbar-divider" />
+            <button type="button" className="composer-toolbar-btn"
+              onClick={() => setFocusMode(!focusMode)}
+              title="Mode Fokus — layar penuh tanpa distraksi">🧘 {focusMode ? 'Keluar Fokus' : 'Fokus'}</button>
+            <button type="button" className="composer-toolbar-btn"
+              onClick={saveToServer} disabled={!content.trim()}
+              title="Simpan ke draft server">💾 Simpan Draft</button>
           </div>
+          )}
 
           {/* Content */}
           {previewMode ? (
@@ -368,6 +388,36 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
       </div>
 
       {showGifPicker && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />}
+
+      {/* ⭐ Focus Mode — distraction-free fullscreen writing */}
+      {focusMode && (
+        <div className="composer-focus-overlay" onClick={e => { if (e.target === e.currentTarget) setFocusMode(false); }}>
+          <div className="composer-focus-wrapper" onClick={e => e.stopPropagation()}>
+            <textarea
+              ref={textareaRef}
+              className="composer-focus-textarea"
+              placeholder="Tulis tanpa distraksi..."
+              value={content}
+              onChange={e => setContent(e.target.value)}
+              maxLength={2000}
+              autoFocus
+            />
+            <div className="composer-focus-footer">
+              <button className="btn-text" onClick={() => setFocusMode(false)}>
+                ✕ Keluar Fokus
+              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ color: content.length >= 1900 ? '#fbbf24' : 'inherit' }}>
+                  {content.length}/2000 kata
+                </span>
+                <button className="btn-tonal" onClick={saveToServer} disabled={!content.trim()}>
+                  💾 Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
