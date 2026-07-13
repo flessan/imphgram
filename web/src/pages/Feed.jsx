@@ -37,8 +37,10 @@ export default function Feed() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [feedError, setFeedError] = useState('');
 
   const bottomRef = useRef(null);
+  const inFlightRequests = useRef(new Set());
 
   // Show onboarding for new users
   useEffect(() => {
@@ -48,8 +50,13 @@ export default function Feed() {
   }, [user]);
 
   const loadFeed = useCallback(async (pageNum = 1, append = false, tab = activeTab) => {
+    const requestKey = `${tab}:${pageNum}`;
+    if (inFlightRequests.current.has(requestKey)) return false;
+    inFlightRequests.current.add(requestKey);
+
     if (!append) setLoading(true);
     else setLoadingMore(true);
+    setFeedError('');
 
     try {
       let endpoint = '/feed/recent';
@@ -70,9 +77,15 @@ export default function Feed() {
 
       // Save to cache
       feedCache[tab] = { posts: append ? [...(feedCache[tab]?.posts || []), ...fetchedPosts] : fetchedPosts, page: pageNum, hasMore: fetchedHasMore };
+      return true;
     } catch (err) {
       console.error('Failed to load feed:', err);
+      // Stop IntersectionObserver from retrying a failed page continuously.
+      setHasMore(false);
+      setFeedError(err.response?.data?.error || 'Feed gagal dimuat. Silakan coba lagi.');
+      return false;
     } finally {
+      inFlightRequests.current.delete(requestKey);
       setLoading(false);
       setLoadingMore(false);
     }
@@ -162,10 +175,26 @@ export default function Feed() {
       {/* Create Post Bar */}
       {user && <CreatePostBar />}
 
+      {feedError && (
+        <div className="empty-state" style={{ padding: 20 }} role="alert">
+          <p className="empty-state-text" style={{ marginBottom: 12 }}>{feedError}</p>
+          <button
+            className="profile-btn primary"
+            onClick={() => {
+              const append = posts.length > 0;
+              setHasMore(true);
+              loadFeed(append ? page + 1 : 1, append, activeTab);
+            }}
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
       {/* Content */}
       {loading ? (
         <SkeletonLoader />
-      ) : posts.length === 0 ? (
+      ) : posts.length === 0 && !feedError ? (
         <div className="empty-state">
           <div className="empty-state-icon">📝</div>
           <h3 className="empty-state-title">

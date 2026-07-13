@@ -4,6 +4,72 @@ import { authOptional } from '../middleware/auth.js';
 
 const feedApp = new Hono();
 
+// Keep the public feed available while optional feature migrations (polls,
+// reactions, bookmarks, etc.) are being rolled out. The core projection only
+// references tables and columns from the initial production schema.
+const corePostSelect = {
+    id: true,
+    content: true,
+    embedUrl: true,
+    isAnonymous: true,
+    anonymousName: true,
+    mood: true,
+    status: true,
+    createdAt: true,
+    updatedAt: true,
+    authorId: true,
+    author: {
+        select: {
+            id: true,
+            username: true,
+            displayName: true,
+            avatarUrl: true,
+            bio: true,
+            role: true
+        }
+    },
+    tags: true,
+    likedBy: { select: { id: true } },
+    _count: { select: { comments: true } },
+    quotedPost: {
+        select: {
+            id: true,
+            content: true,
+            embedUrl: true,
+            isAnonymous: true,
+            anonymousName: true,
+            mood: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+            authorId: true,
+            author: {
+                select: {
+                    id: true,
+                    username: true,
+                    displayName: true,
+                    avatarUrl: true,
+                    bio: true,
+                    role: true
+                }
+            },
+            tags: true,
+            likedBy: { select: { id: true } },
+            _count: { select: { comments: true } }
+        }
+    }
+};
+
+async function fetchCoreFeed(prisma, { where, orderBy, page, limit }) {
+    return prisma.post.findMany({
+        where,
+        orderBy,
+        skip: (page - 1) * limit,
+        take: limit,
+        select: corePostSelect
+    });
+}
+
 // Helper untuk konversi post ke JSON publik (copy dari posts.js)
 function anonymizePost(post, currentUserId) {
     if (!post) return null;
@@ -146,8 +212,24 @@ feedApp.get('/recent', authOptional, async (c) => {
             hasMore: posts.length === limit
         });
     } catch (error) {
-        console.error('Error fetching recent feed:', error);
-        return c.json({ error: 'Gagal memuat feed recent' }, 500);
+        console.error('Error fetching recent feed with optional features; using core feed:', error);
+        try {
+            const posts = await fetchCoreFeed(prisma, {
+                where: { status: 'ACTIVE', deletedAt: null },
+                orderBy: { createdAt: 'desc' },
+                page,
+                limit
+            });
+            return c.json({
+                posts: posts.map(p => anonymizePost(p, currentUserId)),
+                page,
+                hasMore: posts.length === limit,
+                degraded: true
+            });
+        } catch (fallbackError) {
+            console.error('Error fetching recent core feed:', fallbackError);
+            return c.json({ error: 'Gagal memuat feed recent' }, 500);
+        }
     }
 });
 
@@ -190,8 +272,24 @@ feedApp.get('/for-you', authOptional, async (c) => {
             hasMore: posts.length === limit
         });
     } catch (error) {
-        console.error('Error fetching for-you feed:', error);
-        return c.json({ error: 'Gagal memuat feed for-you' }, 500);
+        console.error('Error fetching for-you feed with optional features; using core feed:', error);
+        try {
+            const posts = await fetchCoreFeed(prisma, {
+                where: { status: 'ACTIVE', deletedAt: null },
+                orderBy: { createdAt: 'desc' },
+                page,
+                limit
+            });
+            return c.json({
+                posts: posts.map(p => anonymizePost(p, currentUserId)),
+                page,
+                hasMore: posts.length === limit,
+                degraded: true
+            });
+        } catch (fallbackError) {
+            console.error('Error fetching for-you core feed:', fallbackError);
+            return c.json({ error: 'Gagal memuat feed for-you' }, 500);
+        }
     }
 });
 
