@@ -6,7 +6,6 @@ import { CreatePostBar } from '../components/Composer.jsx';
 import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
 import DailyPromptCard from '../components/DailyPromptCard.jsx';
-import StoriesContainer from '../components/StoriesContainer.jsx';
 
 function SkeletonLoader() {
   return (
@@ -148,9 +147,6 @@ export default function Feed() {
         <div className="ptr-spinner" />
       </div>
 
-      {/* Stories */}
-      <StoriesContainer />
-
       {/* Tabs */}
       <div className="feed-tabs">
         <button className={`feed-tab ${activeTab === 'for_you' ? 'active' : ''}`} onClick={() => handleTabClick('for_you')}>
@@ -162,9 +158,6 @@ export default function Feed() {
           </button>
         )}
       </div>
-
-      {/* Daily Prompt */}
-      {user && activeTab === 'for_you' && <DailyPromptCard />}
 
       {/* Create Post Bar */}
       {user && <CreatePostBar />}

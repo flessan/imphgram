@@ -51,7 +51,7 @@ export default function TrendingSidebar() {
             <div className="trending-tag-rank">#{idx + 1}</div>
             <div className="trending-tag-info">
               <span className="trending-tag-name">
-                {CATEGORY_EMOJI[tag.category] || '🏷️'} {tag.name}
+                { "#" } {tag.name}
               </span>
               <span className="trending-tag-count">{tag.usageCount} post</span>
             </div>

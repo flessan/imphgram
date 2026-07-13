@@ -135,15 +135,15 @@ function anonymizePost(post, currentUserId) {
     return result;
 }
 
-// Helper untuk upsert tags
+// Helper untuk upsert tags — category opsional, default 'general'
 async function upsertTags(tagsList, prisma) {
     if (!Array.isArray(tagsList) || tagsList.length === 0) return [];
     const results = [];
 
     for (const it of tagsList) {
         const name = (it.name || '').trim();
-        const category = it.category;
-        if (!name || !category) continue;
+        if (!name) continue;
+        const category = it.category || 'general';
 
         const slug = String(name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
         if (!slug) continue;
@@ -225,8 +225,8 @@ function getPostIncludes(currentUserId) {
     };
 }
 
-// POST /posts - Buat post baru
-postsApp.post('/', authRequired, timeOnPageCheck, ipReputationCheck, deviceFingerprintCheck, async (c) => {
+// POST /posts - Buat post baru (Turnstile sudah cukup untuk anti-bot)
+postsApp.post('/', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
     const bodyData = await c.req.json().catch(() => ({}));

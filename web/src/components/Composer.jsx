@@ -37,7 +37,6 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   const [content, setContent] = useState('');
   const [tags, setTags] = useState([]);
   const [tagName, setTagName] = useState('');
-  const [tagCategory, setTagCategory] = useState('genre');
   const [embedUrl, setEmbedUrl] = useState('');
   const [detectedUrls, setDetectedUrls] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -174,7 +173,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   function handleAddTag(e) {
     e.preventDefault();
     if (!tagName.trim()) return;
-    const newTag = { name: tagName.trim(), category: tagCategory };
+    const newTag = { name: tagName.trim(), category: 'general' };
     if (tags.some(t => t.name.toLowerCase() === newTag.name.toLowerCase())) {
       setErr('Tag sudah ada'); return;
     }
@@ -356,14 +355,6 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
               <input type="text" placeholder="Nama tag" value={tagName}
                 onChange={e => setTagName(e.target.value)} disabled={busy}
                 style={{ flex: 1, padding: '8px' }} />
-              <select value={tagCategory} onChange={e => setTagCategory(e.target.value)} disabled={busy} style={{ padding: '8px' }}>
-                <option value="genre">Genre</option>
-                <option value="character">Karakter</option>
-                <option value="artist">Artis</option>
-                <option value="group">Grup</option>
-                <option value="language">Bahasa</option>
-                <option value="format">Format</option>
-              </select>
               <button type="button" onClick={handleAddTag} disabled={busy || !tagName.trim()}
                 className="btn-filled" style={{ padding: '8px 16px' }}>Tambah</button>
             </div>
