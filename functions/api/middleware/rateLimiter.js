@@ -52,13 +52,14 @@ export function rateLimiter(options = {}) {
       record.count++;
     }
 
-    // Set rate limit headers
-    c.header('X-RateLimit-Limit', maxRequests.toString());
-    c.header('X-RateLimit-Remaining', Math.max(0, maxRequests - record.count).toString());
+    // Set rate limit headers. Use the effective limit so authenticated users
+    // actually receive the larger quota configured by authMaxRequests.
+    c.header('X-RateLimit-Limit', effectiveMax.toString());
+    c.header('X-RateLimit-Remaining', Math.max(0, effectiveMax - record.count).toString());
     c.header('X-RateLimit-Reset', Math.ceil(record.resetTime / 1000).toString());
 
     // Check if limit exceeded
-    if (record.count > maxRequests) {
+    if (record.count > effectiveMax) {
       const retryAfter = Math.ceil((record.resetTime - now) / 1000);
       c.header('Retry-After', retryAfter.toString());
       return c.json(

@@ -31,8 +31,7 @@
   <meta name="twitter:title" content="Anonimbuz — Platform Menulis & Berdiskusi" />
   <meta name="twitter:description" content="Tempat membaca, menulis, dan berdiskusi. Tulisan adalah produk utama." />
 
-  <!-- PWA -->
-  <link rel="manifest" href="/manifest.json" />
+  <!-- PWA (manifest and service worker are injected by vite-plugin-pwa) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Anonimbuz" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -100,15 +99,6 @@
   <div id="root"></div>
 
   <script type="module" src="/src/main.jsx"></script>
-
-  <!-- PWA Service Worker -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-  </script>
 
   <!-- Remove loader -->
   <script>

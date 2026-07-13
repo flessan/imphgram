@@ -31,6 +31,16 @@ const app = new Hono().basePath('/api');
 // ✅ 2. TERAPKAN MIDDLEWARE (URUTAN PENTING!)
 securityMiddleware(app);
 
+// Lightweight operational endpoint. It intentionally runs before auth, rate
+// limiting, and database middleware so uptime checks can tell whether the Edge
+// worker itself is healthy even when the database is unavailable.
+app.get('/health', (c) => c.json({
+  ok: true,
+  service: 'anonimbuz-api',
+  timestamp: new Date().toISOString(),
+  environment: c.env?.ENVIRONMENT || 'production'
+}));
+
 // ✅ Comment out ipBanCheck DULU untuk test
 // import { ipBanCheck } from './middleware/ipBanCheck.js';
 // app.use('*', ipBanCheck);
@@ -111,6 +121,13 @@ app.use('*', async (c, next) => {
     if (pool) c.executionCtx.waitUntil(pool.end());
   }
 });
+
+// Database-backed readiness endpoint for deployment checks.
+app.get('/health/db', (c) => c.json({
+  ok: true,
+  database: 'connected',
+  timestamp: new Date().toISOString()
+}));
 
 // ✅ 4. MOUNT SEMUA ROUTES (path tanpa /api karena sudah ada basePath)
 app.route('/auth', authRoutes);
