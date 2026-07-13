@@ -433,7 +433,7 @@ postsApp.post('/:id/repost', authRequired, async (c) => {
     const postId = c.req.param('id');
     const userId = c.get('userId');
 
-    const post = await prisma.post.findUnique({ where: { id: postId, status: 'ACTIVE' } });
+    const post = await prisma.post.findFirst({ where: { id: postId, status: 'ACTIVE' } });
     if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
 
     const existing = await prisma.repost.findUnique({ where: { userId_postId: { userId, postId } } });
@@ -460,7 +460,7 @@ postsApp.post('/:id/like', authRequired, async (c) => {
     const userId = c.get('userId');
     const postId = c.req.param('id');
 
-    const post = await prisma.post.findUnique({ where: { id: postId, status: 'ACTIVE' } });
+    const post = await prisma.post.findFirst({ where: { id: postId, status: 'ACTIVE' } });
     if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
 
     const alreadyLiked = await prisma.post.findFirst({
