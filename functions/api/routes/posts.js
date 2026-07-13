@@ -29,6 +29,11 @@ function anonymizePost(post, currentUserId) {
 
     const authorData = post.author || fallbackAuthor;
 
+    // ✅ Cek bookmark status
+    const isBookmarked = currentUserId && post.bookmarks
+        ? post.bookmarks.some(b => String(b.userId) === String(currentUserId))
+        : false;
+
     const result = {
         _id: post.id,
         id: post.id,
@@ -38,6 +43,7 @@ function anonymizePost(post, currentUserId) {
         anonymousName: post.anonymousName || '',
         mood: post.mood || 'default',
         status: post.status,
+        isEdited: post.isEdited || false,
         createdAt: post.createdAt,
         updatedAt: post.updatedAt,
         tags: post.tags || [],
@@ -45,6 +51,10 @@ function anonymizePost(post, currentUserId) {
         commentsCount: post._count?.comments || 0,
         isMine,
         isPinned: post.isPinned || false,
+        isBookmarked, // ✅ Tambahkan isBookmarked
+        viewCount: post.viewCount || 0, // ⭐ View counter
+        isSensitive: post.isSensitive || false, // ⭐ Sensitive content flag
+        scheduleAt: post.scheduleAt || null, // ⭐ Scheduled post
         // ✅ Gunakan authorData yang sudah di-fallback
         author: post.isAnonymous ? {
             _id: 'anonim',
@@ -60,7 +70,8 @@ function anonymizePost(post, currentUserId) {
             displayName: authorData.displayName || authorData.username,
             avatarUrl: authorData.avatarUrl || '',
             bio: authorData.bio || ''
-        }
+        },
+        role: authorData.role || null // ✅ Add role for badge display
     };
 
     // Handle poll
@@ -124,15 +135,15 @@ function anonymizePost(post, currentUserId) {
     return result;
 }
 
-// Helper untuk upsert tags
+// Helper untuk upsert tags — category opsional, default 'general'
 async function upsertTags(tagsList, prisma) {
     if (!Array.isArray(tagsList) || tagsList.length === 0) return [];
     const results = [];
 
     for (const it of tagsList) {
         const name = (it.name || '').trim();
-        const category = it.category;
-        if (!name || !category) continue;
+        if (!name) continue;
+        const category = it.category || 'general';
 
         const slug = String(name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
         if (!slug) continue;
@@ -180,12 +191,13 @@ async function verifyTurnstile(turnstileToken, clientIp, env) {
 }
 
 // Helper untuk include relations yang lengkap
-function getPostIncludes() {
+function getPostIncludes(currentUserId) {
     return {
         author: true,
         tags: true,
         likedBy: { select: { id: true } },
         _count: { select: { comments: true } },
+        bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
         quotedPost: {
             include: {
                 author: true,
@@ -195,20 +207,26 @@ function getPostIncludes() {
                 poll: {
                     include: {
                         options: {
-                            include: {
-                                votes: true
-                            }
+                            include: { votes: true }
                         }
                     }
                 },
                 reactions: true
             }
-        }
+        },
+        poll: {
+            include: {
+                options: {
+                    include: { votes: true }
+                }
+            }
+        },
+        reactions: true
     };
 }
 
-// POST /posts - Buat post baru
-postsApp.post('/', authRequired, timeOnPageCheck, ipReputationCheck, deviceFingerprintCheck, async (c) => {
+// POST /posts - Buat post baru (Turnstile sudah cukup untuk anti-bot)
+postsApp.post('/', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
     const bodyData = await c.req.json().catch(() => ({}));
@@ -691,40 +709,7 @@ postsApp.get('/:id', authOptional, async (c) => {
 
     const post = await prisma.post.findUnique({
         where: { id: postId },
-        include: {
-            author: true,
-            tags: true,
-            likedBy: { select: { id: true } },
-            _count: { select: { comments: true } },
-            quotedPost: {
-                include: {
-                    author: true,
-                    tags: true,
-                    likedBy: { select: { id: true } },
-                    _count: { select: { comments: true } },
-                    poll: {
-                        include: {
-                            options: {
-                                include: {
-                                    votes: true
-                                }
-                            }
-                        }
-                    },
-                    reactions: true
-                }
-            },
-            poll: {
-                include: {
-                    options: {
-                        include: {
-                            votes: true
-                        }
-                    }
-                }
-            },
-            reactions: true
-        }
+        include: getPostIncludes(currentUserId)
     });
 
     if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
@@ -1174,7 +1159,7 @@ postsApp.post('/:id/comments', authRequired, async (c) => {
     }, 201);
 });
 
-// ✅ DELETE /posts/:id/comments/:commentId - Hapus komentar
+// DELETE /posts/:id/comments/:commentId - Hapus komentar
 postsApp.delete('/:id/comments/:commentId', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
@@ -1201,6 +1186,61 @@ postsApp.delete('/:id/comments/:commentId', authRequired, async (c) => {
     });
 
     return c.json({ ok: true, message: 'Komentar berhasil dihapus' });
+});
+
+
+// ⭐ POST /posts/:id/view — Track post view (increment counter)
+postsApp.post('/:id/view', authOptional, async (c) => {
+    const prisma = c.get('prisma');
+    const postId = c.req.param('id');
+
+    try {
+        await prisma.post.update({
+            where: { id: postId },
+            data: { viewCount: { increment: 1 } }
+        });
+        return c.json({ ok: true });
+    } catch (e) {
+        return c.json({ ok: true }); // never fail on view tracking
+    }
+});
+
+// ⭐ GET /posts/stats/:username — Writing statistics for a user
+postsApp.get('/stats/:username', authOptional, async (c) => {
+    const prisma = c.get('prisma');
+    const username = c.req.param('username');
+
+    try {
+        const user = await prisma.user.findUnique({ where: { username } });
+        if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+        const [totalPosts, totalComments, totalViews, postsData] = await Promise.all([
+            prisma.post.count({ where: { authorId: user.id, status: 'ACTIVE', deletedAt: null } }),
+            prisma.comment.count({ where: { authorId: user.id, deletedAt: null } }),
+            prisma.post.aggregate({ where: { authorId: user.id, status: 'ACTIVE' }, _sum: { viewCount: true } }),
+            prisma.post.findMany({
+                where: { authorId: user.id, status: 'ACTIVE', deletedAt: null },
+                select: { content: true, createdAt: true }
+            })
+        ]);
+
+        const totalWords = postsData.reduce((sum, p) => sum + (p.content || '').trim().split(/\s+/).filter(Boolean).length, 0);
+        const uniqueDays = new Set(postsData.map(p => new Date(p.createdAt).toDateString())).size;
+
+        return c.json({
+            totalPosts,
+            totalComments,
+            totalViews: totalViews._sum?.viewCount || 0,
+            totalWords,
+            uniqueDays,
+            avgWordsPerPost: totalPosts > 0 ? Math.round(totalWords / totalPosts) : 0,
+            currentStreak: user.currentStreak,
+            longestStreak: user.longestStreak
+        });
+    } catch (e) {
+        console.error('Error fetching stats:', e);
+        return c.json({ error: 'Gagal memuat statistik' }, 500);
+    }
 });
 
 export default postsApp;

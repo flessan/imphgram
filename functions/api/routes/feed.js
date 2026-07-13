@@ -9,6 +9,11 @@ function anonymizePost(post, currentUserId) {
     if (!post) return null;
     const isMine = currentUserId ? String(post.authorId) === String(currentUserId) : false;
 
+    // Check bookmark status
+    const isBookmarked = currentUserId && post.bookmarks
+        ? post.bookmarks.some(b => String(b.userId) === String(currentUserId))
+        : false;
+
     const result = {
         _id: post.id,
         id: post.id,
@@ -18,12 +23,18 @@ function anonymizePost(post, currentUserId) {
         anonymousName: post.anonymousName || '',
         mood: post.mood || 'default',
         status: post.status,
+        isEdited: post.isEdited || false,
         createdAt: post.createdAt,
         updatedAt: post.updatedAt,
         tags: post.tags || [],
         likes: (post.likedBy || []).map((u) => u.id),
         commentsCount: post._count?.comments || 0,
         isMine,
+        isPinned: post.isPinned || false,
+        isBookmarked,
+        viewCount: post.viewCount || 0,
+        isSensitive: post.isSensitive || false,
+        scheduleAt: post.scheduleAt || null,
         author: post.isAnonymous ? {
             _id: 'anonim',
             id: 'anonim',
@@ -32,13 +43,14 @@ function anonymizePost(post, currentUserId) {
             avatarUrl: '',
             bio: 'Akun anonim di Anonimbuz.'
         } : {
-            _id: post.author.id,
-            id: post.author.id,
-            username: post.author.username,
-            displayName: post.author.displayName || post.author.username,
-            avatarUrl: post.author.avatarUrl || '',
-            bio: post.author.bio || ''
-        }
+            _id: post.author?.id || 'unknown',
+            id: post.author?.id || 'unknown',
+            username: post.author?.username || 'unknown',
+            displayName: post.author?.displayName || post.author?.username || 'Unknown',
+            avatarUrl: post.author?.avatarUrl || '',
+            bio: post.author?.bio || ''
+        },
+        role: post.author?.role || null
     };
 
     // Handle poll
@@ -108,13 +120,10 @@ feedApp.get('/recent', authOptional, async (c) => {
                 tags: true,
                 likedBy: { select: { id: true } },
                 _count: { select: { comments: true } },
+                bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
                 poll: {
                     include: {
-                        options: {
-                            include: {
-                                votes: true
-                            }
-                        }
+                        options: { include: { votes: true } }
                     }
                 },
                 reactions: true,
@@ -124,15 +133,7 @@ feedApp.get('/recent', authOptional, async (c) => {
                         tags: true,
                         likedBy: { select: { id: true } },
                         _count: { select: { comments: true } },
-                        poll: {
-                            include: {
-                                options: {
-                                    include: {
-                                        votes: true
-                                    }
-                                }
-                            }
-                        },
+                        poll: { include: { options: { include: { votes: true } } } },
                         reactions: true
                     }
                 }
@@ -168,16 +169,18 @@ feedApp.get('/for-you', authOptional, async (c) => {
                 tags: true,
                 likedBy: { select: { id: true } },
                 _count: { select: { comments: true } },
-                poll: {
+                bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
+                poll: { include: { options: { include: { votes: true } } } },
+                reactions: true,
+                quotedPost: {
                     include: {
-                        options: {
-                            include: {
-                                votes: true
-                            }
-                        }
+                        author: true,
+                        tags: true,
+                        likedBy: { select: { id: true } },
+                        _count: { select: { comments: true } },
+                        reactions: true
                     }
-                },
-                reactions: true
+                }
             }
         });
 
@@ -232,13 +235,8 @@ feedApp.get('/search', authOptional, async (c) => {
                     tags: true,
                     likedBy: { select: { id: true } },
                     _count: { select: { comments: true } },
-                    poll: {
-                        include: {
-                            options: {
-                                include: { votes: true }
-                            }
-                        }
-                    },
+                    bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
+                    poll: { include: { options: { include: { votes: true } } } },
                     reactions: true,
                     quotedPost: {
                         include: {
@@ -296,13 +294,8 @@ feedApp.get('/trending', authOptional, async (c) => {
                 tags: true,
                 likedBy: { select: { id: true } },
                 _count: { select: { comments: true } },
-                poll: {
-                    include: {
-                        options: {
-                            include: { votes: true }
-                        }
-                    }
-                },
+                bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
+                poll: { include: { options: { include: { votes: true } } } },
                 reactions: true,
                 quotedPost: {
                     include: {

@@ -3,9 +3,6 @@ import { Hono } from 'hono';
 import { sign } from 'hono/jwt';
 import { hashPassword as hashPasswordHelper, verifyPassword, needsPasswordUpgrade, upgradePasswordHash } from '../utils/password.js';
 import { authRequired } from '../middleware/auth.js';
-import { timeOnPageCheck } from '../middleware/timeOnPageCheck.js';
-import { ipReputationCheck } from '../middleware/ipReputationCheck.js';
-import { deviceFingerprintCheck } from '../middleware/deviceFingerprintCheck.js';
 
 const authApp = new Hono();
 
@@ -30,9 +27,16 @@ function userToPublicJSON(user) {
     };
 }
 
-// Register
-authApp.post('/register', timeOnPageCheck, ipReputationCheck, deviceFingerprintCheck, async (c) => {
+// Register — Turnstile sudah cukup, tanpa middleware tambahan
+authApp.post('/register', async (c) => {
     const prisma = c.get('prisma');
+
+    // Guard: pastikan konfigurasi JWT tersedia
+    const jwtSecret = c.env?.JWT_SECRET;
+    if (!jwtSecret) {
+        console.error('[Register] JWT_SECRET not configured');
+        return c.json({ error: 'Konfigurasi server belum lengkap. Hubungi admin.' }, 500);
+    }
 
     try {
         const body = await c.req.json();
@@ -105,7 +109,7 @@ authApp.post('/register', timeOnPageCheck, ipReputationCheck, deviceFingerprintC
             sub: user.id,
             exp: Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 7)
         };
-        const token = await sign(jwtPayload, c.env.JWT_SECRET);
+        const token = await sign(jwtPayload, jwtSecret);
 
         return c.json({ token, user: userToPublicJSON(user) }, 201);
 
@@ -115,9 +119,16 @@ authApp.post('/register', timeOnPageCheck, ipReputationCheck, deviceFingerprintC
     }
 });
 
-// Login
-authApp.post('/login', timeOnPageCheck, ipReputationCheck, deviceFingerprintCheck, async (c) => {
+// Login — Turnstile opsional (frontend tidak kirim token login), tanpa middleware tambahan
+authApp.post('/login', async (c) => {
     const prisma = c.get('prisma');
+
+    // Guard: pastikan konfigurasi JWT tersedia
+    const jwtSecret = c.env?.JWT_SECRET;
+    if (!jwtSecret) {
+        console.error('[Login] JWT_SECRET not configured');
+        return c.json({ error: 'Konfigurasi server belum lengkap. Hubungi admin.' }, 500);
+    }
 
     try {
         const { username, password } = await c.req.json();
@@ -136,12 +147,16 @@ authApp.post('/login', timeOnPageCheck, ipReputationCheck, deviceFingerprintChec
         });
 
         if (!user) {
+            // ⏱ Subtle delay — bukan block, hanya perlambat brute force
+            await new Promise(r => setTimeout(r, 800 + Math.random() * 400));
             return c.json({ error: 'Username atau password salah' }, 401);
         }
 
         // Verifikasi password
         const isPasswordValid = await verifyPassword(password, user.passwordHash);
         if (!isPasswordValid) {
+            // ⏱ Subtle delay — bukan block, hanya perlambat brute force
+            await new Promise(r => setTimeout(r, 800 + Math.random() * 400));
             return c.json({ error: 'Username atau password salah' }, 401);
         }
 
@@ -156,7 +171,7 @@ authApp.post('/login', timeOnPageCheck, ipReputationCheck, deviceFingerprintChec
         }
 
         const jwtPayload = { sub: user.id, exp: Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 7) };
-        const token = await sign(jwtPayload, c.env.JWT_SECRET);
+        const token = await sign(jwtPayload, jwtSecret);
 
         return c.json({ token, user: userToPublicJSON(user) });
 
@@ -183,46 +198,6 @@ authApp.get('/me', authRequired, async (c) => {
     }
 
     return c.json({ user: userToPublicJSON(user) });
-});
-
-// DEBUG ENDPOINT - HAPUS SETELAH SELESAI DEBUGGING
-authApp.post('/debug/verify-password', async (c) => {
-    const prisma = c.get('prisma');
-    const { username, password } = await c.req.json();
-
-    try {
-        console.log('🔍 DEBUG: Verifying password for user:', username);
-
-        const user = await prisma.user.findUnique({
-            where: { username }
-        });
-
-        if (!user) {
-            console.log('❌ User not found');
-            return c.json({ error: 'User tidak ditemukan' }, 404);
-        }
-
-        console.log('✅ User found');
-        console.log('   Stored hash length:', user.passwordHash.length);
-        console.log('   Stored hash preview:', user.passwordHash.substring(0, 50) + '...');
-
-        const isValid = await verifyPassword(password, user.passwordHash);
-
-        console.log('🔑 Verification result:', isValid);
-
-        return c.json({
-            success: true,
-            userFound: true,
-            hashLength: user.passwordHash.length,
-            hashPreview: user.passwordHash.substring(0, 50) + '...',
-            passwordValid: isValid,
-            message: isValid ? 'Password valid!' : 'Password tidak cocok'
-        });
-
-    } catch (error) {
-        console.error('❌ Debug error:', error);
-        return c.json({ error: error.message }, 500);
-    }
 });
 
 export default authApp;

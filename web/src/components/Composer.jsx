@@ -7,48 +7,36 @@ import { parsePostContent } from '../utils/markdownParser.js';
 import useFormTimer from '../hooks/useFormTimer';
 import { getFingerprint } from '../utils/fingerprint';
 
-const CATEGORIES = ['genre', 'character', 'artist', 'group', 'language', 'format'];
-
-// Utility Avatar component
 function ComposerAvatar({ user, size = 40 }) {
   const initial = (user?.displayName || user?.username || '?').charAt(0).toUpperCase();
   if (user?.avatarUrl) {
-    return <img className="avatar-img" src={user.avatarUrl} alt={user.username} style={{ width: size, height: size }} />;
+    return <img className="avatar-img" src={user.avatarUrl} alt="" style={{ width: size, height: size }} />;
   }
-  return <div className="avatar-placeholder" style={{ width: size, height: size }}>{initial}</div>;
+  return <div className="avatar-placeholder" style={{ width: size, height: size, fontSize: size * 0.37 }}>{initial}</div>;
 }
 
-// 1. CreatePostBar Component
+/* ---- CreatePostBar ---- */
 export function CreatePostBar() {
   const { user } = useAuth();
-
-  const handleBarClick = () => {
-    window.dispatchEvent(new CustomEvent('open-composer-modal'));
-  };
-
   if (!user) return null;
-
   return (
-    <div className="create-post-bar card" onClick={handleBarClick} style={{ cursor: 'pointer' }}>
+    <div className="create-post-bar" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
       <ComposerAvatar user={user} size={40} />
-      <div className="create-post-bar-input">Apa yang ingin kamu bagikan?</div>
-      <div className="post-divider" style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}></div>
+      <div className="create-post-bar-input">Apa yang ingin kamu tulis?</div>
     </div>
   );
 }
 
-// 2. ComposerModal Component
+/* ---- ComposerModal ---- */
 export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   const { user } = useAuth();
   const textareaRef = useRef(null);
   const { getElapsedMs } = useFormTimer();
-
-  const DRAFT_KEY = useMemo(() => `anonimbuz_draft_${user?.id || 'guest'}`, [user?.id]);
+  const DRAFT_KEY = useMemo(() => `anmbz_draft_${user?.id || 'guest'}`, [user?.id]);
 
   const [content, setContent] = useState('');
   const [tags, setTags] = useState([]);
   const [tagName, setTagName] = useState('');
-  const [tagCategory, setTagCategory] = useState('genre');
   const [embedUrl, setEmbedUrl] = useState('');
   const [detectedUrls, setDetectedUrls] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -57,44 +45,24 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
+  const [focusMode, setFocusMode] = useState(false); // ⭐ Focus mode: fullscreen distraction-free
 
-  // Polling state
+  // Poll
   const [showPollForm, setShowPollForm] = useState(false);
   const [pollOptions, setPollOptions] = useState(['', '']);
   const [pollDuration, setPollDuration] = useState('1');
 
-  function handlePollOptionChange(idx, val) {
-    const updated = [...pollOptions];
-    updated[idx] = val;
-    setPollOptions(updated);
-  }
-
-  function addPollOption() {
-    if (pollOptions.length < 4) {
-      setPollOptions([...pollOptions, '']);
-    }
-  }
-
-  function removePollOption(idx) {
-    if (pollOptions.length > 2) {
-      setPollOptions(pollOptions.filter((_, i) => i !== idx));
-    }
-  }
-
-  // ✅ useEffect untuk focus + restore draft
+  // Init on open
   useEffect(() => {
     if (isOpen) {
       if (initialContent) {
         setContent(initialContent);
-      } else if (!content) {
+      } else {
         const saved = localStorage.getItem(DRAFT_KEY);
         if (saved) {
           try {
             const draft = JSON.parse(saved);
-            if (draft.content) {
-              setContent(draft.content);
-              setHasDraft(true);
-            }
+            if (draft.content) { setContent(draft.content); setHasDraft(true); }
           } catch { /* ignore */ }
         }
       }
@@ -102,7 +70,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
     }
   }, [isOpen, DRAFT_KEY, initialContent]);
 
-  // ✅ Auto-save draft on content change (debounced 800ms)
+  // Auto-save draft
   useEffect(() => {
     if (!isOpen || busy) return;
     const timer = setTimeout(() => {
@@ -111,17 +79,15 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
       }
     }, 800);
     return () => clearTimeout(timer);
-  }, [content, isOpen, DRAFT_KEY]);
+  }, [content, isOpen, DRAFT_KEY, busy]);
 
-  // ✅ Auto-detect multiple URLs untuk embed preview
+  // Auto-detect URLs
   useEffect(() => {
     const urlRegex = /(https?:\/\/[^\s]+)/gi;
     const matches = content.match(urlRegex) || [];
     setDetectedUrls([...new Set(matches)]);
-    if (matches.length > 0 && !embedUrl) {
-      setEmbedUrl(matches[0]);
-    }
-  }, [content]);
+    if (matches.length > 0 && !embedUrl) setEmbedUrl(matches[0]);
+  }, [content, embedUrl]);
 
   function discardDraft() {
     localStorage.removeItem(DRAFT_KEY);
@@ -129,31 +95,31 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
     setHasDraft(false);
   }
 
-  // ✅ Early return
   if (!isOpen) return null;
 
-  // ✅ Handler functions
+  // Save to server-side drafts
+  async function saveToServer() {
+    if (!content.trim()) return;
+    try {
+      await api.post('/drafts', { content, tags, embedUrl, mood: 'default' });
+      setHasDraft(false);
+      localStorage.removeItem(DRAFT_KEY);
+    } catch { /* silent */ }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (!content.trim() || busy) return;
-
-    if (!turnstileToken) {
-      setErr('Selesaikan verifikasi keamanan terlebih dahulu.');
-      return;
-    }
+    if (!turnstileToken) { setErr('Selesaikan verifikasi keamanan.'); return; }
 
     setBusy(true);
     setErr('');
 
     try {
-      // Check if we have valid poll options
       let pollData = undefined;
       const cleanOptions = pollOptions.filter(o => o.trim());
       if (showPollForm && cleanOptions.length >= 2) {
-        pollData = {
-          options: cleanOptions,
-          durationDays: parseInt(pollDuration)
-        };
+        pollData = { options: cleanOptions, durationDays: parseInt(pollDuration) };
       }
 
       const elapsed = getElapsedMs();
@@ -162,478 +128,286 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
       const res = await api.post('/posts', {
         content: content.trim(),
         embedUrl: embedUrl || undefined,
-        tags: tags,
+        tags,
         turnstileToken,
         poll: pollData,
         _ft: elapsed,
         _did: deviceId
       });
 
-      window.dispatchEvent(new CustomEvent('new-post-created', {
-        detail: res.data.post
-      }));
+      window.dispatchEvent(new CustomEvent('new-post-created', { detail: res.data.post }));
 
-      setContent('');
-      setTags([]);
-      setTagName('');
-      setEmbedUrl('');
-      setDetectedUrls([]);
-      setTurnstileToken('');
-      setShowPollForm(false);
-      setPollOptions(['', '']);
-      setPollDuration('1');
-      setPreviewMode(false);
-      setHasDraft(false);
+      // Reset
+      setContent(''); setTags([]); setTagName(''); setEmbedUrl('');
+      setDetectedUrls([]); setTurnstileToken('');
+      setShowPollForm(false); setPollOptions(['', '']); setPollDuration('1');
+      setPreviewMode(false); setHasDraft(false); setFocusMode(false);
       localStorage.removeItem(DRAFT_KEY);
-
       onClose();
     } catch (error) {
-      console.error('Post creation failed:', error);
       setErr(error.response?.data?.error || 'Gagal membuat postingan');
     } finally {
       setBusy(false);
     }
   }
 
-  // ➕ Insert text at cursor position
   function insertText(before, after = '') {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = content.substring(start, end);
-    const newText = content.substring(0, start) + before + selectedText + after + content.substring(end);
-
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const selected = content.substring(start, end);
+    const newText = content.substring(0, start) + before + selected + after + content.substring(end);
     setContent(newText);
-
-    // Set cursor position after insertion
     setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + before.length, start + before.length + selectedText.length);
+      ta.focus();
+      ta.setSelectionRange(start + before.length, start + before.length + selected.length);
     }, 0);
   }
 
-  // ➕ Handle GIF selection
   function handleGifSelect(gifUrl) {
-    const gifMarkdown = `![GIF](${gifUrl})`;
-    insertText(gifMarkdown + '\n');
+    insertText(`![GIF](${gifUrl})\n`);
     setShowGifPicker(false);
   }
 
   function handleAddTag(e) {
     e.preventDefault();
     if (!tagName.trim()) return;
-
-    const newTag = {
-      name: tagName.trim(),
-      category: tagCategory
-    };
-
+    const newTag = { name: tagName.trim(), category: 'general' };
     if (tags.some(t => t.name.toLowerCase() === newTag.name.toLowerCase())) {
-      setErr('Tag sudah ditambahkan');
-      return;
+      setErr('Tag sudah ada'); return;
     }
-
     setTags([...tags, newTag]);
     setTagName('');
     setErr('');
   }
 
-  function handleRemoveTag(tagNameToRemove) {
-    setTags(tags.filter(t => t.name !== tagNameToRemove));
+  function handlePollChange(idx, val) {
+    const updated = [...pollOptions];
+    updated[idx] = val;
+    setPollOptions(updated);
   }
 
   return (
     <div className="fullscreen-modal" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '600px' }}>
+      <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
         <div className="modal-header">
-          <button className="modal-close-btn" onClick={onClose} disabled={busy}>
-            Batalin
-          </button>
-          <span className="modal-header-title">Buat Postingan</span>
-          <button
-            className="modal-submit-btn"
-            onClick={handleSubmit}
-            disabled={!content.trim() || busy || !turnstileToken}
-          >
-            {busy ? 'Mengirim...' : 'Kirim'}
+          <button className="modal-close-btn" onClick={onClose} disabled={busy}>Batal</button>
+          <span className="modal-header-title">Tulis Postingan</span>
+          <button className="modal-submit-btn" onClick={handleSubmit} disabled={!content.trim() || busy || !turnstileToken}>
+            {busy ? '...' : 'Kirim'}
           </button>
         </div>
 
         <div className="modal-body">
-          <form onSubmit={handleSubmit}>
-            {/* User info */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
-              <ComposerAvatar user={user} size={40} />
-              <div>
-                <div style={{ fontWeight: '600' }}>{user?.displayName || user?.username}</div>
-                <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>@{user?.username}</div>
-              </div>
+          {/* User info */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <ComposerAvatar user={user} size={40} />
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 15 }}>{user?.displayName || user?.username}</div>
+              <div style={{ fontSize: 13, color: 'var(--md-on-surface-variant)' }}>@{user?.username}</div>
             </div>
+          </div>
 
-            {/* Draft restored banner */}
-            {hasDraft && (
-              <div className="draft-restored-banner">
-                <span>📝 Draft dipulihkan</span>
-                <button type="button" className="draft-discard-btn" onClick={discardDraft}>
-                  Buang
-                </button>
-              </div>
-            )}
-
-            {/* ➕ Rich Text Toolbar */}
-            <div className="composer-toolbar">
-              {/* Write / Preview tabs */}
-              <button
-                type="button"
-                className={`composer-toolbar-btn ${!previewMode ? 'active-tab' : ''}`}
-                onClick={() => setPreviewMode(false)}
-                title="Mode Tulis"
-              >
-                ✏️ Tulis
-              </button>
-              <button
-                type="button"
-                className={`composer-toolbar-btn ${previewMode ? 'active-tab' : ''}`}
-                onClick={() => setPreviewMode(true)}
-                disabled={!content.trim()}
-                title="Pratinjau Markdown"
-              >
-                👁 Pratinjau
-              </button>
-              <div className="composer-toolbar-divider"></div>
-              <button
-                type="button"
-                className="composer-toolbar-btn"
-                onClick={() => insertText('**', '**')}
-                style={{ fontWeight: 'bold' }}
-                title="Bold"
-                disabled={previewMode}
-              >
-                B
-              </button>
-              <button
-                type="button"
-                className="composer-toolbar-btn"
-                onClick={() => insertText('*', '*')}
-                style={{ fontStyle: 'italic' }}
-                title="Italic"
-                disabled={previewMode}
-              >
-                I
-              </button>
-              <button
-                type="button"
-                className="composer-toolbar-btn"
-                onClick={() => insertText('`', '`')}
-                style={{ fontFamily: 'monospace' }}
-                title="Code"
-                disabled={previewMode}
-              >
-                {'</>'}
-              </button>
-              <button
-                type="button"
-                className="composer-toolbar-btn"
-                onClick={() => insertText('[', '](url)')}
-                title="Link"
-                disabled={previewMode}
-              >
-                🔗 Link
-              </button>
-              <div className="composer-toolbar-divider"></div>
-              <button
-                type="button"
-                className="composer-toolbar-btn"
-                onClick={() => setShowGifPicker(true)}
-                style={{ color: 'var(--color-accent)' }}
-                title="Add GIF"
-                disabled={previewMode}
-              >
-                🎬 GIF
-              </button>
-              <div className="composer-toolbar-divider"></div>
-              <button
-                type="button"
-                className="composer-toolbar-btn"
-                onClick={() => setShowPollForm(!showPollForm)}
-                style={showPollForm ? { background: 'var(--color-accent-soft)', color: 'var(--color-accent)' } : undefined}
-                title="Tambah Polling"
-                disabled={previewMode}
-              >
-                📊 Polling
-              </button>
+          {/* Draft banner */}
+          {hasDraft && (
+            <div className="draft-restored-banner">
+              📝 Draft tersimpan
+              <button type="button" className="draft-discard-btn" onClick={discardDraft}>Buang</button>
             </div>
+          )}
 
-            {/* Content textarea / Preview */}
-            {previewMode ? (
-              <div
-                className="composer-preview post-content"
-                dangerouslySetInnerHTML={{ __html: parsePostContent(content) }}
-              />
-            ) : (
-              <textarea
-                ref={textareaRef}
-                className="modal-textarea"
-                placeholder="Apa yang sedang Anda pikirkan?"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                maxLength={2000}
-                disabled={busy}
-                style={{ minHeight: '150px', resize: 'vertical' }}
-              />
-            )}
+          {/* Rich text toolbar */}
+          {!focusMode && (
+          <div className="composer-toolbar">
+            <button type="button" className={`composer-toolbar-btn ${!previewMode ? 'active-tab' : ''}`}
+              onClick={() => setPreviewMode(false)}>✏️ Tulis</button>
+            <button type="button" className={`composer-toolbar-btn ${previewMode ? 'active-tab' : ''}`}
+              onClick={() => setPreviewMode(true)} disabled={!content.trim()}>👁 Pratinjau</button>
+            <div className="composer-toolbar-divider" />
+            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('**', '**')}
+              style={{ fontWeight: 'bold' }} disabled={previewMode}>B</button>
+            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('*', '*')}
+              style={{ fontStyle: 'italic' }} disabled={previewMode}>I</button>
+            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('`', '`')}
+              style={{ fontFamily: 'monospace' }} disabled={previewMode}>&lt;/&gt;</button>
+            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('[', '](url)')}
+              disabled={previewMode}>🔗</button>
+            <div className="composer-toolbar-divider" />
+            <button type="button" className="composer-toolbar-btn" onClick={() => setShowGifPicker(true)}
+              style={{ color: 'var(--md-primary)' }} disabled={previewMode}>GIF</button>
+            <div className="composer-toolbar-divider" />
+            <button type="button" className="composer-toolbar-btn"
+              onClick={() => setShowPollForm(!showPollForm)}
+              style={showPollForm ? { background: 'var(--md-primary-container)', color: 'var(--md-on-primary-container)' } : {}}
+              disabled={previewMode}>📊 Poll</button>
+            <div className="composer-toolbar-divider" />
+            <button type="button" className="composer-toolbar-btn"
+              onClick={() => setFocusMode(!focusMode)}
+              title="Mode Fokus — layar penuh tanpa distraksi">🧘 {focusMode ? 'Keluar Fokus' : 'Fokus'}</button>
+            <button type="button" className="composer-toolbar-btn"
+              onClick={saveToServer} disabled={!content.trim()}
+              title="Simpan ke draft server">💾 Simpan Draft</button>
+          </div>
+          )}
 
-            {/* Character counter & Circular progress */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
-              <div>
-                {showPollForm && (
-                  <span style={{ fontSize: '12px', color: 'var(--color-accent)', fontWeight: 600 }}>Polling ditambahkan</span>
-                )}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div style={{ position: 'relative', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="20" height="20" style={{ transform: 'rotate(-90deg)' }}>
-                    {/* Background circle */}
-                    <circle
-                      cx="10"
-                      cy="10"
-                      r="8"
-                      fill="none"
-                      stroke="var(--color-border)"
-                      strokeWidth="2"
-                    />
-                    {/* Foreground progress circle */}
-                    <circle
-                      cx="10"
-                      cy="10"
-                      r="8"
-                      fill="none"
-                      stroke={content.length >= 2000 ? 'var(--color-danger)' : content.length >= 1900 ? '#fbbf24' : 'var(--color-accent)'}
-                      strokeWidth="2"
-                      strokeDasharray={2 * Math.PI * 8}
-                      strokeDashoffset={2 * Math.PI * 8 - (Math.min(content.length, 2000) / 2000) * (2 * Math.PI * 8)}
-                      style={{ transition: 'stroke-dashoffset 0.1s ease' }}
-                    />
-                  </svg>
-                </div>
-                <div style={{
-                  fontSize: '12px',
-                  color: content.length >= 2000 ? 'var(--color-danger)' : content.length >= 1900 ? '#fbbf24' : 'var(--color-text-secondary)',
-                  fontWeight: content.length >= 1900 ? '600' : 'normal'
-                }}>
-                  {content.length}/2000
-                </div>
-              </div>
+          {/* Content */}
+          {previewMode ? (
+            <div className="composer-preview post-content"
+              dangerouslySetInnerHTML={{ __html: parsePostContent(content) }} />
+          ) : (
+            <textarea ref={textareaRef} className="modal-textarea"
+              placeholder="Tulis sesuatu yang bermakna..."
+              value={content} onChange={e => setContent(e.target.value)}
+              maxLength={2000} disabled={busy}
+              style={{ minHeight: 150 }} />
+          )}
+
+          {/* Character counter */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              {showPollForm && <span style={{ fontSize: 12, color: 'var(--md-primary)', fontWeight: 600 }}>Poll aktif</span>}
             </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <svg width="20" height="20" style={{ transform: 'rotate(-90deg)' }}>
+                <circle cx="10" cy="10" r="8" fill="none" stroke="var(--md-outline-variant)" strokeWidth="2" />
+                <circle cx="10" cy="10" r="8" fill="none"
+                  stroke={content.length >= 2000 ? 'var(--md-error)' : content.length >= 1900 ? '#fbbf24' : 'var(--md-primary)'}
+                  strokeWidth="2"
+                  strokeDasharray={2 * Math.PI * 8}
+                  strokeDashoffset={2 * Math.PI * 8 - (Math.min(content.length, 2000) / 2000) * (2 * Math.PI * 8)}
+                  style={{ transition: 'stroke-dashoffset 0.1s ease' }} />
+              </svg>
+              <span style={{
+                fontSize: 12,
+                color: content.length >= 2000 ? 'var(--md-error)' : content.length >= 1900 ? '#fbbf24' : 'var(--md-on-surface-variant)',
+                fontWeight: content.length >= 1900 ? 600 : 400
+              }}>{content.length}/2000</span>
+            </div>
+          </div>
 
-            {/* Polling Input Form */}
-            {showPollForm && (
-              <div className="poll-composer-form" style={{
-                background: 'var(--color-surface-2)',
-                padding: '12px',
-                borderRadius: '8px',
-                marginTop: '12px',
-                border: '1px solid var(--color-border)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontWeight: '600', fontSize: '13px' }}>Buat Polling</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowPollForm(false);
-                      setPollOptions(['', '']);
-                    }}
-                    style={{ background: 'none', border: 'none', color: 'var(--color-danger)', cursor: 'pointer', fontSize: '12px' }}
-                  >
-                    Hapus
-                  </button>
-                </div>
-                {pollOptions.map((opt, idx) => (
-                  <div key={idx} style={{ display: 'flex', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      placeholder={`Pilihan ${idx + 1}`}
-                      value={opt}
-                      onChange={(e) => handlePollOptionChange(idx, e.target.value)}
-                      maxLength={80}
-                      style={{ flex: 1, padding: '8px', borderRadius: '6px', border: '1px solid var(--color-border)', fontSize: '13px' }}
-                      disabled={busy}
-                    />
-                    {pollOptions.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => removePollOption(idx)}
-                        style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: '16px' }}
-                        disabled={busy}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {pollOptions.length < 4 && (
-                  <button
-                    type="button"
-                    onClick={addPollOption}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--color-primary)',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      padding: '4px 0',
-                      marginBottom: '8px',
-                      display: 'block'
-                    }}
-                    disabled={busy}
-                  >
-                    + Tambah Pilihan
-                  </button>
-                )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>Durasi:</span>
-                  <select
-                    value={pollDuration}
-                    onChange={(e) => setPollDuration(e.target.value)}
-                    style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--color-border)', fontSize: '12px' }}
-                    disabled={busy}
-                  >
-                    <option value="1">1 Hari</option>
-                    <option value="3">3 Hari</option>
-                    <option value="7">7 Hari</option>
-                  </select>
-                </div>
+          {/* Poll form */}
+          {showPollForm && (
+            <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--md-outline-variant)', background: 'var(--md-surface-container)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                <span style={{ fontWeight: 600, fontSize: 13 }}>Polling</span>
+                <button type="button" onClick={() => { setShowPollForm(false); setPollOptions(['', '']); }}
+                  style={{ background: 'none', border: 'none', color: 'var(--md-error)', cursor: 'pointer', fontSize: 12 }}>Hapus</button>
               </div>
-            )}
-
-            {/* ➕ Multiple URL Preview Cards */}
-            {detectedUrls.length > 0 && (
-              <div style={{ marginTop: '12px' }}>
-                {detectedUrls.map((url, index) => (
-                  <div
-                    key={index}
-                    style={{
-                      padding: '8px',
-                      background: 'var(--color-surface-2)',
-                      borderRadius: '8px',
-                      marginBottom: index < detectedUrls.length - 1 ? '8px' : 0
-                    }}
-                  >
-                    <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
-                      Link {index + 1}:
-                    </div>
-                    <div style={{ fontSize: '13px', wordBreak: 'break-all', color: 'var(--color-primary)' }}>
-                      {url}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Tags section */}
-            <div style={{ marginTop: '16px' }}>
-              <label style={{ fontSize: '14px', fontWeight: '600', display: 'block', marginBottom: '8px' }}>
-                Tags ({tags.length})
-              </label>
-
-              {tags.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
-                  {tags.map((tag) => (
-                    <span
-                      key={tag.name}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '4px 8px',
-                        background: 'var(--color-primary)',
-                        color: 'white',
-                        borderRadius: '12px',
-                        fontSize: '12px'
-                      }}
-                    >
-                      {tag.name}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTag(tag.name)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'white',
-                          cursor: 'pointer',
-                          padding: '0',
-                          fontSize: '14px'
-                        }}
-                        disabled={busy}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
+              {pollOptions.map((opt, idx) => (
+                <div key={idx} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                  <input type="text" placeholder={`Pilihan ${idx + 1}`} value={opt}
+                    onChange={e => handlePollChange(idx, e.target.value)} maxLength={80} disabled={busy}
+                    style={{ flex: 1, padding: '8px', fontSize: 13 }} />
+                  {pollOptions.length > 2 && (
+                    <button type="button" onClick={() => setPollOptions(pollOptions.filter((_, i) => i !== idx))}
+                      style={{ background: 'none', border: 'none', color: 'var(--md-on-surface-variant)', fontSize: 18 }}>×</button>
+                  )}
                 </div>
+              ))}
+              {pollOptions.length < 4 && (
+                <button type="button" onClick={() => setPollOptions([...pollOptions, ''])}
+                  style={{ background: 'none', border: 'none', color: 'var(--md-primary)', fontSize: 12, fontWeight: 600 }}>+ Tambah</button>
               )}
-
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="text"
-                  placeholder="Nama tag"
-                  value={tagName}
-                  onChange={(e) => setTagName(e.target.value)}
-                  style={{ flex: 1, padding: '8px', borderRadius: '6px', border: '1px solid var(--color-border)' }}
-                  disabled={busy}
-                />
-                <select
-                  value={tagCategory}
-                  onChange={(e) => setTagCategory(e.target.value)}
-                  style={{ padding: '8px', borderRadius: '6px', border: '1px solid var(--color-border)' }}
-                  disabled={busy}
-                >
-                  <option value="genre">Genre</option>
-                  <option value="character">Karakter</option>
-                  <option value="artist">Artis</option>
-                  <option value="group">Grup</option>
-                  <option value="language">Bahasa</option>
-                  <option value="format">Format</option>
+              <div style={{ marginTop: 8 }}>
+                <span style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>Durasi: </span>
+                <select value={pollDuration} onChange={e => setPollDuration(e.target.value)}
+                  style={{ padding: '4px 8px', fontSize: 12 }} disabled={busy}>
+                  <option value="1">1 Hari</option>
+                  <option value="3">3 Hari</option>
+                  <option value="7">7 Hari</option>
                 </select>
-                <button
-                  type="button"
-                  onClick={handleAddTag}
-                  disabled={busy || !tagName.trim()}
-                  style={{ padding: '8px 16px', borderRadius: '6px', background: 'var(--color-primary)', color: 'white', border: 'none', cursor: 'pointer' }}
-                >
-                  Tambah
-                </button>
               </div>
             </div>
+          )}
 
-            {/* Turnstile verification */}
-            <div style={{ marginTop: '16px' }}>
-              <Turnstile
-                siteKey="0x4AAAAAADptq3u1zNIT7v01"
-                onSuccess={(token) => setTurnstileToken(token)}
-                onExpire={() => setTurnstileToken('')}
-                onError={() => setErr('Gagal memuat sistem keamanan.')}
-              />
+          {/* Detected URLs */}
+          {detectedUrls.length > 0 && (
+            <div>
+              {detectedUrls.map((url, i) => (
+                <div key={i} style={{ padding: 8, background: 'var(--md-surface-container)', borderRadius: 8, marginBottom: 4 }}>
+                  <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>Link {i + 1}:</div>
+                  <div style={{ fontSize: 13, wordBreak: 'break-all', color: 'var(--md-primary)' }}>{url}</div>
+                </div>
+              ))}
             </div>
+          )}
 
-            {err && (
-              <div style={{ marginTop: '12px', padding: '8px', background: 'rgba(255, 0, 0, 0.1)', color: 'var(--color-danger)', borderRadius: '6px', fontSize: '14px' }}>
-                {err}
+          {/* Tags */}
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Tag ({tags.length})</div>
+            {tags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {tags.map(tag => (
+                  <span key={tag.name} style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 4,
+                    padding: '4px 10px', background: 'var(--md-primary)', color: 'white',
+                    borderRadius: 'var(--md-shape-corner-full)', fontSize: 12
+                  }}>
+                    {tag.name}
+                    <button type="button" onClick={() => setTags(tags.filter(t => t.name !== tag.name))}
+                      style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: 0, fontSize: 14 }}>×</button>
+                  </span>
+                ))}
               </div>
             )}
-          </form>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input type="text" placeholder="Nama tag" value={tagName}
+                onChange={e => setTagName(e.target.value)} disabled={busy}
+                style={{ flex: 1, padding: '8px' }} />
+              <button type="button" onClick={handleAddTag} disabled={busy || !tagName.trim()}
+                className="btn-filled" style={{ padding: '8px 16px' }}>Tambah</button>
+            </div>
+          </div>
+
+          {/* Turnstile */}
+          <div>
+            <Turnstile
+              siteKey="0x4AAAAAADptq3u1zNIT7v01"
+              onSuccess={token => setTurnstileToken(token)}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setErr('Gagal memuat verifikasi keamanan.')}
+            />
+          </div>
+
+          {err && (
+            <div style={{ padding: 8, background: 'var(--md-error-container)', color: 'var(--md-on-error-container)', borderRadius: 6, fontSize: 14 }}>
+              {err}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* ➕ GIF Picker Modal */}
-      {showGifPicker && (
-        <GifPicker
-          onSelect={handleGifSelect}
-          onClose={() => setShowGifPicker(false)}
-        />
+      {showGifPicker && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />}
+
+      {/* ⭐ Focus Mode — distraction-free fullscreen writing */}
+      {focusMode && (
+        <div className="composer-focus-overlay" onClick={e => { if (e.target === e.currentTarget) setFocusMode(false); }}>
+          <div className="composer-focus-wrapper" onClick={e => e.stopPropagation()}>
+            <textarea
+              ref={textareaRef}
+              className="composer-focus-textarea"
+              placeholder="Tulis tanpa distraksi..."
+              value={content}
+              onChange={e => setContent(e.target.value)}
+              maxLength={2000}
+              autoFocus
+            />
+            <div className="composer-focus-footer">
+              <button className="btn-text" onClick={() => setFocusMode(false)}>
+                ✕ Keluar Fokus
+              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ color: content.length >= 1900 ? '#fbbf24' : 'inherit' }}>
+                  {content.length}/2000 kata
+                </span>
+                <button className="btn-tonal" onClick={saveToServer} disabled={!content.trim()}>
+                  💾 Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

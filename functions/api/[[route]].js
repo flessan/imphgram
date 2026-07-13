@@ -22,6 +22,8 @@ import blocksRoutes from './routes/blocks.js';
 import embedsRoutes from './routes/embeds.js';
 import adminRoutes from './routes/admin.js';
 import moderationApp from './routes/moderation.js';
+import draftsRoutes from './routes/drafts.js';
+import promptsRoutes from './routes/prompts.js';
 
 // ✅ 1. BUAT APP INSTANCE DULU
 const app = new Hono().basePath('/api');
@@ -39,29 +41,74 @@ app.use('*', authOptional);
 
 app.use('*', rateLimiter({ 
   windowMs: 60 * 1000, 
-  maxRequests: 100,
-  authMaxRequests: 500  // 5x limit for authenticated users
+  maxRequests: 150,       // generous untuk anonymous user
+  authMaxRequests: 600    // 4x untuk authenticated user
 }));
 
-// ✅ Stricter auth rate limit (FIX: hapus /api)
-app.use('/auth/*', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 15 }));
+// ❌ HAPUS: rate limiter terpisah untuk /auth/* terlalu agresif
+//    global rate limiter (150/min) sudah cukup + Turnstile sudah menangkal bot
+// app.use('/auth/*', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 15 }));
 
-// ✅ 3. DATABASE CONNECTION MIDDLEWARE
+// ✅ 3. DATABASE CONNECTION MIDDLEWARE (Neon serverless)
 app.use('*', async (c, next) => {
   const databaseUrl = c.env.DATABASE_URL;
+
+  // Cek DATABASE_URL
   if (!databaseUrl) {
-    return c.json({ error: "DATABASE_URL belum terdaftar di Cloudflare!" }, 500);
+    console.error('[DB] DATABASE_URL environment variable is not set');
+    return c.json({
+      error: 'DATABASE_URL belum dikonfigurasi.',
+      fix: 'Tambahkan DATABASE_URL di Cloudflare Pages → Settings → Environment Variables'
+    }, 500);
   }
 
-  const pool = new Pool({ connectionString: databaseUrl });
-  const adapter = new PrismaNeon(pool);
-  const localPrisma = new PrismaClient({ adapter });
-  c.set('prisma', localPrisma);
+  // Validasi format URL
+  if (!databaseUrl.startsWith('postgres://') && !databaseUrl.startsWith('postgresql://')) {
+    console.error('[DB] DATABASE_URL has invalid format (expected postgres://...)');
+    return c.json({
+      error: 'Format DATABASE_URL tidak valid.',
+      fix: 'Pastikan URL dimulai dengan postgres:// atau postgresql://'
+    }, 500);
+  }
 
+  let pool;
   try {
+    // Gunakan Neon serverless driver (WebSocket-based, lebih stabil untuk serverless)
+    pool = new Pool({ connectionString: databaseUrl });
+    const adapter = new PrismaNeon(pool);
+    const localPrisma = new PrismaClient({ adapter, log: ['error'] });
+    c.set('prisma', localPrisma);
+
+    // Quick connection test agar error ketahuan lebih awal
+    await localPrisma.$queryRaw`SELECT 1`;
+
     await next();
+  } catch (err) {
+    const msg = err?.message || String(err);
+    console.error('[DB] Connection failed:', msg);
+
+    if (msg.includes('Authentication failed') || msg.includes('password')) {
+      return c.json({
+        error: 'Gagal autentikasi database.',
+        detail: 'Password atau username di DATABASE_URL tidak valid. Cek kembali connection string dari Neon dashboard.',
+        hint: 'Reset password database di Neon Console → Project → Settings → Reset Password'
+      }, 500);
+    }
+
+    if (msg.includes('ENOTFOUND') || msg.includes('connect ECONNREFUSED') || msg.includes('timeout')) {
+      return c.json({
+        error: 'Tidak dapat terhubung ke database.',
+        detail: 'Host database tidak ditemukan atau tidak merespons. Cek DATABASE_URL.',
+        hint: 'Pastikan project Neon masih aktif dan tidak dalam status Idle'
+      }, 500);
+    }
+
+    return c.json({
+      error: 'Gagal terkoneksi ke database.',
+      detail: msg.slice(0, 200)
+    }, 500);
   } finally {
-    c.executionCtx.waitUntil(pool.end());
+    if (pool) c.executionCtx.waitUntil(pool.end());
   }
 });
 
@@ -73,12 +120,22 @@ app.route('/comments', commentRoutes);
 app.route('/tags', tagRoutes);
 app.route('/notifications', notificationRoutes);
 app.route('/feed', feedRoutes);
-app.route('/', bookmarksRoutes);
 app.route('/bookmarks', bookmarksRoutes);
 app.route('/blocks', blocksRoutes);
 app.route('/embeds', embedsRoutes);
 app.route('/admin', adminRoutes);
 app.route('/moderation', moderationApp);
+app.route('/drafts', draftsRoutes);
+app.route('/prompts', promptsRoutes);
 
-// ✅ 5. EXPORT HANDLER
+// ✅ 5. GLOBAL ERROR HANDLER — tangkap semua uncaught exception
+app.onError((err, c) => {
+  console.error('[GlobalError]', err.message, err.stack?.slice(0, 300));
+  return c.json({
+    error: 'Terjadi kesalahan internal server',
+    detail: c.env?.ENVIRONMENT === 'development' ? err.message : undefined
+  }, 500);
+});
+
+// ✅ 6. EXPORT HANDLER
 export const onRequest = handle(app);

@@ -1,30 +1,18 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import PostCard from '../components/PostCard.jsx';
 import BadgeRole from '../components/BadgeRole.jsx';
-import { IconComment, IconTrash } from '../components/Icons.jsx';
 import GifPicker from '../components/GifPicker.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
 
 function CommentAvatar({ user, size = 32 }) {
   const initial = (user?.displayName || user?.username || '?').charAt(0).toUpperCase();
   if (user?.avatarUrl) {
-    return <img className="avatar-img" src={user.avatarUrl} alt={user.username} style={{ width: size, height: size }} />;
+    return <img className="avatar-img" src={user.avatarUrl} alt="" style={{ width: size, height: size }} />;
   }
-  return <div className="avatar-placeholder" style={{ width: size, height: size, fontSize: size > 30 ? '13px' : '10px' }}>{initial}</div>;
-}
-
-const CATEGORIES = ['genre', 'character', 'artist', 'group', 'language', 'format'];
-
-function groupTagsByCategory(tags) {
-  const out = {};
-  for (const t of tags || []) {
-    out[t.category] = out[t.category] || [];
-    out[t.category].push(t);
-  }
-  return out;
+  return <div className="avatar-placeholder" style={{ width: size, height: size, fontSize: size * 0.38 }}>{initial}</div>;
 }
 
 export default function PostDetail() {
@@ -36,25 +24,21 @@ export default function PostDetail() {
   const [content, setContent] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [commentCount, setCommentCount] = useState(0);
 
-  // States for inline replying
-  const [activeReplyCommentId, setActiveReplyCommentId] = useState(null);
+  // Reply states
+  const [activeReplyId, setActiveReplyId] = useState(null);
   const [replyContent, setReplyContent] = useState('');
   const [replyBusy, setReplyBusy] = useState(false);
-
-  // Thread collapse/expand state: track which comment threads are open
   const [expandedThreads, setExpandedThreads] = useState({});
-  const toggleThread = (commentId) => {
-    setExpandedThreads(prev => ({ ...prev, [commentId]: !prev[commentId] }));
-  };
 
-  // GIF state
+  // GIF
   const [showGifPicker, setShowGifPicker] = useState(false);
-  const [gifTarget, setGifTarget] = useState('main'); // 'main' or commentId
+  const [gifTarget, setGifTarget] = useState('main');
 
-  // Moderation delete comment states
-  const [commentToDelete, setCommentToDelete] = useState(null);
-  const [commentReason, setCommentReason] = useState('');
+  // Moderate
+  const [modCommentId, setModCommentId] = useState(null);
+  const [modReason, setModReason] = useState('');
 
   async function load() {
     setLoading(true);
@@ -63,354 +47,210 @@ export default function PostDetail() {
         api.get(`/posts/${id}`),
         api.get(`/posts/${id}/comments`),
       ]);
-      setPost(p.data.post);
-      setComments(c.data.comments || []);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
+      const postData = p.data.post;
+      setPost(postData);
+      const cmts = c.data.comments || [];
+      setComments(cmts);
+      setCommentCount(postData.commentsCount || cmts.length);
+    } catch (e) { console.error(e); }
+    finally { setLoading(false); }
   }
 
-  function handleGifSelect(gifUrl) {
-    const gifMarkdown = `![GIF](${gifUrl})`;
-    if (gifTarget === 'main') {
-      setContent((prev) => prev + (prev ? '\n' : '') + gifMarkdown);
-    } else {
-      setReplyContent((prev) => prev + (prev ? '\n' : '') + gifMarkdown);
-    }
-    setShowGifPicker(false);
-  }
+  useEffect(() => { load(); }, [id]);
 
-  useEffect(() => {
-    load();
-  }, [id]);
-
-  // Handle posting top-level comments
   async function submitComment(e) {
     e.preventDefault();
     if (!content.trim() || busy) return;
     setBusy(true);
     try {
       const r = await api.post(`/posts/${id}/comments`, { content });
-      setComments([...comments, r.data.comment]);
+      setComments(prev => [...prev, r.data.comment]);
       setContent('');
-
-      // Increment comment count locally on the post card
-      if (post) {
-        setPost({ ...post, commentsCount: (post.commentsCount || 0) + 1 });
-      }
-    } catch (e) {
-      alert('Gagal mengirim komentar');
-    } finally {
-      setBusy(false);
-    }
+      setCommentCount(prev => prev + 1);
+    } catch (e) { alert('Gagal mengirim komentar'); }
+    finally { setBusy(false); }
   }
 
-  // Handle posting nested replies
   async function submitReply(parentId) {
     if (!replyContent.trim() || replyBusy) return;
     setReplyBusy(true);
     try {
-      // Auto prepend mention @username if not already in input
-      const parentComment = comments.find((c) => c.id === parentId);
-      const mentionPrefix = `@${parentComment.author.username} `;
-      let finalContent = replyContent;
-      if (!finalContent.toLowerCase().includes(`@${parentComment.author.username.toLowerCase()}`)) {
-        finalContent = mentionPrefix + finalContent;
-      }
+      const parent = comments.find(c => c.id === parentId);
+      const mention = parent ? `@${parent.author.username} ` : '';
+      const finalContent = replyContent.toLowerCase().includes(mention.toLowerCase().trim()) ? replyContent : mention + replyContent;
 
       const r = await api.post(`/posts/${id}/comments`, { content: finalContent, parentId });
-      setComments([...comments, r.data.comment]);
+      setComments(prev => [...prev, r.data.comment]);
       setReplyContent('');
-      setActiveReplyCommentId(null);
-
-      // Increment commentsCount locally
-      if (post) {
-        setPost({ ...post, commentsCount: (post.commentsCount || 0) + 1 });
-      }
-    } catch (e) {
-      alert('Gagal mengirim balasan');
-    } finally {
-      setReplyBusy(false);
-    }
+      setActiveReplyId(null);
+      setCommentCount(prev => prev + 1);
+    } catch (e) { alert('Gagal mengirim balasan'); }
+    finally { setReplyBusy(false); }
   }
 
   async function deleteComment(cid) {
     if (!confirm('Hapus komentar?')) return;
     try {
-      // 1. CID yang dikirim ke API sekarang sudah berupa ID Prisma murni (string)
       await api.delete(`/posts/${id}/comments/${cid}`);
-
-      // 2. DIUBAH: Ganti c.id menjadi c.id agar sinkron dengan state array Prisma
-      setComments(comments.filter((c) => c.id !== cid));
-
-      if (post) {
-        setPost({ ...post, commentsCount: Math.max(0, (post.commentsCount || 0) - 1) });
-      }
-    } catch (e) {
-      alert('Gagal menghapus komentar');
-    }
+      setComments(prev => prev.filter(c => c.id !== cid));
+      setCommentCount(prev => Math.max(0, prev - 1));
+    } catch (e) { alert('Gagal menghapus'); }
   }
 
-  async function moderateDeleteComment(cid) {
-    if (!commentReason.trim()) {
-      alert('Alasan wajib diisi!');
-      return;
-    }
+  async function moderateComment(cid) {
+    if (!modReason.trim()) { alert('Alasan wajib diisi'); return; }
     try {
-      await api.delete(`/comments/${cid}/moderate`, { data: { reason: commentReason } });
-      setComments(comments.filter((c) => c.id !== cid));
-      setCommentToDelete(null);
-      setCommentReason('');
-      if (post) {
-        setPost({ ...post, commentsCount: Math.max(0, (post.commentsCount || 0) - 1) });
-      }
-    } catch (err) {
-      alert(err.response?.data?.error || 'Gagal menghapus komentar');
-    }
+      await api.delete(`/comments/${cid}/moderate`, { data: { reason: modReason } });
+      setComments(prev => prev.filter(c => c.id !== cid));
+      setModCommentId(null);
+      setModReason('');
+      setCommentCount(prev => Math.max(0, prev - 1));
+    } catch (e) { alert(e.response?.data?.error || 'Gagal moderasi'); }
   }
 
-  if (loading) return <div className="center">Memuat postingan...</div>;
-  if (!post) return <div className="center">Postingan tidak ditemukan.</div>;
+  function handleGifSelect(gifUrl) {
+    const md = `![GIF](${gifUrl})`;
+    if (gifTarget === 'main') setContent(prev => prev + (prev ? '\n' : '') + md);
+    else setReplyContent(prev => prev + (prev ? '\n' : '') + md);
+    setShowGifPicker(false);
+  }
 
-  const grouped = groupTagsByCategory(post.tags);
+  if (loading) return <div className="center"><div className="ptr-spinner" style={{ width: 24, height: 24 }} /></div>;
+  if (!post) return <div className="empty-state"><div className="empty-state-icon">😕</div><h3>Postingan tidak ditemukan</h3></div>;
 
-  // Group comments: top-level vs nested replies
-  const topLevelComments = comments.filter((c) => !c.parentId);
-  const replies = comments.filter((c) => c.parentId);
+  const topLevel = comments.filter(c => !c.parentId);
+  const replies = comments.filter(c => c.parentId);
 
   return (
-    <div style={{ paddingBottom: '32px' }}>
-      {/* Target Post */}
+    <div style={{ paddingBottom: 32 }}>
       <PostCard post={post} onDeleted={() => setPost(null)} />
 
-      {/* Post Tag list */}
-      {Object.keys(grouped).length > 0 && (
-        <div className="detail-tags-box">
-          <div className="detail-tags-category-label" style={{ marginBottom: 12 }}>Tag Postingan</div>
-          <div className="tag-groups">
-            {CATEGORIES.filter((c) => grouped[c]).map((c) => (
-              <div key={c} className="detail-tags-row">
-                <div className="tag-group-label">{c}</div>
-                <div className="tags">
-                  {grouped[c].map((t) => (
-                    <Link key={t.id} to={`/tag/${t.slug}`} className={`tag ${t.category}`}>
-                      #{t.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Main Comment Input */}
-      <div className="comments-section-title">Komentar ({comments.length})</div>
+      {/* Comments section */}
+      <div className="comments-section-title">💬 Komentar ({commentCount})</div>
 
       {user && (
         <form className="comment-input-card card" onSubmit={submitComment}>
-          <textarea
-            className="comment-input-textarea"
-            placeholder="Tulis komentar Anda..."
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            maxLength={500}
-            disabled={busy}
-          />
+          <textarea className="comment-input-textarea" placeholder="Tulis komentar..."
+            value={content} onChange={e => setContent(e.target.value)} maxLength={1000} disabled={busy} />
           <div className="comment-input-actions">
-            <button
-              type="button"
-              className="comment-action-link"
-              style={{ marginRight: 'auto', border: 'none', background: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--color-primary)' }}
-              onClick={() => {
-                setGifTarget('main');
-                setShowGifPicker(true);
-              }}
-            >
-              GIF
-            </button>
-            <span className="muted" style={{ fontSize: '12px' }}>{content.length}/500</span>
-            <button className="profile-btn primary" type="submit" disabled={!content.trim() || busy}>
-              Kirim
-            </button>
+            <button type="button" className="comment-action-link" style={{ marginRight: 'auto' }}
+              onClick={() => { setGifTarget('main'); setShowGifPicker(true); }}>GIF</button>
+            <span className="muted" style={{ fontSize: 12 }}>{content.length}/1000</span>
+            <button className="profile-btn primary" type="submit" disabled={!content.trim() || busy}>Kirim</button>
           </div>
         </form>
       )}
 
-      {/* Comments List */}
       {comments.length === 0 ? (
-        <div className="center muted" style={{ padding: 32 }}>Belum ada komentar. Jadilah yang pertama berkomentar!</div>
+        <div className="center muted" style={{ padding: 32 }}>
+          Belum ada komentar. Jadilah yang pertama!
+        </div>
       ) : (
-        <div className="comments-list">
-          {topLevelComments.map((comment) => {
-            const commentReplies = replies.filter((r) => String(r.parentId) === String(comment.id));
-            const isCommentMine = user && String(comment.author.id) === String(user.id);
+        <div>
+          {topLevel.map(comment => {
+            const commentReplies = replies.filter(r => String(r.parentId) === String(comment.id));
             const hasReplies = commentReplies.length > 0;
-            const isExpanded = expandedThreads[comment.id] !== false; // default open
+            const isExpanded = expandedThreads[comment.id] !== false;
+            const isMine = user && String(comment.author.id) === String(user.id);
+            const canMod = user && (user.role === 'mod' || user.role === 'dev');
 
             return (
-              <div key={comment.id} className="comment-item-wrap">
-                {/* Vertical thread line when replies exist */}
+              <div key={comment.id} style={{ position: 'relative' }}>
                 {hasReplies && <div className="comment-thread-line" />}
 
-                {/* Top-Level Comment Card */}
                 <article className="comment-item">
                   <div className="comment-meta">
-                    <Link to={`/u/${comment.author.username}`} style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'inherit' }}>
+                    <Link to={`/u/${comment.author.username}`} style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'inherit' }}>
                       <CommentAvatar user={comment.author} size={28} />
                       <strong className="comment-author-name">{comment.author.displayName || comment.author.username}</strong>
-                      <BadgeRole role={comment.author.role} />
+                      {comment.author.role && <BadgeRole role={comment.author.role} />}
                     </Link>
                     <span>·</span>
-                    <span style={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}>
-                      {new Date(comment.createdAt).toLocaleDateString()}
+                    <span style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>
+                      {new Date(comment.createdAt).toLocaleDateString('id-ID')}
                     </span>
                   </div>
-
-                  <div className="comment-content" style={{ marginTop: 4 }} dangerouslySetInnerHTML={{ __html: parsePostContent(comment.content) }} />
-
-                  {/* Actions */}
+                  <div className="comment-content" style={{ marginTop: 4 }}
+                    dangerouslySetInnerHTML={{ __html: parsePostContent(comment.content) }} />
                   <div className="comment-actions">
                     {user && (
-                      <button
-                        className="comment-action-link"
-                        onClick={() => {
-                          setReplyContent('');
-                          setActiveReplyCommentId(activeReplyCommentId === comment.id ? null : comment.id);
-                        }}
-                      >
+                      <button className="comment-action-link"
+                        onClick={() => { setReplyContent(''); setActiveReplyId(activeReplyId === comment.id ? null : comment.id); }}>
                         💬 Balas
                       </button>
                     )}
-
-                    {isCommentMine ? (
-                      <button className="comment-action-link" style={{ color: 'var(--color-danger)' }} onClick={() => deleteComment(comment.id)}>
+                    {isMine && (
+                      <button className="comment-action-link" style={{ color: 'var(--md-error)' }} onClick={() => deleteComment(comment.id)}>
                         Hapus
                       </button>
-                    ) : (user && (user.role === 'mod' || user.role === 'dev') && (
-                      commentToDelete === comment.id ? (
-                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: 4 }}>
-                          <input
-                            type="text"
-                            placeholder="Alasan hapus..."
-                            value={commentReason}
-                            onChange={(e) => setCommentReason(e.target.value)}
-                            style={{ fontSize: '11px', padding: '4px 8px', height: '24px', flex: 1, minHeight: 'auto', margin: 0, width: '120px' }}
-                          />
-                          <button className="profile-btn primary" onClick={() => moderateDeleteComment(comment.id)} style={{ fontSize: '10px', padding: '4px 8px', height: '24px' }}>Ya</button>
-                          <button className="profile-btn" onClick={() => setCommentToDelete(null)} style={{ fontSize: '10px', padding: '4px 8px', height: '24px' }}>Batal</button>
+                    )}
+                    {!isMine && canMod && (
+                      modCommentId === comment.id ? (
+                        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                          <input type="text" placeholder="Alasan..." value={modReason}
+                            onChange={e => setModReason(e.target.value)}
+                            style={{ fontSize: 11, padding: '4px 8px', height: 24, width: 100 }} />
+                          <button className="profile-btn primary" onClick={() => moderateComment(comment.id)}
+                            style={{ fontSize: 10, padding: '4px 8px', height: 24 }}>Hapus</button>
+                          <button className="profile-btn" onClick={() => setModCommentId(null)}
+                            style={{ fontSize: 10, padding: '4px 8px', height: 24 }}>Batal</button>
                         </div>
                       ) : (
-                        <button className="comment-action-link" style={{ color: 'var(--color-danger)' }} onClick={() => { setCommentToDelete(comment.id); setCommentReason(''); }}>
-                          Hapus (Mod)
-                        </button>
+                        <button className="comment-action-link" style={{ color: 'var(--md-error)' }}
+                          onClick={() => { setModCommentId(comment.id); setModReason(''); }}>Hapus (Mod)</button>
                       )
-                    ))}
+                    )}
                   </div>
                 </article>
 
-                {/* Thread collapse/expand toggle */}
                 {hasReplies && (
-                  <button className="thread-toggle-btn" onClick={() => toggleThread(comment.id)}>
-                    <span className={`thread-toggle-icon ${isExpanded ? 'open' : ''}`}>▶</span>
-                    {isExpanded ? `Sembunyikan ${commentReplies.length} balasan` : `Tampilkan ${commentReplies.length} balasan`}
+                  <button className="thread-toggle-btn" onClick={() => setExpandedThreads(prev => ({ ...prev, [comment.id]: !prev[comment.id] }))}>
+                    <span style={{ display: 'inline-block', transition: 'transform 0.25s', transform: isExpanded ? 'rotate(90deg)' : 'none' }}>▶</span>
+                    {' '}{isExpanded ? `Sembunyikan ${commentReplies.length} balasan` : `Lihat ${commentReplies.length} balasan`}
                   </button>
                 )}
 
-                {/* Inline Reply Input Composer */}
-                {activeReplyCommentId === comment.id && user && (
+                {activeReplyId === comment.id && user && (
                   <div className="comment-reply-composer-wrap">
-                    <textarea
-                      className="comment-input-textarea"
-                      placeholder={`Balas @${comment.author.username}...`}
-                      value={replyContent}
-                      onChange={(e) => setReplyContent(e.target.value)}
-                      maxLength={500}
-                      disabled={replyBusy}
-                      style={{ minHeight: '52px', fontSize: '13px' }}
-                    />
-                    <div className="comment-input-actions" style={{ marginTop: 6 }}>
-                      <button
-                        type="button"
-                        className="comment-action-link"
-                        style={{ marginRight: 'auto', border: 'none', background: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--color-primary)' }}
-                        onClick={() => {
-                          setGifTarget(comment.id);
-                          setShowGifPicker(true);
-                        }}
-                      >
-                        GIF
-                      </button>
-                      <span className="muted" style={{ fontSize: '11px' }}>{replyContent.length}/500</span>
-                      <button
-                        className="profile-btn primary"
-                        style={{ fontSize: '12px', padding: '4px 12px' }}
-                        onClick={() => submitReply(comment.id)}
-                        disabled={!replyContent.trim() || replyBusy}
-                      >
-                        Kirim Balasan
-                      </button>
+                    <textarea className="comment-input-textarea" placeholder={`Balas @${comment.author.username}...`}
+                      value={replyContent} onChange={e => setReplyContent(e.target.value)}
+                      maxLength={1000} disabled={replyBusy} style={{ minHeight: 52, fontSize: 13 }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
+                      <button type="button" className="comment-action-link"
+                        onClick={() => { setGifTarget(comment.id); setShowGifPicker(true); }}>GIF</button>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <span className="muted" style={{ fontSize: 11 }}>{replyContent.length}/1000</span>
+                        <button className="profile-btn primary" style={{ fontSize: 12, padding: '4px 12px' }}
+                          onClick={() => submitReply(comment.id)} disabled={!replyContent.trim() || replyBusy}>
+                          Kirim
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* Replies list - collapsible */}
-                <div className={`comment-replies-container ${isExpanded ? 'expanded' : 'collapsed'}`}>
-                  {commentReplies.map((reply) => {
+                <div style={{ overflow: 'hidden', transition: 'max-height 0.35s ease, opacity 0.25s ease',
+                  maxHeight: isExpanded ? '2000px' : '0', opacity: isExpanded ? 1 : 0 }}>
+                  {commentReplies.map(reply => {
                     const isReplyMine = user && String(reply.author.id) === String(user.id);
                     return (
                       <article key={reply.id} className="comment-item reply">
                         <div className="comment-meta">
-                          <Link to={`/u/${reply.author.username}`} style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'inherit' }}>
+                          <Link to={`/u/${reply.author.username}`} style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'inherit' }}>
                             <CommentAvatar user={reply.author} size={24} />
                             <strong className="comment-author-name">{reply.author.displayName || reply.author.username}</strong>
-                            <BadgeRole role={reply.author.role} />
                           </Link>
                           <span>·</span>
-                          <span style={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}>
-                            {new Date(reply.createdAt).toLocaleDateString()}
+                          <span style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>
+                            {new Date(reply.createdAt).toLocaleDateString('id-ID')}
                           </span>
                         </div>
-
-                        <div className="comment-content" style={{ marginTop: 4 }} dangerouslySetInnerHTML={{ __html: parsePostContent(reply.content) }} />
-
+                        <div className="comment-content" style={{ marginTop: 4 }}
+                          dangerouslySetInnerHTML={{ __html: parsePostContent(reply.content) }} />
                         <div className="comment-actions">
-                          {user && (
-                            <button
-                              className="comment-action-link"
-                              onClick={() => {
-                                setReplyContent('');
-                                setActiveReplyCommentId(activeReplyCommentId === reply.id ? null : reply.id);
-                              }}
-                            >
-                              💬 Balas
-                            </button>
+                          {isReplyMine && (
+                            <button className="comment-action-link" style={{ color: 'var(--md-error)' }} onClick={() => deleteComment(reply.id)}>Hapus</button>
                           )}
-                          {isReplyMine ? (
-                            <button className="comment-action-link" style={{ color: 'var(--color-danger)' }} onClick={() => deleteComment(reply.id)}>
-                              Hapus
-                            </button>
-                          ) : (user && (user.role === 'mod' || user.role === 'dev') && (
-                            commentToDelete === reply.id ? (
-                              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: 4 }}>
-                                <input
-                                  type="text"
-                                  placeholder="Alasan hapus..."
-                                  value={commentReason}
-                                  onChange={(e) => setCommentReason(e.target.value)}
-                                  style={{ fontSize: '11px', padding: '4px 8px', height: '24px', flex: 1, minHeight: 'auto', margin: 0, width: '120px' }}
-                                />
-                                <button className="profile-btn primary" onClick={() => moderateDeleteComment(reply.id)} style={{ fontSize: '10px', padding: '4px 8px', height: '24px' }}>Ya</button>
-                                <button className="profile-btn" onClick={() => setCommentToDelete(null)} style={{ fontSize: '10px', padding: '4px 8px', height: '24px' }}>Batal</button>
-                              </div>
-                            ) : (
-                              <button className="comment-action-link" style={{ color: 'var(--color-danger)' }} onClick={() => { setCommentToDelete(reply.id); setCommentReason(''); }}>
-                                Hapus (Mod)
-                              </button>
-                            )
-                          ))}
                         </div>
                       </article>
                     );
@@ -421,12 +261,8 @@ export default function PostDetail() {
           })}
         </div>
       )}
-      {showGifPicker && (
-        <GifPicker
-          onSelect={handleGifSelect}
-          onClose={() => setShowGifPicker(false)}
-        />
-      )}
+
+      {showGifPicker && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />}
     </div>
   );
 }
