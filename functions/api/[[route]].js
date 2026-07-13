@@ -122,12 +122,33 @@ app.use('*', async (c, next) => {
   }
 });
 
-// Database-backed readiness endpoint for deployment checks.
-app.get('/health/db', (c) => c.json({
-  ok: true,
-  database: 'connected',
-  timestamp: new Date().toISOString()
-}));
+// Database-backed readiness endpoint for deployment checks. A TCP/WebSocket
+// connection alone is not enough: the app also needs the latest migration.
+app.get('/health/db', async (c) => {
+  const prisma = c.get('prisma');
+
+  try {
+    // These are the first objects used by the current API that were absent from
+    // the original production migration. Keep this check small and read-only.
+    await prisma.$queryRaw`SELECT "scheduleAt" FROM "Post" LIMIT 0`;
+    await prisma.$queryRaw`SELECT 1 FROM "Draft" LIMIT 0`;
+
+    return c.json({
+      ok: true,
+      database: 'connected',
+      schema: 'current',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('[DB] Schema is not ready:', error?.message || error);
+    return c.json({
+      ok: false,
+      database: 'connected',
+      schema: 'migration_required',
+      error: 'Database migrations are pending'
+    }, 503);
+  }
+});
 
 // ✅ 4. MOUNT SEMUA ROUTES (path tanpa /api karena sudah ada basePath)
 app.route('/auth', authRoutes);

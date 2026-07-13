@@ -5,10 +5,11 @@
   "description": "Anonimbuz - Platform sosial anonim dengan Material Design 3 (Hono + Prisma + React)",
   "main": "functions/api/[[route]].js",
   "scripts": {
-    "build": "npx prisma generate && npm install --prefix web && npm run build --prefix web",
+    "build": "npm run prisma:migrate:deploy && npm run prisma:generate && npm install --prefix web && npm run build --prefix web",
     "dev:backend": "wrangler pages dev --port 3000",
-    "prisma:push": "npx prisma db push",
-    "prisma:generate": "npx prisma generate"
+    "prisma:push": "prisma db push",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.9.4",

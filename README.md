@@ -63,9 +63,24 @@ cd web && npm run dev
 # Run backend locally
 npx wrangler pages dev --port 3000
 
+# Apply production migrations (run once for an existing database)
+npm run prisma:migrate:deploy
+
 # Build for production
 npm run build
 ```
+
+`npm run build` runs `prisma migrate deploy` before generating the client. This is
+intentional: Cloudflare Pages does not run Prisma migrations automatically, and
+deploying the API without them causes errors such as `Post.scheduleAt does not
+exist` or `Draft does not exist`. Make sure `DATABASE_URL` is configured as a
+Cloudflare Pages **build-time** and **production** environment variable. Do not
+use `prisma db push` for the production database.
+
+For an existing production database, the migration history must be present before
+building. Run `npm run prisma:migrate:deploy` locally with the same production
+`DATABASE_URL` (or trigger a Pages build after configuring it), then verify
+`/api/health/db` returns `schema: "current"`.
 
 ## 🔒 Prinsip Keamanan
 

@@ -155,6 +155,78 @@ usersApp.get('/search', authOptional, async (c) => {
     });
 });
 
+// GET /users/suggested - Auto-detect suggested users berdasarkan role
+usersApp.get('/suggested', authOptional, async (c) => {
+  const prisma = c.get('prisma');
+  const currentUserId = c.get('userId');
+  const limit = Math.min(parseInt(c.req.query('limit')) || 10, 20);
+
+  // Priority: dev > mod > user dengan followers terbanyak
+  // Exclude current user
+  const where = currentUserId
+    ? { id: { not: currentUserId } }
+    : {};
+
+  const users = await prisma.user.findMany({
+    where,
+    orderBy: [
+      // Sort by role priority (dev=1, mod=2, user=3)
+      {
+        role: 'asc' // 'dev' < 'mod' < 'user' secara alphabet
+      },
+      // Lalu by followers count (descending)
+      {
+        followers: {
+          _count: 'desc'
+        }
+      },
+      // Terakhir by createdAt (user lama dulu)
+      {
+        createdAt: 'asc'
+      }
+    ],
+    take: limit,
+    include: {
+      _count: {
+        select: {
+          followers: true,
+          following: true,
+          posts: true
+        }
+      }
+    }
+  });
+
+  // Cek status following untuk current user
+  let followingIds = new Set();
+  if (currentUserId && users.length > 0) {
+    const follows = await prisma.follow.findMany({
+      where: {
+        followerId: currentUserId,
+        followingId: { in: users.map(u => u.id) }
+      },
+      select: { followingId: true }
+    });
+    followingIds = new Set(follows.map(f => f.followingId));
+  }
+
+  return c.json({
+    users: users.map(u => ({
+      id: u.id,
+      username: u.username,
+      displayName: u.displayName || u.username,
+      avatarUrl: u.avatarUrl || '',
+      role: u.role,
+      bio: u.bio || '',
+      followersCount: u._count.followers,
+      followingCount: u._count.following,
+      postsCount: u._count.posts,
+      isFollowing: followingIds.has(u.id)
+    }))
+  });
+});
+
+
 // GET /users/:username - Profil user
 usersApp.get('/:username', authOptional, async (c) => {
     const prisma = c.get('prisma');
@@ -470,77 +542,6 @@ usersApp.post('/:username/follow', authRequired, async (c) => {
             followingCount: updatedUser._count.following
         }
     });
-});
-
-// GET /users/suggested - Auto-detect suggested users berdasarkan role
-usersApp.get('/suggested', authOptional, async (c) => {
-  const prisma = c.get('prisma');
-  const currentUserId = c.get('userId');
-  const limit = Math.min(parseInt(c.req.query('limit')) || 10, 20);
-  
-  // Priority: dev > mod > user dengan followers terbanyak
-  // Exclude current user
-  const where = currentUserId 
-    ? { id: { not: currentUserId } }
-    : {};
-  
-  const users = await prisma.user.findMany({
-    where,
-    orderBy: [
-      // Sort by role priority (dev=1, mod=2, user=3)
-      { 
-        role: 'asc' // 'dev' < 'mod' < 'user' secara alphabet
-      },
-      // Lalu by followers count (descending)
-      {
-        followers: {
-          _count: 'desc'
-        }
-      },
-      // Terakhir by createdAt (user lama dulu)
-      {
-        createdAt: 'asc'
-      }
-    ],
-    take: limit,
-    include: {
-      _count: {
-        select: { 
-          followers: true,
-          following: true,
-          posts: true
-        }
-      }
-    }
-  });
-  
-  // Cek status following untuk current user
-  let followingIds = new Set();
-  if (currentUserId && users.length > 0) {
-    const follows = await prisma.follow.findMany({
-      where: {
-        followerId: currentUserId,
-        followingId: { in: users.map(u => u.id) }
-      },
-      select: { followingId: true }
-    });
-    followingIds = new Set(follows.map(f => f.followingId));
-  }
-  
-  return c.json({ 
-    users: users.map(u => ({
-      id: u.id,
-      username: u.username,
-      displayName: u.displayName || u.username,
-      avatarUrl: u.avatarUrl || '',
-      role: u.role,
-      bio: u.bio || '',
-      followersCount: u._count.followers,
-      followingCount: u._count.following,
-      postsCount: u._count.posts,
-      isFollowing: followingIds.has(u.id)
-    }))
-  });
 });
 
 // GET /users/:username/followers - Daftar followers
