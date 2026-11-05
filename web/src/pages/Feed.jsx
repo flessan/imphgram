@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { listEnter } from '../utils/motion.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
@@ -46,6 +47,7 @@ export default function Feed() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialTab = TABS.some((tab) => tab.id === searchParams.get('tab')) ? searchParams.get('tab') : 'for_you';
+  const feedListRef = useRef(null);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -157,6 +159,8 @@ export default function Feed() {
     setRefreshing(false);
   }
 
+  useEffect(() => { if (!loading && posts.length) listEnter(feedListRef.current); }, [loading, activeTab]);
+
   const activeConfig = TABS.find((tab) => tab.id === activeTab) || TABS[0];
   const showFollowingHint = activeConfig.requiresAuth && !user;
 
@@ -220,7 +224,7 @@ export default function Feed() {
         </div>
       ) : posts.length === 0 && !feedError ? (
         <div className="empty-state">
-          <div className="empty-state-icon" aria-hidden="true">{activeTab === 'following' ? '<IconHeart size={24}/>' : '<IconFileText size={18}/>'}</div>
+          <div className="empty-state-icon" aria-hidden="true">{activeTab === 'following' ? <IconHeart size={24}/> : <IconFileText size={18}/>}</div>
           <h3 className="empty-state-title">
             {activeTab === 'following' ? 'Feed mengikuti masih kosong' : 'Belum ada postingan'}
           </h3>
@@ -238,7 +242,7 @@ export default function Feed() {
             )}
         </div>
       ) : (
-        <div className="feed-list">
+        <div className="feed-list" ref={feedListRef}>
           {posts.map((post) => (
             <PostCard key={post.id} post={post} onDeleted={(id) => setPosts((prev) => prev.filter((item) => item.id !== id))} />
           ))}

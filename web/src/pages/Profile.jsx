@@ -265,7 +265,7 @@ export default function Profile() {
           </div>
 
           <div className="profile-stat-chips">
-            <span className="streak-badge-secondary"><IconFileText size={18}/> {stats.posts} post</span>
+            <span className="streak-badge-secondary"><IconFileText size={12}/> {stats.posts} post</span>
             <span className="streak-badge-secondary"><IconBookOpen size={14}/> {stats.words.toLocaleString('id-ID')} kata</span>
             <span className="streak-badge-secondary"><IconCalendar size={14}/> {stats.uniqueDays} hari aktif</span>
             {profile.streaks?.longest > 0 && <span className="streak-badge-secondary"><IconTrophy size={14}/> {profile.streaks.longest} hari</span>}

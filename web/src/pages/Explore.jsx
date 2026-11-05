@@ -180,10 +180,10 @@ export default function Explore() {
   }, [bottomRef.current, hasMore, loading, loadingMore, page, activeTab, query, sortBy, searchPosts]);
 
   const tabs = [
-    { id: 'posts', label: '<IconFileText size={18}/> Post' },
-    { id: 'trending', label: '<IconFlame size={17}/> Trending' },
-    { id: 'accounts', label: '<IconUsers size={24}/> Akun' },
-    { id: 'tags', label: '<IconTag size={18}/> Tag' },
+    { id: 'posts', label: <><IconFileText size={14}/> Post</> },
+    { id: 'trending', label: <><IconFlame size={14}/> Trending</> },
+    { id: 'accounts', label: <><IconUsers size={14}/> Akun</> },
+    { id: 'tags', label: <><IconTag size={14}/> Tag</> },
   ];
 
   return (
@@ -262,7 +262,7 @@ export default function Explore() {
         <div>
           {trendingPosts.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon"><IconFlame size={17}/></div>
+              <div className="empty-state-icon"><IconFlame size={14}/></div>
               <h3 className="empty-state-title">Belum Ada Trending</h3>
               <p className="empty-state-text">Postingan populer 7 hari terakhir akan muncul di sini.</p>
             </div>
@@ -280,7 +280,7 @@ export default function Explore() {
           {loading ? <AccountSkeleton /> : (
             accounts.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon"><IconUsers size={24}/></div>
+                <div className="empty-state-icon"><IconUsers size={14}/></div>
                 <h3 className="empty-state-title">Tidak Ditemukan</h3>
                 <p className="empty-state-text">{query ? `Tidak ada akun yang cocok dengan "${query}".` : 'Ketik nama untuk mencari.'}</p>
               </div>
@@ -303,7 +303,7 @@ export default function Explore() {
           ) : (
             tags.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon"><IconTag size={18}/></div>
+                <div className="empty-state-icon"><IconTag size={14}/></div>
                 <h3 className="empty-state-title">Tidak Ditemukan</h3>
                 <p className="empty-state-text">{query ? `Tidak ada tag yang cocok.` : 'Ketik untuk mencari tag.'}</p>
               </div>

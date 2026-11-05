@@ -113,14 +113,14 @@ export default function About() {
         {activeTab === 'features' && (
           <div style={{ display: 'grid', gap: 12 }}>
             {[
-              { icon: '<IconFileText size={18}/>', title: 'Postingan Teks (2000 Karakter)', desc: 'Tulis dengan format Markdown lengkap - tebal, miring, kode, tautan, mentions, dan hashtags.' },
-              { icon: '<IconLink size={16}/>', title: 'Super Embed System', desc: 'Sematkan YouTube, Spotify, TikTok, Instagram, dan gambar langsung hanya dengan menempel tautan.' },
-              { icon: '<IconShield size={20}/>', title: 'Mode Anonim', desc: 'Posting dengan nama samaran acak. Identitas aslimu tetap aman dan terjaga.' },
-              { icon: '<IconVote size={16}/>', title: 'Poling & Reaksi Emoji', desc: 'Buat jajak pendapat hingga 4 pilihan. Berikan reaksi emoji pada postingan favorit.' },
-              { icon: '<IconComment size={24}/>', title: 'Komentar Bersarang', desc: 'Diskusi interaktif dengan thread bersarang. Simpan ke bookmark untuk dibaca lagi.' },
-              { icon: '<IconPalette size={18}/>', title: 'Tema Kustom Material 3', desc: '6 pilihan warna aksen, mode gelap/terang otomatis, dan desain yang ramah di semua device.' },
-              { icon: '<IconSmartphone size={22}/>', title: 'Native App Experience', desc: 'PWA dengan install prompt, haptic feedback, dan animasi fluida seperti aplikasi Android.' },
-              { icon: '<IconBan size={19}/>', title: 'Sistem Blokir & Moderasi', desc: 'Kontrol lini masa dengan blokir pengguna. Tim moderasi aktif menjaga keamanan komunitas.' },
+              { icon: <IconFileText size={18}/>, title: 'Postingan Teks (2000 Karakter)', desc: 'Tulis dengan format Markdown lengkap - tebal, miring, kode, tautan, mentions, dan hashtags.' },
+              { icon: <IconLink size={16}/>, title: 'Super Embed System', desc: 'Sematkan YouTube, Spotify, TikTok, Instagram, dan gambar langsung hanya dengan menempel tautan.' },
+              { icon: <IconShield size={20}/>, title: 'Mode Anonim', desc: 'Posting dengan nama samaran acak. Identitas aslimu tetap aman dan terjaga.' },
+              { icon: <IconVote size={16}/>, title: 'Poling & Reaksi Emoji', desc: 'Buat jajak pendapat hingga 4 pilihan. Berikan reaksi emoji pada postingan favorit.' },
+              { icon: <IconComment size={24}/>, title: 'Komentar Bersarang', desc: 'Diskusi interaktif dengan thread bersarang. Simpan ke bookmark untuk dibaca lagi.' },
+              { icon: <IconPalette size={18}/>, title: 'Tema Kustom Material 3', desc: '6 pilihan warna aksen, mode gelap/terang otomatis, dan desain yang ramah di semua device.' },
+              { icon: <IconSmartphone size={22}/>, title: 'Native App Experience', desc: 'PWA dengan install prompt, haptic feedback, dan animasi fluida seperti aplikasi Android.' },
+              { icon: <IconBan size={19}/>, title: 'Sistem Blokir & Moderasi', desc: 'Kontrol lini masa dengan blokir pengguna. Tim moderasi aktif menjaga keamanan komunitas.' },
             ].map((feature, i) => (
               <div key={i} style={{
                 display: 'flex',
@@ -316,7 +316,7 @@ export default function About() {
               {
                 version: 'v2.0.0',
                 date: 'Juli 2026',
-                title: '<IconPalette size={18}/> Redesign Total - Material Design 3',
+                title: <><IconPalette size={18}/> Redesign Total - Material Design 3</>,
                 changes: [
                   'UI/UX baru terinspirasi Material Design 3 (Android)',
                   'Sistem warna dinamis dengan 6 pilihan aksen',
@@ -331,7 +331,7 @@ export default function About() {
               {
                 version: 'v1.0.0',
                 date: 'Juni 2026',
-                title: '<IconRocket size={22}/> Rilis Stabilitas',
+                title: <><IconRocket size={22}/> Rilis Stabilitas</>,
                 changes: [
                   'Poling & reaksi emoji',
                   'Komentar bersarang (nested threads)',

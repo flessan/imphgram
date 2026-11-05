@@ -7,7 +7,7 @@ export default function StreakWidget({ streaks }) {
   if (current === 0 && longest === 0) return null;
 
   const flameCount = Math.min(5, Math.floor(current / 3) + 1);
-  const flames = '<IconFlame size={17}/>'.repeat(flameCount);
+  const flames = Array.from({ length: flameCount }, (_, index) => <IconFlame key={index} size={17}/>);
 
   return (
     <div className="streak-row">

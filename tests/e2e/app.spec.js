@@ -76,6 +76,8 @@ test('mobile navigation and composer remain reachable without horizontal overflo
 });
 
 test('core surfaces have no serious accessibility violations', async ({ page }) => {
+  // Audit the settled UI, not mid-flight entrance animation frames.
+  await page.addInitScript(() => localStorage.setItem('anmbz_playground', JSON.stringify({ motion: 'off' })));
   for (const path of ['/login', '/', '/settings?tab=appearance']) {
     if (path !== '/login') await login(page);
     await page.goto(path);

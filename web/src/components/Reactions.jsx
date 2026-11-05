@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconUsers, IconChevronDown, IconChevronUp } from './Icons.jsx';
 import { REACTION_IMAGES } from './reactionAssets.js';
+import { pickerEnter } from '../utils/motion.js';
 
 // Emoji values are a DATA compatibility contract, never a rendering choice.
 // Keep every ID and stored Unicode value so existing reactions keep working.
@@ -56,6 +57,7 @@ export function ReactionPicker({ open, onClose, onPick, current = null, anchor =
   const [showExtras, setShowExtras] = useState(false);
   const visible = showExtras ? REACTIONS : CORE_REACTIONS;
   useEffect(() => { if (!open) setShowExtras(false); else if (autoFocus) containerRef.current?.querySelector('[data-reaction-button]')?.focus(); }, [open, autoFocus]);
+  useEffect(() => { if (open) pickerEnter(containerRef.current); }, [open, showExtras]);
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event) => {

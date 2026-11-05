@@ -61,7 +61,7 @@ export default function Drafts() {
                     {draft.preview}
                   </div>
                   <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 12, color: 'var(--md-on-surface-variant)' }}>
-                    <span><IconFileText size={18}/> {draft.wordCount} kata</span>
+                    <span><IconFileText size={12}/> {draft.wordCount} kata</span>
                     <span><IconClock size={12}/> {new Date(draft.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                     {draft.tags?.length > 0 && (
                       <span><IconTag size={18}/> {draft.tags.length} tag</span>

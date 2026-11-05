@@ -266,9 +266,9 @@ export default function ModerationPanel() {
                 paddingBottom: '8px'
             }}>
                 {[
-                    { id: 'overview', label: '<IconVote size={16}/> Overview' },
-                    { id: 'users', label: '<IconUsers size={24}/> All Users' },
-                    { id: 'banned', label: '<IconBan size={19}/> Banned' }
+                    { id: 'overview', label: <><IconVote size={14}/> Overview</> },
+                    { id: 'users', label: <><IconUsers size={14}/> All Users</> },
+                    { id: 'banned', label: <><IconBan size={14}/> Banned</> }
                 ].map(tab => (
                     <button
                         key={tab.id}
@@ -317,7 +317,7 @@ export default function ModerationPanel() {
                     <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
                         <input
                             type="text"
-                            placeholder="<IconSearch size={24}/> Search users..."
+                            placeholder="Search users..."
                             value={searchQuery}
                             onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                             style={{
@@ -366,7 +366,7 @@ export default function ModerationPanel() {
                                 onClick={() => setBulkModal({ open: true, action: 'ban', confirmText: '', reason: '', role: 'user' })}
                                 style={bulkBtnStyle('var(--color-warning)')}
                             >
-                                <IconBan size={19}/> Bulk Ban
+                                <IconBan size={14}/> Bulk Ban
                             </button>
                             <button
                                 onClick={() => setBulkModal({ open: true, action: 'role', confirmText: '', reason: '', role: 'user' })}
@@ -494,7 +494,7 @@ export default function ModerationPanel() {
                                                                 border: 'none', borderRadius: '6px', cursor: 'pointer'
                                                             }}
                                                         >
-                                                            <IconBan size={19}/> Ban
+                                                            <IconBan size={14}/> Ban
                                                         </button>
                                                         <button
                                                             onClick={() => setDeleteModal({
@@ -715,7 +715,7 @@ export default function ModerationPanel() {
             {/* Ban Modal */}
             {banModal.open && (
                 <ModalWrapper>
-                    <h2 style={{ color: 'var(--color-warning)', marginBottom: '16px' }}><IconBan size={19}/> Ban User</h2>
+                    <h2 style={{ color: 'var(--color-warning)', marginBottom: '16px' }}><IconBan size={14}/> Ban User</h2>
                     <p style={{ marginBottom: '16px' }}>
                         Ban user <strong>@{banModal.username}</strong>? User tidak bisa login/membuat post sampai di-unban.
                     </p>
@@ -745,7 +745,7 @@ export default function ModerationPanel() {
                                 fontWeight: '600'
                             }}
                         >
-                            <IconBan size={19}/> Ban User
+                            <IconBan size={14}/> Ban User
                         </button>
                     </div>
                 </ModalWrapper>
@@ -791,9 +791,9 @@ export default function ModerationPanel() {
             {bulkModal.open && (
                 <ModalWrapper>
                     <h2 style={{ color: bulkModal.action === 'delete' ? 'var(--color-danger)' : bulkModal.action === 'ban' ? 'var(--color-warning)' : 'var(--color-accent)', marginBottom: '16px' }}>
-                        {bulkModal.action === 'delete' && '<IconTrash size={16}/> Bulk Hard Delete'}
-                        {bulkModal.action === 'ban' && '<IconBan size={19}/> Bulk Ban'}
-                        {bulkModal.action === 'role' && '<IconMask size={18}/> Bulk Change Role'}
+                        {bulkModal.action === 'delete' && <><IconTrash size={16}/> Bulk Hard Delete</>}
+                        {bulkModal.action === 'ban' && <><IconBan size={14}/> Bulk Ban</>}
+                        {bulkModal.action === 'role' && <><IconMask size={18}/> Bulk Change Role</>}
                     </h2>
                     <p style={{ marginBottom: '16px' }}>
                         Tindakan ini akan mempengaruhi <strong>{selectedCount} user</strong> terpilih.
@@ -867,9 +867,9 @@ export default function ModerationPanel() {
                                 bulkModal.action === 'ban' ? 'var(--color-warning)' : bulkModal.action === 'role' ? 'var(--color-accent)' : 'var(--color-danger)'
                             )}
                         >
-                            {bulkModal.action === 'delete' && '<IconTrash size={16}/> Hapus Permanen'}
-                            {bulkModal.action === 'ban' && '<IconBan size={19}/> Ban Sekarang'}
-                            {bulkModal.action === 'role' && '<IconMask size={18}/> Update Role'}
+                            {bulkModal.action === 'delete' && <><IconTrash size={16}/> Hapus Permanen</>}
+                            {bulkModal.action === 'ban' && <><IconBan size={14}/> Ban Sekarang</>}
+                            {bulkModal.action === 'role' && <><IconMask size={18}/> Update Role</>}
                         </button>
                     </div>
                 </ModalWrapper>

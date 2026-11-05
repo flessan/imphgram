@@ -8,7 +8,8 @@ import MediaGrid from './MediaGrid.jsx';
 import PollCard from './PollCard.jsx';
 import ReactionDetails from './ReactionDetails.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
-import { reactionLabel, ReactionGlyph } from './Reactions.jsx';
+import { reactionLabel, ReactionGlyph, resolveReaction } from './Reactions.jsx';
+import { reactionBurst } from '../utils/motion.js';
 import { relativeTime, readingMinutes, compactNumber } from '../utils/format.js';
 import { stripImages } from '../utils/media.js';
 import { IconBookmark, IconComment, IconCreate, IconEdit, IconExternalLink, IconEye, IconLink, IconMore, IconPin, IconRepost, IconShare, IconShield, IconTrash, IconThumbLike, IconChevronDown, IconCheck } from './Icons.jsx';
@@ -167,6 +168,7 @@ export default function PostCard({
 
   const longPressRef = useRef(null);
   const menuRef = useRef(null);
+  const reactionAnchorRef = useRef(null);
   const hoverTimeout = useRef(null);
 
   const mine = user && safeAuthor.id !== 'unknown' && String(safeAuthor.id) === String(user.id);
@@ -217,6 +219,7 @@ export default function PostCard({
     const optimistic = reactions.map((reaction) => ({ ...reaction }));
     const existing = optimistic.find((reaction) => reaction.emoji === emoji);
     const mineBefore = userReaction;
+    if (mineBefore !== emoji) reactionBurst(reactionAnchorRef.current, resolveReaction(emoji)?.color);
 
     if (mineBefore === emoji) {
       if (existing) existing.count = Math.max(0, existing.count - 1);
@@ -577,7 +580,7 @@ export default function PostCard({
       )}
 
       <div className="post-action-row" onClick={(event) => event.stopPropagation()}>
-        <div className="post-action-wrapper">
+        <div className="post-action-wrapper" ref={reactionAnchorRef}>
           <button
             type="button"
             className={`post-action ${userReaction ? 'is-active' : ''}`}

@@ -14,6 +14,7 @@ import Modal from './components/Modal.jsx';
 import { Skeleton, EmptyState, IconButton, Tooltips } from './components/UI.jsx';
 import { ACCENT_PRESETS, applyAccentColor } from './utils/theme.js';
 import { initPlayfulEffects } from './utils/effects.js';
+import { pageEnter } from './utils/motion.js';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Register = lazy(() => import('./pages/Register.jsx'));
@@ -96,6 +97,7 @@ export default function App() {
   const [installDismissed, setInstallDismissed] = useState(() => sessionStorage.getItem('pwa_banner_dismissed') === '1');
   const searchRef = useRef(null);
   const mainRef = useRef(null);
+  const pageRef = useRef(null);
   const firstRoute = useRef(true);
   const isEmbed = location.pathname.startsWith('/embed/');
 
@@ -112,6 +114,7 @@ export default function App() {
     else mainRef.current?.focus({ preventScroll: true });
   }, [location.pathname]);
   useEffect(() => initPlayfulEffects(), []);
+  useEffect(() => { pageEnter(pageRef.current); }, [location.pathname]);
   useEffect(() => {
     const onKey = (event) => { if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'p') { event.preventDefault(); setPlaygroundOpen((v) => !v); } };
     window.addEventListener('keydown', onKey);
@@ -176,7 +179,7 @@ export default function App() {
     </header>
     <div className="app-body">
       <aside className="sidebar desktop-sidebar" aria-label="Navigasi utama"><Navigation {...navigationProps}/></aside>
-      <main ref={mainRef} className="container" id="main-content" tabIndex={-1}><Suspense fallback={<Skeleton count={3}/>}><div className="page-transition" key={location.pathname}>{routes}</div></Suspense></main>
+      <main ref={mainRef} className="container" id="main-content" tabIndex={-1}><Suspense fallback={<Skeleton count={3}/>}><div className="page-transition" ref={pageRef} key={location.pathname}>{routes}</div></Suspense></main>
       <div className="trending-sidebar-wrap"><TrendingSidebar/></div>
     </div>
     <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title="Navigasi Anonimbuz" hideHeader className="navigation-modal"><div className="drawer-brand"><Brand/><IconButton label="Tutup navigasi" onClick={() => setMenuOpen(false)}><IconClose/></IconButton></div><Navigation {...navigationProps}/></Modal>
