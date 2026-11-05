@@ -168,12 +168,28 @@ export default function PostCard({ post, onDeleted }) {
 
   async function toggleLike() {
     if (!user || busy) return;
-    navigator.vibrate?.(10); setBusy(true);
+    navigator.vibrate?.(10);
+
+    // New interactions share the same one-reaction-per-user model. Legacy
+    // Like relation rows are still removable and remain visible until cleared.
+    if (userReaction) {
+      await toggleReaction(userReaction);
+      return;
+    }
+    if (!liked) {
+      await toggleReaction('like');
+      return;
+    }
+
+    setBusy(true);
     try {
-      if (liked) { await api.delete(`/posts/${post.id}/like`); setLikes(prev => prev.filter(id => String(id) !== String(user.id))); }
-      else { await api.post(`/posts/${post.id}/like`); setLikes(prev => [...prev, user.id]); navigator.vibrate?.([10, 30, 10]); }
-    } catch (e) { console.error(e); }
-    finally { setBusy(false); }
+      await api.delete(`/posts/${post.id}/like`);
+      setLikes(prev => prev.filter(id => String(id) !== String(user.id)));
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function toggleReaction(emoji) {
