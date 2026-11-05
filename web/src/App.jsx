@@ -86,8 +86,10 @@ export default function App() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('anomia_theme') || 'dark');
-  const [accentIndex, setAccentIndex] = useState(() => { const saved = localStorage.getItem('anomia_accent_index'); const index = saved === null ? 6 : Number(saved); return index >= 0 && index < ACCENT_PRESETS.length ? index : 6; });
+  const [themeMode, setThemeMode] = useState(() => { const saved = localStorage.getItem('anomia_theme'); return ['light', 'dark', 'system'].includes(saved) ? saved : 'light'; });
+  const [systemDark, setSystemDark] = useState(() => Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
+  const theme = themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
+  const [accentIndex, setAccentIndex] = useState(() => { const saved = localStorage.getItem('anomia_accent_index'); const index = saved === null ? 1 : Number(saved); return index >= 0 && index < ACCENT_PRESETS.length ? index : 1; });
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [playgroundOpen, setPlaygroundOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -102,11 +104,18 @@ export default function App() {
   const isEmbed = location.pathname.startsWith('/embed/');
 
   useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!media) return undefined;
+    const onChange = (event) => setSystemDark(event.matches);
+    media.addEventListener?.('change', onChange);
+    return () => media.removeEventListener?.('change', onChange);
+  }, []);
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('anomia_theme', theme);
-    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', theme === 'dark' ? '#191b1e' : '#f6f7f8'));
+    localStorage.setItem('anomia_theme', themeMode);
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', theme === 'dark' ? '#191b1e' : '#ffffff'));
     applyAccentColor(ACCENT_PRESETS[accentIndex], theme);
-  }, [theme, accentIndex]);
+  }, [theme, themeMode, accentIndex]);
   useEffect(() => {
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -128,7 +137,7 @@ export default function App() {
     initFingerprint();
     return () => { window.removeEventListener('scroll', handleScroll); window.removeEventListener('beforeinstallprompt', handleInstall); };
   }, []);
-  const toggleTheme = () => setTheme((previous) => previous === 'dark' ? 'light' : 'dark');
+  const toggleTheme = () => setThemeMode(theme === 'dark' ? 'light' : 'dark');
   const setAccent = (index) => { setAccentIndex(index); localStorage.setItem('anomia_accent_index', index); };
   function openComposer(initialContent = '', draft = null) {
     if (!user) { navigate('/login'); return; }
@@ -163,7 +172,7 @@ export default function App() {
     <Route path="/settings/blocked" element={<RequireAuth><BlockedUsers/></RequireAuth>}/>
     <Route path="/about" element={<About/>}/>
     <Route path="/drafts" element={<RequireAuth><Drafts/></RequireAuth>}/>
-    <Route path="/settings" element={<RequireAuth><Settings theme={theme} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenPlayground={() => setPlaygroundOpen(true)}/></RequireAuth>}/>
+    <Route path="/settings" element={<RequireAuth><Settings theme={theme} themeMode={themeMode} setThemeMode={setThemeMode} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenPlayground={() => setPlaygroundOpen(true)}/></RequireAuth>}/>
     <Route path="/embed/:id" element={<EmbedPost/>}/>
     <Route path="*" element={<EmptyState icon={IconSearch} title="Sepertinya kita tersesat" action={<Link to="/" className="btn-filled">Kembali ke beranda <IconArrowRight size={15}/></Link>}>Halaman ini tidak tersedia atau sudah dipindahkan.</EmptyState>}/>
   </Routes>;
@@ -192,7 +201,7 @@ export default function App() {
     <BackToTop/>
     {user && <ComposerModal isOpen={composerOpen} initialContent={composerInitialContent} initialDraft={composerInitialDraft} onClose={() => { setComposerOpen(false); setComposerInitialContent(''); setComposerInitialDraft(null); }}/>} 
     <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)}/>
-    <PlaygroundModal open={playgroundOpen} onClose={() => setPlaygroundOpen(false)} theme={theme} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS}/>
+    <PlaygroundModal open={playgroundOpen} onClose={() => setPlaygroundOpen(false)} theme={theme} themeMode={themeMode} setThemeMode={setThemeMode} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS}/>
     {installEvent && !installDismissed && <aside className="pwa-install-banner" aria-label="Pasang aplikasi"><IconFeather size={24}/><div className="pwa-install-text"><strong>Anonimbuz, lebih dekat.</strong><span>Pasang untuk akses dari layar utama.</span></div><button className="btn-filled small" onClick={async () => { await installEvent.prompt(); const choice = await installEvent.userChoice; if (choice.outcome === 'accepted') { setInstallEvent(null); setInstallDismissed(true); } }}>Pasang</button><IconButton label="Tutup ajakan pemasangan" onClick={() => { setInstallDismissed(true); sessionStorage.setItem('pwa_banner_dismissed', '1'); }}><IconClose size={15}/></IconButton></aside>}
     <Tooltips/>
   </div>;

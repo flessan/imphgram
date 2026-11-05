@@ -1,7 +1,7 @@
 // Keep existing localStorage keys and accent indices; no account data changes.
 export const ACCENT_PRESETS = [
   { name: 'Purple', dark: '#D0BCFF', light: '#6750A4', darkHover: '#E0D0FF', lightHover: '#5B4595', darkSoft: 'rgba(208,188,255,.12)', lightSoft: 'rgba(103,80,164,.08)' },
-  { name: 'Blue', dark: '#A8C7FA', light: '#0B57D0', darkHover: '#C2D7FB', lightHover: '#0842A0', darkSoft: 'rgba(168,199,250,.12)', lightSoft: 'rgba(11,87,208,.08)' },
+  { name: 'Blue', dark: '#A8C7FA', light: '#0054D1', darkHover: '#C2D7FB', lightHover: '#0043A8', darkSoft: 'rgba(168,199,250,.12)', lightSoft: 'rgba(0,84,209,.08)' },
   { name: 'Green', dark: '#94d5b1', light: '#146C2E', darkHover: '#b4e4c9', lightHover: '#0D5521', darkSoft: 'rgba(148,213,177,.12)', lightSoft: 'rgba(20,108,46,.08)' },
   { name: 'Rose', dark: '#FFB2B9', light: '#BC1738', darkHover: '#FFC9CE', lightHover: '#A0142F', darkSoft: 'rgba(255,178,185,.12)', lightSoft: 'rgba(188,23,56,.08)' },
   { name: 'Teal', dark: '#78D9D2', light: '#006A65', darkHover: '#97E7E1', lightHover: '#005250', darkSoft: 'rgba(120,217,210,.12)', lightSoft: 'rgba(0,106,101,.08)' },

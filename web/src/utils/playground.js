@@ -1,5 +1,13 @@
-// thio.cc.cd-inspired "playground" customization. Local-only, no account data.
+// Local-only appearance playground. No account data is touched.
 export const PLAYGROUND_KEY = 'anmbz_playground';
+export const DEFAULT_THEME_MODE = 'light';
+export const DEFAULT_ACCENT_INDEX = 1; // Blue
+
+export const THEME_MODES = [
+  { id: 'light', label: 'Terang' },
+  { id: 'dark', label: 'Gelap' },
+  { id: 'system', label: 'Sistem' },
+];
 export const CORNERS = [
   { id: 'sharp', label: 'Tegas', radius: 8 },
   { id: 'soft', label: 'Lembut', radius: 16 },
@@ -19,16 +27,28 @@ export const PAPERS = [
   { id: 'dotted', label: 'Titik' },
   { id: 'grid', label: 'Kotak' },
 ];
-export const DEFAULT_PLAYGROUND = { corners: 'soft', density: 'comfortable', motion: 'full', paper: 'plain' };
+export const CONTRASTS = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'high', label: 'Tinggi' },
+];
+export const FEED_WIDTHS = [
+  { id: 'standard', label: 'Standar', max: 720 },
+  { id: 'wide', label: 'Lebar', max: 840 },
+];
+export const DEFAULT_PLAYGROUND = { corners: 'soft', density: 'comfortable', motion: 'full', paper: 'plain', contrast: 'normal', feedWidth: 'standard' };
+
+const pick = (list, value, fallback) => (list.some((item) => item.id === value) ? value : fallback);
 
 export function loadPlayground() {
   try {
     const raw = JSON.parse(localStorage.getItem(PLAYGROUND_KEY) || '{}');
     return {
-      corners: CORNERS.some((c) => c.id === raw.corners) ? raw.corners : 'soft',
-      density: DENSITIES.some((d) => d.id === raw.density) ? raw.density : 'comfortable',
-      motion: MOTIONS.some((m) => m.id === raw.motion) ? raw.motion : 'full',
-      paper: PAPERS.some((p) => p.id === raw.paper) ? raw.paper : 'plain',
+      corners: pick(CORNERS, raw.corners, DEFAULT_PLAYGROUND.corners),
+      density: pick(DENSITIES, raw.density, DEFAULT_PLAYGROUND.density),
+      motion: pick(MOTIONS, raw.motion, DEFAULT_PLAYGROUND.motion),
+      paper: pick(PAPERS, raw.paper, DEFAULT_PLAYGROUND.paper),
+      contrast: pick(CONTRASTS, raw.contrast, DEFAULT_PLAYGROUND.contrast),
+      feedWidth: pick(FEED_WIDTHS, raw.feedWidth, DEFAULT_PLAYGROUND.feedWidth),
     };
   } catch { return { ...DEFAULT_PLAYGROUND }; }
 }
@@ -38,14 +58,18 @@ export function savePlayground(settings) {
 export function applyPlayground(settings) {
   const root = document.documentElement;
   const corner = CORNERS.find((c) => c.id === settings.corners) || CORNERS[1];
+  const feed = FEED_WIDTHS.find((f) => f.id === settings.feedWidth) || FEED_WIDTHS[0];
   root.dataset.corners = settings.corners;
   root.dataset.density = settings.density;
   root.dataset.motion = settings.motion;
   root.dataset.paper = settings.paper;
+  root.dataset.contrast = settings.contrast;
+  root.dataset.feedWidth = settings.feedWidth;
   root.style.setProperty('--panel-radius', `${corner.radius}px`);
   root.style.setProperty('--md-shape-corner-md', `${Math.max(6, corner.radius - 6)}px`);
   root.style.setProperty('--md-shape-corner-lg', `${Math.max(8, corner.radius - 2)}px`);
   root.style.setProperty('--md-shape-corner-xl', `${corner.radius + 4}px`);
+  root.style.setProperty('--feed-max', `${feed.max}px`);
 }
 export function bootPlayground() { applyPlayground(loadPlayground()); }
 export function motionAllowed() {

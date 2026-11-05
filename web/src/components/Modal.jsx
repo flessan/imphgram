@@ -53,8 +53,9 @@ export default function Modal({ open = true, onClose, title, description, childr
   }, [open, dismissible]);
   useEffect(() => { if (open) modalEnter(backdropRef.current, ref.current); }, [open]);
   if (!open) return null;
-  return createPortal(<div ref={backdropRef} className={`modal-backdrop ${className.includes('story') ? 'story-backdrop' : ''}`} onMouseDown={(event) => { if (event.target === event.currentTarget && dismissible && !busy) onClose?.(); }}>
+  return createPortal(<div ref={backdropRef} className={`modal-backdrop ${className.includes('story') ? 'story-backdrop' : ''}`} onMouseDown={(event) => { if (event.button === 0 && event.target === event.currentTarget && dismissible && !busy) onClose?.(); }}>
     <section ref={ref} className={`modal-surface ${className}`} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined} aria-busy={busy || undefined} tabIndex={-1}>
+      <span className="modal-grip" aria-hidden="true" />
       {!hideHeader && <header className="modal-head"><div><h2 id={titleId}>{title}</h2>{description && <p id={descriptionId} className="modal-description">{description}</p>}</div><button type="button" className="icon-button" onClick={onClose} disabled={busy || !dismissible} aria-label="Tutup dialog" title="Tutup (Esc)"><IconClose size={18}/></button></header>}
       {hideHeader && <><h2 id={titleId} className="sr-only">{title}</h2>{description && <p id={descriptionId} className="sr-only">{description}</p>}</>}
       {children}

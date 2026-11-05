@@ -9,7 +9,7 @@ import { downloadJson, ACCEPT_ATTRIBUTE, DEFAULT_MAX_BYTES } from '../utils/medi
 import { formatBytes, relativeTime } from '../utils/format.js';
 import {
   IconBack, IconCamera, IconImage, IconDownload, IconTrash, IconRefreshCw,
-  IconCheck, IconClose, IconShield, IconCopy, IconSun, IconMoon, IconPalette, IconKeyboard,
+  IconCheck, IconClose, IconShield, IconCopy, IconSettings, IconSun, IconMoon, IconPalette, IconKeyboard,
 } from '../components/Icons.jsx';
 
 /* ============================================
@@ -52,7 +52,7 @@ function Toggle({ checked, onChange, label, description }) {
   );
 }
 
-export default function Settings({ theme, toggleTheme, accentIndex, setAccent, presets, onOpenShortcuts, onOpenPlayground }) {
+export default function Settings({ theme, themeMode, setThemeMode, accentIndex, setAccent, presets, onOpenShortcuts, onOpenPlayground }) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -396,11 +396,15 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
         <section className="card settings-card">
           <h2 className="settings-card-title">Tampilan</h2>
 
-          <div className="setting-row">
+          <div className="setting-row column">
             <span className="setting-row-label">Tema</span>
-            <button type="button" className="btn-tonal" onClick={toggleTheme}>
-              {theme === 'dark' ? <><IconMoon size={16} /> Gelap</> : <><IconSun size={16} /> Terang</>}
-            </button>
+            <div className="theme-mode-row" role="radiogroup" aria-label="Tema">
+              {[{ id: 'light', label: 'Terang', Icon: IconSun }, { id: 'dark', label: 'Gelap', Icon: IconMoon }, { id: 'system', label: 'Sistem', Icon: IconSettings }].map(({ id, label, Icon }) => (
+                <button key={id} type="button" role="radio" aria-checked={themeMode === id} className={`chip ${themeMode === id ? 'active' : ''}`} onClick={() => setThemeMode(id)}>
+                  <Icon size={14} /> {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="setting-row column">

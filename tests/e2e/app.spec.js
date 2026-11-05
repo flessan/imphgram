@@ -145,3 +145,22 @@ test('mobile surfaces stay within the viewport at 390px and 320px', async ({ pag
     }
   }
 });
+
+test('defaults to a light blue interface and supports theme modes', async ({ page }) => {
+  await login(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--md-primary').trim().toLowerCase());
+  expect(primary).toBe('#0054d1');
+
+  await page.keyboard.press('Control+Shift+P');
+  const dialog = page.getByRole('dialog', { name: /Playground tampilan/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Gelap', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await dialog.getByRole('radio', { name: 'Sistem', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', /light|dark/);
+  await dialog.getByRole('radio', { name: 'Terang', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await dialog.getByRole('button', { name: 'Selesai' }).click();
+  await expect(dialog).toBeHidden();
+});
