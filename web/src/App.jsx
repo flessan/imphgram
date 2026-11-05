@@ -5,13 +5,15 @@ import BrandMark from './components/BrandMark.jsx';
 import { ComposerModal } from './components/Composer.jsx';
 import { initFingerprint } from './utils/fingerprint';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
+import PlaygroundModal from './components/PlaygroundModal.jsx';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
-import { IconHome, IconSearch, IconNotification, IconProfile, IconTheme, IconShield, IconCreate, IconBookmark, IconSettings, IconInfo, IconFlame, IconHash, IconCompass, IconDraft, IconShieldCheck, IconSun, IconMoon, IconLogOut, IconKeyboard, IconArrowRight, IconMenu, IconClose, IconFeather } from './components/Icons.jsx';
+import { IconHome, IconSearch, IconNotification, IconProfile, IconTheme, IconShield, IconCreate, IconBookmark, IconSettings, IconInfo, IconFlame, IconHash, IconCompass, IconDraft, IconShieldCheck, IconSun, IconMoon, IconLogOut, IconKeyboard, IconArrowRight, IconMenu, IconClose, IconFeather, IconPalette } from './components/Icons.jsx';
 import BackToTop from './components/BackToTop.jsx';
 import TrendingSidebar from './components/TrendingSidebar.jsx';
 import Modal from './components/Modal.jsx';
 import { Skeleton, EmptyState, IconButton, Tooltips } from './components/UI.jsx';
 import { ACCENT_PRESETS, applyAccentColor } from './utils/theme.js';
+import { initPlayfulEffects } from './utils/effects.js';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Register = lazy(() => import('./pages/Register.jsx'));
@@ -39,7 +41,7 @@ function RequireAuth({ children }) {
 function Brand({ compact = false }) {
   return <Link to="/" className="brand" aria-label="Anonimbuz — Beranda"><span className="brand-mark"><BrandMark/></span>{!compact && <span className="brand-word">anonimbuz<span className="brand-dot">.</span></span>}</Link>;
 }
-function Navigation({ user, unreadCount, theme, toggleTheme, onCreate, onShortcuts, logout }) {
+function Navigation({ user, unreadCount, theme, toggleTheme, onCreate, onShortcuts, onOpenPlayground, logout }) {
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
   const links = [
@@ -69,6 +71,7 @@ function Navigation({ user, unreadCount, theme, toggleTheme, onCreate, onShortcu
       {navLink({ to: '/settings', label: 'Pengaturan', icon: IconSettings })}
       {navLink({ to: '/about', label: 'Tentang Anonimbuz', icon: IconInfo })}
       <button type="button" className="sidebar-link" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}>{theme === 'dark' ? <IconSun/> : <IconMoon/>}<span>{theme === 'dark' ? 'Tema terang' : 'Tema gelap'}</span><kbd>T</kbd></button>
+      <button type="button" className="sidebar-link" onClick={onOpenPlayground}><IconPalette/><span>Kustomisasi</span><kbd>⇧⌘P</kbd></button>
       <button type="button" className="sidebar-link shortcut-link" onClick={onShortcuts}><IconKeyboard/><span>Pintasan keyboard</span><kbd>?</kbd></button>
       {user && <button type="button" className="sidebar-link logout-link" onClick={logout}><IconLogOut/><span>Keluar</span></button>}
       <div className="sidebar-colophon"><span className="status-dot"/>Ruang kecil, pikiran besar.<small>Anonimbuz · v3.2</small></div>
@@ -85,6 +88,7 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('anomia_theme') || 'dark');
   const [accentIndex, setAccentIndex] = useState(() => { const saved = localStorage.getItem('anomia_accent_index'); const index = saved === null ? 6 : Number(saved); return index >= 0 && index < ACCENT_PRESETS.length ? index : 6; });
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [playgroundOpen, setPlaygroundOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerInitialContent, setComposerInitialContent] = useState('');
   const [composerInitialDraft, setComposerInitialDraft] = useState(null);
@@ -107,6 +111,12 @@ export default function App() {
     if (firstRoute.current) firstRoute.current = false;
     else mainRef.current?.focus({ preventScroll: true });
   }, [location.pathname]);
+  useEffect(() => initPlayfulEffects(), []);
+  useEffect(() => {
+    const onKey = (event) => { if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'p') { event.preventDefault(); setPlaygroundOpen((v) => !v); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 8);
     handleScroll(); window.addEventListener('scroll', handleScroll, { passive: true });
@@ -131,8 +141,8 @@ export default function App() {
       openComposer(); navigate(location.pathname, { replace: true });
     }
   }, [user, location.search]);
-  useKeyboardShortcuts({ onOpenComposer: () => openComposer(), onToggleTheme: toggleTheme, onShowShortcuts: () => setShortcutsOpen(true), onSearch: () => { if (window.innerWidth < 900) navigate('/explore'); else searchRef.current?.focus(); }, isLoggedIn: !!user, suspended: composerOpen || menuOpen || shortcutsOpen });
-  const navigationProps = { user, unreadCount, theme, toggleTheme, onCreate: () => openComposer(), onShortcuts: () => { setMenuOpen(false); setShortcutsOpen(true); }, logout: () => { logout(); navigate('/login'); } };
+  useKeyboardShortcuts({ onOpenComposer: () => openComposer(), onToggleTheme: toggleTheme, onShowShortcuts: () => setShortcutsOpen(true), onSearch: () => { if (window.innerWidth < 900) navigate('/explore'); else searchRef.current?.focus(); }, isLoggedIn: !!user, suspended: composerOpen || menuOpen || shortcutsOpen || playgroundOpen });
+  const navigationProps = { user, unreadCount, theme, toggleTheme, onCreate: () => openComposer(), onShortcuts: () => { setMenuOpen(false); setShortcutsOpen(true); }, onOpenPlayground: () => { setMenuOpen(false); setPlaygroundOpen(true); }, logout: () => { logout(); navigate('/login'); } };
   const routes = <Routes>
     <Route path="/" element={<RequireAuth><Feed/></RequireAuth>}/>
     <Route path="/explore" element={<Explore/>}/>
@@ -150,7 +160,7 @@ export default function App() {
     <Route path="/settings/blocked" element={<RequireAuth><BlockedUsers/></RequireAuth>}/>
     <Route path="/about" element={<About/>}/>
     <Route path="/drafts" element={<RequireAuth><Drafts/></RequireAuth>}/>
-    <Route path="/settings" element={<RequireAuth><Settings theme={theme} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS} onOpenShortcuts={() => setShortcutsOpen(true)}/></RequireAuth>}/>
+    <Route path="/settings" element={<RequireAuth><Settings theme={theme} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenPlayground={() => setPlaygroundOpen(true)}/></RequireAuth>}/>
     <Route path="/embed/:id" element={<EmbedPost/>}/>
     <Route path="*" element={<EmptyState icon={IconSearch} title="Sepertinya kita tersesat" action={<Link to="/" className="btn-filled">Kembali ke beranda <IconArrowRight size={15}/></Link>}>Halaman ini tidak tersedia atau sudah dipindahkan.</EmptyState>}/>
   </Routes>;
@@ -162,7 +172,7 @@ export default function App() {
       <form className="global-search" role="search" onSubmit={(event) => { event.preventDefault(); const query = new FormData(event.currentTarget).get('q'); navigate(`/explore?q=${encodeURIComponent(query || '')}`); }}>
         <IconSearch size={15}/><input ref={searchRef} name="q" type="search" placeholder="Cari ide, orang, atau topik…" aria-label="Cari di Anonimbuz" autoComplete="off"/><kbd>/</kbd>
       </form>
-      <div className="top-bar-actions"><IconButton label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'} onClick={toggleTheme}><IconTheme dark={theme === 'dark'} size={17}/></IconButton>{user ? <><IconButton label="Notifikasi" className="header-notifications" onClick={() => navigate('/notifications')}><IconNotification size={17}/>{unreadCount > 0 && <span className="header-notification-dot"/>}</IconButton><Link to={`/u/${user.username}`} className="header-avatar" aria-label="Profil saya">{user.avatarUrl ? <img src={user.avatarUrl} alt=""/> : <span className="avatar-placeholder">{(user.displayName || user.username || '?').charAt(0).toUpperCase()}</span>}</Link></> : <Link to="/login" className="btn-tonal small">Masuk <IconArrowRight size={13}/></Link>}</div>
+      <div className="top-bar-actions"><IconButton label="Kustomisasi tampilan" onClick={() => setPlaygroundOpen(true)}><IconPalette size={17}/></IconButton><IconButton label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'} onClick={toggleTheme}><IconTheme dark={theme === 'dark'} size={17}/></IconButton>{user ? <><IconButton label="Notifikasi" className="header-notifications" onClick={() => navigate('/notifications')}><IconNotification size={17}/>{unreadCount > 0 && <span className="header-notification-dot"/>}</IconButton><Link to={`/u/${user.username}`} className="header-avatar" aria-label="Profil saya">{user.avatarUrl ? <img src={user.avatarUrl} alt=""/> : <span className="avatar-placeholder">{(user.displayName || user.username || '?').charAt(0).toUpperCase()}</span>}</Link></> : <Link to="/login" className="btn-tonal small">Masuk <IconArrowRight size={13}/></Link>}</div>
     </header>
     <div className="app-body">
       <aside className="sidebar desktop-sidebar" aria-label="Navigasi utama"><Navigation {...navigationProps}/></aside>
@@ -179,6 +189,7 @@ export default function App() {
     <BackToTop/>
     {user && <ComposerModal isOpen={composerOpen} initialContent={composerInitialContent} initialDraft={composerInitialDraft} onClose={() => { setComposerOpen(false); setComposerInitialContent(''); setComposerInitialDraft(null); }}/>} 
     <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)}/>
+    <PlaygroundModal open={playgroundOpen} onClose={() => setPlaygroundOpen(false)} theme={theme} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS}/>
     {installEvent && !installDismissed && <aside className="pwa-install-banner" aria-label="Pasang aplikasi"><IconFeather size={24}/><div className="pwa-install-text"><strong>Anonimbuz, lebih dekat.</strong><span>Pasang untuk akses dari layar utama.</span></div><button className="btn-filled small" onClick={async () => { await installEvent.prompt(); const choice = await installEvent.userChoice; if (choice.outcome === 'accepted') { setInstallEvent(null); setInstallDismissed(true); } }}>Pasang</button><IconButton label="Tutup ajakan pemasangan" onClick={() => { setInstallDismissed(true); sessionStorage.setItem('pwa_banner_dismissed', '1'); }}><IconClose size={15}/></IconButton></aside>}
     <Tooltips/>
   </div>;

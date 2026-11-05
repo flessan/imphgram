@@ -9,7 +9,7 @@ import { downloadJson, ACCEPT_ATTRIBUTE, DEFAULT_MAX_BYTES } from '../utils/medi
 import { formatBytes, relativeTime } from '../utils/format.js';
 import {
   IconBack, IconCamera, IconImage, IconDownload, IconTrash, IconRefreshCw,
-  IconCheck, IconClose, IconShield, IconCopy, IconSun, IconMoon,
+  IconCheck, IconClose, IconShield, IconCopy, IconSun, IconMoon, IconPalette, IconKeyboard,
 } from '../components/Icons.jsx';
 
 /* ============================================
@@ -52,7 +52,7 @@ function Toggle({ checked, onChange, label, description }) {
   );
 }
 
-export default function Settings({ theme, toggleTheme, accentIndex, setAccent, presets, onOpenShortcuts }) {
+export default function Settings({ theme, toggleTheme, accentIndex, setAccent, presets, onOpenShortcuts, onOpenPlayground }) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -474,9 +474,10 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
             </div>
           </div>
 
-          <button type="button" className="btn-outlined" onClick={onOpenShortcuts} style={{ width: '100%' }}>
-            Pintasan keyboard
-          </button>
+          <div className="settings-links">
+            <button type="button" className="btn-outlined" onClick={onOpenPlayground}><IconPalette size={16}/> Playground tampilan</button>
+            <button type="button" className="btn-outlined" onClick={onOpenShortcuts}><IconKeyboard size={16}/> Pintasan keyboard</button>
+          </div>
         </section>
         </div>
       )}

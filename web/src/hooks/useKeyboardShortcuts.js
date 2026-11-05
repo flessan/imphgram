@@ -34,4 +34,5 @@ export const KEYBOARD_SHORTCUTS = [
   { keys: ['P'], description: 'Ke profil saya', requiresAuth: true },
   { keys: ['T'], description: 'Ganti tema gelap / terang' },
   { keys: ['?'], description: 'Buka panduan pintasan' },
+  { keys: ['Ctrl', 'Shift', 'P'], description: 'Buka playground tampilan' },
 ];

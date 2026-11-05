@@ -26,7 +26,8 @@ test('reaction picker uses custom artwork and updates the reaction count', async
   await card.getByRole('button', { name: /Pilih jenis reaksi/ }).click();
   const picker = page.getByRole('menu', { name: 'Pilih reaksi' });
   await expect(picker).toBeVisible();
-  await expect(picker.locator('svg').first()).toBeVisible();
+  await expect(picker.locator('img').first()).toBeVisible();
+  expect(await picker.locator('img').first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   const before = await card.locator('.post-action-count').first().textContent();
   await picker.getByRole('menuitem', { name: /Suka/ }).click();
   await expect(picker).toBeHidden();
@@ -83,4 +84,21 @@ test('core surfaces have no serious accessibility violations', async ({ page }) 
     const serious = results.violations.filter((v) => ['serious', 'critical'].includes(v.impact));
     expect(serious, JSON.stringify(serious.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.html) })), null, 2)).toEqual([]);
   }
+});
+
+test('playground customizes corners, density, motion and paper locally', async ({ page }) => {
+  await login(page);
+  await page.keyboard.press('Control+Shift+P');
+  const dialog = page.getByRole('dialog', { name: /Playground tampilan/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Bulat' }).click();
+  await dialog.getByRole('radio', { name: 'Ringkas' }).click();
+  await dialog.getByRole('radio', { name: 'Titik' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-corners', 'round');
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+  await expect(page.locator('html')).toHaveAttribute('data-paper', 'dotted');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('anmbz_playground')));
+  expect(stored.corners).toBe('round');
+  await dialog.getByRole('button', { name: 'Selesai' }).click();
+  await expect(dialog).toBeHidden();
 });
