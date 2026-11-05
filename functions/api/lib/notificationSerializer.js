@@ -49,6 +49,9 @@ export function notificationToJSON(notification) {
   const post = notification.post;
   const comment = notification.comment;
   const meta = parseMeta(notification.meta);
+  // Older MENTION rows may predate the anonymous-post privacy guard.
+  // A top-level anonymous post must never reveal its actual sender.
+  const visibleSender = post?.isAnonymous && !comment ? null : sender;
 
   let message = '';
   let deepLink = '';
@@ -110,19 +113,19 @@ export function notificationToJSON(notification) {
     type: notification.type,
     isRead: notification.isRead,
     createdAt: notification.createdAt,
-    senderUsername: sender ? sender.username : null,
-    senderAvatar: sender ? sender.avatarUrl : null,
+    senderUsername: visibleSender ? visibleSender.username : null,
+    senderAvatar: visibleSender ? visibleSender.avatarUrl : null,
     message,
     deepLink,
     emoji,
-    isBroadcast: !sender,
+    isBroadcast: !visibleSender,
     refMediaPreview: null,
-    sender: sender
+    sender: visibleSender
       ? {
-          id: sender.id,
-          username: sender.username,
-          displayName: sender.displayName || sender.username,
-          avatarUrl: sender.avatarUrl || '',
+          id: visibleSender.id,
+          username: visibleSender.username,
+          displayName: visibleSender.displayName || visibleSender.username,
+          avatarUrl: visibleSender.avatarUrl || '',
         }
       : null,
     post: post
