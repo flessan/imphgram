@@ -27,7 +27,7 @@
 | **Database** | Neon PostgreSQL (Serverless) |
 | **ORM** | Prisma |
 | **Media** | Telegraph Cloud (all new profile and post image uploads) |
-| **GIF** | Giphy API |
+| **GIF** | Telegraph Cloud (uploaded GIF files) |
 | **Security** | Cloudflare Turnstile |
 | **Design** | Material You (M3 Design System) |
 
