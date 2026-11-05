@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import PostCard from '../components/PostCard.jsx';
 import BadgeRole from '../components/BadgeRole.jsx';
@@ -61,10 +61,16 @@ function UserResultItem({ user }) {
 }
 
 /* ---- Main Explore ---- */
+const EXPLORE_TABS = ['posts', 'trending', 'accounts', 'tags'];
+
 export default function Explore() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [popularTags, setPopularTags] = useState([]);
   const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState('posts');
+  const [activeTab, setActiveTab] = useState(() => {
+    const requested = searchParams.get('tab');
+    return EXPLORE_TABS.includes(requested) ? requested : 'posts';
+  });
   const [posts, setPosts] = useState([]);
   const [trendingPosts, setTrendingPosts] = useState([]);
   const [accounts, setAccounts] = useState([]);
@@ -135,6 +141,11 @@ export default function Explore() {
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
+    // Keep the URL shareable: /explore?tab=trending can be linked and reloaded.
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'posts') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
     if (tab === 'posts') {
       if (query.trim()) searchPosts(query, 1, sortBy);
       else { setPosts([]); setSearchTotal(0); setHasMore(false); }
@@ -144,6 +155,17 @@ export default function Explore() {
       searchTags(query);
     }
   };
+
+  // Deep links such as /explore?tab=trending must load their data even though the
+  // user never clicked the tab; the same applies to the accounts and tags tabs.
+  useEffect(() => {
+    if (activeTab === 'trending' && trendingPosts.length === 0) {
+      api.get('/feed/trending').then(r => setTrendingPosts(r.data.posts || [])).catch(() => {});
+    }
+    if (activeTab === 'accounts' && accounts.length === 0) searchAccounts('');
+    if (activeTab === 'tags' && tags.length === 0) searchTags('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   // Infinite scroll
   useEffect(() => {

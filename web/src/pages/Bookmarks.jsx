@@ -105,8 +105,11 @@ export default function Bookmarks() {
                             <PostCard
                                 key={post.id}
                                 post={post}
-                                onDeleted={(id) => setPosts(posts.filter(p => p.id !== id))}
-                                onBookmarkToggle={handleRemoveBookmark}
+                                onDeleted={(id) => setPosts(prev => prev.filter(p => p.id !== id))}
+                                onUpdated={(updated) => {
+                                    // Un-bookmarking from the card removes the row from this list.
+                                    if (updated?.isBookmarked === false) handleRemoveBookmark(post.id);
+                                }}
                             />
                         ))}
                     </div>

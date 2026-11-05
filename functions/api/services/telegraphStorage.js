@@ -3,6 +3,8 @@
 // from the browser bundle or return a storage credential to a client.
 
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_BANNER_BYTES = 4 * 1024 * 1024;
 
 const IMAGE_TYPES = new Map([
   ["image/jpeg", "jpg"],
@@ -11,6 +13,15 @@ const IMAGE_TYPES = new Map([
   ["image/webp", "webp"],
   ["image/avif", "avif"],
 ]);
+
+// Animated GIFs are uploaded as-is: the browser renders them natively and the
+// `gif` extension is preserved so older clients (which used a GIF picker) keep
+// producing the same markup.
+const KIND_LIMITS = {
+  avatar: MAX_AVATAR_BYTES,
+  banner: MAX_BANNER_BYTES,
+  media: MAX_MEDIA_BYTES,
+};
 
 function storageConfig(env) {
   const baseUrl = String(env.TELEGRAPH_CLOUD_BASE_URL || "").trim().replace(/\/+$/, "");
@@ -57,8 +68,17 @@ function mediaError(code, status) {
   return error;
 }
 
-async function detectImageType(file) {
-  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+export function isTelegraphConfigured(env) {
+  try {
+    storageConfig(env);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function detectImageType(file) {
+  const bytes = new Uint8Array(await file.slice(0, 24).arrayBuffer());
   const starts = (...values) => values.every((value, index) => bytes[index] === value);
   const ascii = (start, length) => String.fromCharCode(...bytes.slice(start, start + length));
 
@@ -68,6 +88,72 @@ async function detectImageType(file) {
   if (ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP") return "image/webp";
   if (ascii(4, 4) === "ftyp" && ["avif", "avis"].includes(ascii(8, 4))) return "image/avif";
   return null;
+}
+
+/**
+ * Read pixel dimensions straight from the file header. This is intentionally
+ * dependency-free (Cloudflare Pages Functions have a tight bundle budget) and
+ * only used for layout hints, so an unknown format simply returns nulls.
+ */
+export async function readImageDimensions(file) {
+  try {
+    const buffer = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const ascii = (start, length) => String.fromCharCode(...buffer.slice(start, start + length));
+
+    // PNG: IHDR width/height at byte 16
+    if (buffer[0] === 0x89 && ascii(1, 3) === "PNG" && buffer.length > 24) {
+      return { width: view.getUint32(16), height: view.getUint32(20) };
+    }
+
+    // GIF: logical screen descriptor
+    if (ascii(0, 3) === "GIF" && buffer.length > 10) {
+      return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+    }
+
+    // JPEG: walk the segment markers until a start-of-frame is found
+    if (buffer[0] === 0xff && buffer[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 9 < buffer.length) {
+        if (buffer[offset] !== 0xff) { offset += 1; continue; }
+        const marker = buffer[offset + 1];
+        const length = view.getUint16(offset + 2);
+        if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+          return { height: view.getUint16(offset + 5), width: view.getUint16(offset + 7) };
+        }
+        offset += 2 + length;
+      }
+    }
+
+    // WebP (VP8X / VP8 / VP8L)
+    if (ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP" && buffer.length > 30) {
+      const chunk = ascii(12, 4);
+      if (chunk === "VP8X") {
+        const width = 1 + (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16));
+        const height = 1 + (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16));
+        return { width, height };
+      }
+      if (chunk === "VP8 " && buffer.length > 30) {
+        return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
+      }
+      if (chunk === "VP8L" && buffer.length > 25) {
+        const bits = buffer[21] | (buffer[22] << 8) | (buffer[23] << 16) | (buffer[24] << 24);
+        return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) };
+      }
+    }
+
+    // AVIF: dimensions live in an ispe box; scan for it.
+    if (ascii(4, 4) === "ftyp") {
+      const text = String.fromCharCode(...buffer.slice(0, Math.min(buffer.length, 4096)));
+      const index = text.indexOf("ispe");
+      if (index > 0 && index + 16 < buffer.length) {
+        return { width: view.getUint32(index + 8), height: view.getUint32(index + 12) };
+      }
+    }
+  } catch {
+    // Dimension probing is best-effort only.
+  }
+  return { width: null, height: null };
 }
 
 function safePrefix(prefix) {
@@ -86,12 +172,18 @@ function encodeObjectKey(key) {
   return key.split("/").map(encodeURIComponent).join("/");
 }
 
-export async function uploadTelegraphMedia(env, file, prefix) {
+export function mediaLimitForKind(kind) {
+  return KIND_LIMITS[kind] || MAX_MEDIA_BYTES;
+}
+
+export async function uploadTelegraphMedia(env, file, prefix, options = {}) {
   if (!file || typeof file.arrayBuffer !== "function" || typeof file.size !== "number") {
     throw mediaError("no_file", 400);
   }
   if (file.size < 1) throw mediaError("empty_file", 400);
-  if (file.size > MAX_MEDIA_BYTES) throw mediaError("file_too_large", 413);
+
+  const limit = mediaLimitForKind(options.kind);
+  if (file.size > limit) throw mediaError("file_too_large", 413);
 
   const contentType = await detectImageType(file);
   if (!contentType || !IMAGE_TYPES.has(contentType)) {
@@ -111,6 +203,7 @@ export async function uploadTelegraphMedia(env, file, prefix) {
         Authorization: `Bearer ${config.apiKey}`,
         "Content-Type": contentType,
         "Idempotency-Key": crypto.randomUUID(),
+        "Cache-Control": "public, max-age=31536000, immutable",
       },
       body: file,
     });
@@ -125,12 +218,16 @@ export async function uploadTelegraphMedia(env, file, prefix) {
     throw mediaError(status === 413 ? "file_too_large" : status === 429 ? "telegraph_rate_limited" : "telegraph_upload_failed", status);
   }
 
+  const dimensions = await readImageDimensions(file);
   const url = `${config.baseUrl}/p/${encodeURIComponent(config.projectId)}/${config.bucket}/${encodeObjectKey(key)}`;
   return {
     key,
     url,
     contentType,
     size: file.size,
+    width: dimensions?.width || null,
+    height: dimensions?.height || null,
+    isAnimatedGif: contentType === "image/gif",
     name: typeof file.name === "string" ? file.name.slice(0, 180) : `image.${extension}`,
   };
 }
@@ -159,4 +256,110 @@ export async function deleteTelegraphMedia(env, key) {
   return response.ok || response.status === 404;
 }
 
+/**
+ * Download a remote asset (used only by the explicit Cloudinary migration
+ * endpoint) and re-upload it to Telegraph. Size-capped so a hostile or huge
+ * remote file cannot exhaust the worker.
+ */
+async function readBoundedResponse(response, limit) {
+  const reader = response.body?.getReader?.();
+  if (!reader) {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > limit) throw mediaError("file_too_large", 413);
+    return buffer;
+  }
+
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel();
+        throw mediaError("file_too_large", 413);
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    try { await reader.cancel(); } catch { /* already closed */ }
+    throw error;
+  }
+
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output.buffer;
+}
+
+/**
+ * Download a remote asset (used only by the explicit Cloudinary migration
+ * endpoint) and re-upload it to Telegraph. Only Cloudinary delivery hosts are
+ * accepted, redirects are re-validated, and response bytes are capped before
+ * they are fully buffered.
+ */
+export async function mirrorRemoteMedia(env, sourceUrl, prefix, options = {}) {
+  if (!isTelegraphConfigured(env)) throw mediaError("telegraph_not_configured", 503);
+
+  let url;
+  try {
+    url = new URL(String(sourceUrl));
+  } catch {
+    throw mediaError("invalid_source_url", 400);
+  }
+
+  const isCloudinaryHost = (hostname) => {
+    const normalized = String(hostname || "").toLowerCase();
+    return normalized === "res.cloudinary.com" || normalized === "cloudinary.com";
+  };
+  const isAllowedUrl = (candidate) =>
+    candidate.protocol === "https:" &&
+    isCloudinaryHost(candidate.hostname) &&
+    !candidate.port &&
+    !candidate.username &&
+    !candidate.password;
+
+  if (!isAllowedUrl(url)) throw mediaError("invalid_source_url", 400);
+
+  const limit = mediaLimitForKind(options.kind);
+  let response;
+  let currentUrl = url;
+
+  try {
+    for (let hop = 0; hop <= 3; hop += 1) {
+      if (!isAllowedUrl(currentUrl)) throw mediaError("invalid_source_url", 400);
+
+      response = await fetch(currentUrl.toString(), {
+        method: "GET",
+        headers: { Accept: "image/*" },
+        redirect: "manual",
+      });
+
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location || hop === 3) throw mediaError("source_unavailable", 502);
+      currentUrl = new URL(location, currentUrl);
+    }
+  } catch (error) {
+    if (error?.code) throw error;
+    throw mediaError("source_unreachable", 502);
+  }
+
+  if (!response?.ok) throw mediaError("source_unavailable", 502);
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) throw mediaError("file_too_large", 413);
+
+  const buffer = await readBoundedResponse(response, limit);
+  const blob = new File([buffer], options.name || "migrated", {
+    type: response.headers.get("content-type") || "",
+  });
+  return uploadTelegraphMedia(env, blob, prefix, options);
+}
+
 export const TELEGRAPH_MEDIA_MAX_BYTES = MAX_MEDIA_BYTES;
+export const TELEGRAPH_AVATAR_MAX_BYTES = MAX_AVATAR_BYTES;
+export const TELEGRAPH_BANNER_MAX_BYTES = MAX_BANNER_BYTES;

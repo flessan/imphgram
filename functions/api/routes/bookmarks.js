@@ -1,157 +1,89 @@
 import { Hono } from 'hono';
 import { authRequired } from '../middleware/auth.js';
+import { serializePost, postInclude } from '../lib/serialize.js';
 
 const bookmarksApp = new Hono();
 
-// Helper untuk konversi post ke JSON
-function anonymizePost(post, currentUserId) {
-    if (!post) return null;
-    const isMine = currentUserId ? String(post.authorId) === String(currentUserId) : false;
+// Actions are also exported separately so they can be mounted at `/posts`,
+// which is where the client calls them (`POST /api/posts/:id/bookmark`).
+export const bookmarkActionsApp = new Hono();
 
-    return {
-        _id: post.id,
-        id: post.id,
-        content: post.content,
-        embedUrl: post.embedUrl || '',
-        isAnonymous: post.isAnonymous,
-        anonymousName: post.anonymousName || '',
-        mood: post.mood || 'default',
-        status: post.status,
-        isEdited: post.isEdited || false,
-        isPinned: post.isPinned || false,
-        createdAt: post.createdAt,
-        updatedAt: post.updatedAt,
-        tags: post.tags || [],
-        likes: (post.likedBy || []).map((u) => u.id),
-        commentsCount: post._count?.comments || 0,
-        isMine,
-        isBookmarked: true,
-        viewCount: post.viewCount || 0,
-        isSensitive: post.isSensitive || false,
-        isPinned: post.isPinned || false, // Semua post di sini pasti sudah di-bookmark
-        role: post.author?.role || null,
-        author: post.isAnonymous ? {
-            _id: 'anonim',
-            id: 'anonim',
-            username: 'anonim',
-            displayName: post.anonymousName || 'Bisikan Misterius',
-            avatarUrl: '',
-            bio: 'Akun anonim di Anonimbuz.'
-        } : {
-            _id: post.author?.id || 'unknown',
-            id: post.author?.id || 'unknown',
-            username: post.author?.username || 'unknown',
-            displayName: post.author?.displayName || post.author?.username || 'Unknown',
-            avatarUrl: post.author?.avatarUrl || '',
-            bio: post.author?.bio || ''
-        }
-    };
-}
+// POST /posts/:id/bookmark — idempotent add
+const addBookmark = async (c) => {
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
 
-// POST /posts/:id/bookmark - Bookmark post
-bookmarksApp.post('/posts/:id/bookmark', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
+  try {
+    const post = await prisma.post.findFirst({
+      where: { id: postId, status: 'ACTIVE', deletedAt: null },
+      select: { id: true },
+    });
+    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
 
-    try {
-        // Check if post exists
-        const post = await prisma.post.findUnique({
-            where: { id: postId, status: 'ACTIVE' }
-        });
-        if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+    const existing = await prisma.bookmark.findUnique({ where: { userId_postId: { userId, postId } } });
+    if (existing) return c.json({ ok: true, bookmarked: true, alreadyBookmarked: true });
 
-        // Check if already bookmarked
-        const existing = await prisma.bookmark.findUnique({
-            where: { userId_postId: { userId, postId } }
-        });
+    await prisma.bookmark.create({ data: { userId, postId } });
+    return c.json({ ok: true, bookmarked: true, message: 'Post berhasil di-bookmark' });
+  } catch (error) {
+    console.error('[bookmarks] create failed:', error?.message || error);
+    return c.json({ error: 'Gagal bookmark post' }, 500);
+  }
+};
 
-        if (existing) {
-            return c.json({ error: 'Post sudah di-bookmark' }, 400);
-        }
+// DELETE /posts/:id/bookmark — idempotent remove
+const removeBookmark = async (c) => {
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
 
-        // Create bookmark
-        await prisma.bookmark.create({
-            data: { userId, postId }
-        });
+  try {
+    await prisma.bookmark.deleteMany({ where: { userId, postId } });
+    return c.json({ ok: true, bookmarked: false, message: 'Bookmark berhasil dihapus' });
+  } catch (error) {
+    console.error('[bookmarks] delete failed:', error?.message || error);
+    return c.json({ error: 'Gagal menghapus bookmark' }, 500);
+  }
+};
 
-        return c.json({ ok: true, message: 'Post berhasil di-bookmark' });
-    } catch (error) {
-        console.error('Error bookmarking post:', error);
-        return c.json({ error: 'Gagal bookmark post' }, 500);
-    }
-});
+bookmarksApp.post('/posts/:id/bookmark', authRequired, addBookmark);
+bookmarksApp.delete('/posts/:id/bookmark', authRequired, removeBookmark);
+bookmarkActionsApp.post('/:id/bookmark', authRequired, addBookmark);
+bookmarkActionsApp.delete('/:id/bookmark', authRequired, removeBookmark);
 
-// DELETE /posts/:id/bookmark - Remove bookmark
-bookmarksApp.delete('/posts/:id/bookmark', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
-
-    try {
-        const bookmark = await prisma.bookmark.findUnique({
-            where: { userId_postId: { userId, postId } }
-        });
-
-        if (!bookmark) {
-            return c.json({ error: 'Bookmark tidak ditemukan' }, 404);
-        }
-
-        await prisma.bookmark.delete({
-            where: { userId_postId: { userId, postId } }
-        });
-
-        return c.json({ ok: true, message: 'Bookmark berhasil dihapus' });
-    } catch (error) {
-        console.error('Error removing bookmark:', error);
-        return c.json({ error: 'Gagal menghapus bookmark' }, 500);
-    }
-});
-
-// GET /bookmarks - Get all bookmarked posts
+// GET /bookmarks — saved posts, newest first
 bookmarksApp.get('/', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const page = Math.max(1, parseInt(c.req.query('page')) || 1);
-    const limit = 20;
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const page = Math.max(1, parseInt(c.req.query('page')) || 1);
+  const limit = 20;
 
-    try {
-        const bookmarks = await prisma.bookmark.findMany({
-            where: { userId },
-            orderBy: { createdAt: 'desc' },
-            skip: (page - 1) * limit,
-            take: limit,
-            include: {
-                post: {
-                    include: {
-                        author: true,
-                        tags: true,
-                        likedBy: { select: { id: true } },
-                        _count: { select: { comments: true } }
-                    }
-                }
-            }
-        });
+  try {
+    const bookmarks = await prisma.bookmark.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: { post: { include: postInclude(userId) } },
+    });
 
-        const posts = bookmarks
-            .map(b => b.post)
-            .filter(p => p && p.status === 'ACTIVE')
-            .map(p => anonymizePost(p, userId));
+    // Keep the bookmark timestamp available for sorting/feedback but never
+    // leak removed or deleted posts.
+    const posts = bookmarks
+      .filter((bookmark) => bookmark.post && bookmark.post.status === 'ACTIVE' && !bookmark.post.deletedAt)
+      .map((bookmark) => ({
+        ...serializePost(bookmark.post, userId),
+        bookmarkedAt: bookmark.createdAt,
+      }));
 
-        const totalCount = await prisma.bookmark.count({
-            where: { userId }
-        });
+    const totalCount = await prisma.bookmark.count({ where: { userId } });
 
-        return c.json({
-            posts,
-            totalCount,
-            page,
-            hasMore: bookmarks.length === limit
-        });
-    } catch (error) {
-        console.error('Error fetching bookmarks:', error);
-        return c.json({ error: 'Gagal memuat bookmarks' }, 500);
-    }
+    return c.json({ posts, totalCount, page, hasMore: page * limit < totalCount });
+  } catch (error) {
+    console.error('[bookmarks] list failed:', error?.message || error);
+    return c.json({ error: 'Gagal memuat bookmarks' }, 500);
+  }
 });
 
 export default bookmarksApp;

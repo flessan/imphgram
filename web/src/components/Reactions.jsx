@@ -1,125 +1,298 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as Icons from 'lucide-react';
 
 /* ============================================
-   FACEBOOK-STYLE REACTION ICONS (SVG)
+   REACTION SYSTEM
+   ---------------------------------------------------------------
+   * Seven Facebook-style vector reactions (crisp at any size, theme-safe)
+   * Eight extra Unicode reactions that render through the OS emoji font
+   * Shared picker used by posts, comments and replies
+   * Accessible: role="menu", arrow-key navigation, Escape to close
    ============================================ */
 
-// Like - Thumbs Up
-export function ReactionLike({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#2078F4" />
-      <path d="M27 25c-.5 2-1.5 3-3 3h-5l-1 3h-2v-6h1l2-11h8c1 0 2 1 2 2.5L27 25zM14 19v9h-3a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h3z" fill="white" transform="translate(1, -1) scale(.85)" />
-    </svg>
-  );
-}
+const CORE_ICONS = {
+  like: Icons.ThumbsUp,
+  love: Icons.Heart,
+  care: Icons.HeartHandshake,
+  haha: Icons.Laugh,
+  wow: Icons.Smile,
+  sad: Icons.Frown,
+  angry: Icons.Angry,
+};
 
-// Love - Heart
-export function ReactionLove({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#F33D56" />
-      <path d="M20 28s-7-4.5-7-8.5c0-2.5 2-4.5 4.5-4.5 1.5 0 2.5 1 2.5 1s1-1 2.5-1c2.5 0 4.5 2 4.5 4.5 0 4-7 8.5-7 8.5z" fill="white" />
-    </svg>
-  );
-}
+const CORE_COLORS = {
+  like: '#2078F4',
+  love: '#F33D56',
+  care: '#F7B928',
+  haha: '#F7B928',
+  wow: '#F7B928',
+  sad: '#F7B928',
+  angry: '#E6492D',
+};
 
-// Care - Hug
-export function ReactionCare({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#F7B928" />
-      <circle cx="14" cy="15" r="2" fill="white" opacity="0.5" />
-      <circle cx="26" cy="15" r="2" fill="white" opacity="0.5" />
-      <path d="M20 22c1.5 0 3-.8 3-1.8 0-.3-.3-.5-.6-.3-1 .6-3.8.6-4.8 0-.3-.2-.6 0-.6.3 0 1 1.5 1.8 3 1.8z" fill="white" />
-      <path d="M13 18c-1.5 1-2.5 2.5-2 3.5.5 1 1.5.8 2 0M27 18c1.5 1 2.5 2.5 2 3.5-.5 1-1.5.8-2 0" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-// Haha - Laugh
-export function ReactionHaha({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#F7B928" />
-      <circle cx="14" cy="16" r="2.5" fill="white" />
-      <circle cx="26" cy="16" r="2.5" fill="white" />
-      <path d="M12 23c0 3 3 6 8 6s8-3 8-6" stroke="white" strokeWidth="3" strokeLinecap="round" fill="none" />
-      <path d="M14 23h2M24 23h2" stroke="#F7B928" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-// Wow - Surprised
-export function ReactionWow({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#F7B928" />
-      <circle cx="14" cy="16" r="3" fill="white" />
-      <circle cx="26" cy="16" r="3" fill="white" />
-      <circle cx="14" cy="16" r="1.5" fill="#333" />
-      <circle cx="26" cy="16" r="1.5" fill="#333" />
-      <ellipse cx="20" cy="25" rx="4" ry="5" fill="white" />
-    </svg>
-  );
-}
-
-// Sad - Crying
-export function ReactionSad({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#F7B928" />
-      <circle cx="14" cy="17" r="2" fill="white" />
-      <circle cx="26" cy="17" r="2" fill="white" />
-      <path d="M16 27c1.5-3 6.5-3 8 0" stroke="white" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <path d="M13 22c.5 1.5 1 2 2 2M27 22c-.5 1.5-1 2-2 2" stroke="#1DA1F2" strokeWidth="1" strokeLinecap="round" strokeDasharray="2 2" />
-    </svg>
-  );
-}
-
-// Angry - Red face
-export function ReactionAngry({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#E6492D" />
-      <circle cx="14" cy="17" r="2" fill="white" />
-      <circle cx="26" cy="17" r="2" fill="white" />
-      <path d="M26 20c-1 3-2.5 4-6 3s-5 0-6-3" stroke="white" strokeWidth="2" strokeLinecap="round" />
-      <line x1="12" y1="15" x2="16" y2="11" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
-      <line x1="28" y1="15" x2="24" y2="11" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-// Facebook-inspired core reactions plus Unicode reactions rendered through
-// the operating system's Noto Color Emoji stack where available.
-export const REACTIONS = [
-  { emoji: 'like', label: 'Like', Icon: ReactionLike, color: '#2078F4' },
-  { emoji: 'love', label: 'Love', Icon: ReactionLove, color: '#F33D56' },
-  { emoji: 'care', label: 'Care', Icon: ReactionCare, color: '#F7B928' },
-  { emoji: 'haha', label: 'Haha', Icon: ReactionHaha, color: '#F7B928' },
-  { emoji: 'wow', label: 'Wow', Icon: ReactionWow, color: '#F7B928' },
-  { emoji: 'sad', label: 'Sad', Icon: ReactionSad, color: '#F7B928' },
-  { emoji: 'angry', label: 'Angry', Icon: ReactionAngry, color: '#E6492D' },
-  { emoji: '🎉', label: 'Celebrate', color: '#E7A23B' },
-  { emoji: '🫶', label: 'Support', color: '#E77A9B' },
-  { emoji: '👏', label: 'Applause', color: '#D9A34C' },
-  { emoji: '🔥', label: 'Fire', color: '#E46C38' },
-  { emoji: '🤔', label: 'Thinking', color: '#D9A34C' },
-  { emoji: '🤯', label: 'Mind blown', color: '#9A78D0' },
-  { emoji: '⭐', label: 'Star', color: '#D9A34C' },
-  { emoji: '🥳', label: 'Party', color: '#D68AB2' },
+export const CORE_REACTIONS = [
+  { id: 'like', emoji: '👍', label: 'Suka', color: CORE_COLORS.like, core: true },
+  { id: 'love', emoji: '❤️', label: 'Cinta', color: CORE_COLORS.love, core: true },
+  { id: 'care', emoji: '🫂', label: 'Peduli', color: CORE_COLORS.care, core: true },
+  { id: 'haha', emoji: '😂', label: 'Haha', color: CORE_COLORS.haha, core: true },
+  { id: 'wow', emoji: '😮', label: 'Wow', color: CORE_COLORS.wow, core: true },
+  { id: 'sad', emoji: '😢', label: 'Sedih', color: CORE_COLORS.sad, core: true },
+  { id: 'angry', emoji: '😡', label: 'Marah', color: CORE_COLORS.angry, core: true },
 ];
 
-export function ReactionIconByName({ name, size = 18 }) {
-  const reaction = REACTIONS.find((item) => item.emoji === name);
-  if (!reaction?.Icon) {
+export const EXTRA_REACTIONS = [
+  { id: 'fire', emoji: '🔥', label: 'Keren', color: '#E46C38' },
+  { id: 'celebrate', emoji: '🎉', label: 'Selebrasi', color: '#E7A23B' },
+  { id: 'support', emoji: '🫶', label: 'Dukung', color: '#E77A9B' },
+  { id: 'applause', emoji: '👏', label: 'Tepuk tangan', color: '#D9A34C' },
+  { id: 'thinking', emoji: '🤔', label: 'Merenung', color: '#D9A34C' },
+  { id: 'mindblown', emoji: '🤯', label: 'Takjub', color: '#9A78D0' },
+  { id: 'star', emoji: '⭐', label: 'Bintang', color: '#D9A34C' },
+  { id: 'party', emoji: '🥳', label: 'Pesta', color: '#D68AB2' },
+];
+
+// Backwards compatible export (v2 client code imported `REACTIONS`).
+export const REACTIONS = [...CORE_REACTIONS, ...EXTRA_REACTIONS];
+
+const BY_ID = new Map(REACTIONS.map((reaction) => [reaction.id, reaction]));
+const BY_EMOJI = new Map(REACTIONS.map((reaction) => [reaction.emoji, reaction]));
+const BY_LABEL = new Map(REACTIONS.map((reaction) => [reaction.label, reaction]));
+
+export function resolveReaction(value) {
+  if (!value) return null;
+  return BY_ID.get(value) || BY_EMOJI.get(value) || BY_LABEL.get(value) || null;
+}
+
+export function reactionLabel(value) {
+  return resolveReaction(value)?.label || String(value || '');
+}
+
+/* ---- Single reaction glyph ---- */
+export function ReactionGlyph({ reaction, size = 18, className = '' }) {
+  const resolved = resolveReaction(reaction) || { id: 'like', emoji: '👍', label: 'Suka', color: CORE_COLORS.like, core: true };
+  const IconComponent = CORE_ICONS[resolved.id];
+
+  if (resolved.core && IconComponent) {
     return (
-      <span className="noto-emoji-glyph" role="img" aria-label={reaction?.label || 'Emoji'} style={{ fontSize: size + 4 }}>
-        {reaction?.emoji || name}
+      <span
+        className={`reaction-glyph ${className}`}
+        style={{ color: resolved.color, width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+        role="img"
+        aria-label={resolved.label}
+        title={resolved.label}
+      >
+        <IconComponent size={size} strokeWidth={2.4} fill={resolved.id === 'love' || resolved.id === 'like' ? 'currentColor' : 'none'} aria-hidden="true" />
       </span>
     );
   }
-  const Icon = reaction.Icon;
-  return <Icon size={size + 6} />;
+
+  return (
+    <span
+      className={`reaction-glyph noto-emoji-glyph ${className}`}
+      style={{ fontSize: size, lineHeight: 1 }}
+      role="img"
+      aria-label={resolved.label}
+      title={resolved.label}
+    >
+      {resolved.emoji}
+    </span>
+  );
 }
+
+// Legacy alias kept for older imports.
+export function ReactionIconByName({ name, size = 18 }) {
+  return <ReactionGlyph reaction={name} size={size} />;
+}
+
+/* ---- Stacked reaction avatars (Facebook-style "who reacted") ---- */
+export function ReactionSummary({ reactions = [], max = 3, size = 16 }) {
+  const top = useMemo(() => {
+    return [...reactions]
+      .filter((reaction) => reaction.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, max);
+  }, [reactions, max]);
+
+  if (!top.length) return null;
+
+  return (
+    <span className="reaction-summary" aria-hidden="true">
+      {top.map((reaction, index) => (
+        <span
+          key={reaction.emoji}
+          className="reaction-summary-chip"
+          style={{ zIndex: top.length - index }}
+        >
+          <ReactionGlyph reaction={reaction.emoji} size={size} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/* ---- Picker: hover on desktop, tap on touch, keyboard accessible ---- */
+export function ReactionPicker({ open, onClose, onPick, current = null, anchor = 'top', compact = false }) {
+  const containerRef = useRef(null);
+  const [showExtras, setShowExtras] = useState(false);
+  const [focusIndex, setFocusIndex] = useState(-1);
+
+  const visible = showExtras ? REACTIONS : CORE_REACTIONS;
+
+  useEffect(() => {
+    if (!open) { setShowExtras(false); setFocusIndex(-1); }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose?.();
+      }
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setFocusIndex((index) => {
+          const next = event.key === 'ArrowRight'
+            ? (index + 1) % visible.length
+            : (index - 1 + visible.length) % visible.length;
+          const button = containerRef.current?.querySelectorAll('[data-reaction-button]')[next];
+          button?.focus();
+          return next;
+        });
+      }
+    };
+
+    const onPointerDown = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) onClose?.();
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [open, onClose, visible.length]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      ref={containerRef}
+      className={`reaction-picker ${anchor === 'bottom' ? 'anchor-bottom' : 'anchor-top'} ${compact ? 'compact' : ''}`}
+      role="menu"
+      aria-label="Pilih reaksi"
+    >
+      <div className="reaction-picker-row">
+        {visible.map((reaction) => (
+          <button
+            key={reaction.id}
+            type="button"
+            data-reaction-button
+            role="menuitem"
+            className={`reaction-picker-item ${current === reaction.id ? 'is-current' : ''}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPick?.(reaction.id);
+            }}
+            title={`${reaction.label}${current === reaction.id ? ' (ketuk untuk membatalkan)' : ''}`}
+            aria-label={reaction.label}
+          >
+            <span className="reaction-picker-bubble">
+              <ReactionGlyph reaction={reaction.id} size={compact ? 20 : 26} />
+            </span>
+            <span className="reaction-picker-label">{reaction.label}</span>
+          </button>
+        ))}
+
+        <button
+          type="button"
+          className="reaction-picker-more"
+          onClick={(event) => {
+            event.stopPropagation();
+            setShowExtras((value) => !value);
+            setFocusIndex(-1);
+          }}
+          aria-label={showExtras ? 'Sembunyikan reaksi tambahan' : 'Reaksi lainnya'}
+          title={showExtras ? 'Lebih sedikit' : 'Reaksi lainnya'}
+        >
+          {showExtras ? '‹' : '＋'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---- Reaction pill list with counts + "who reacted" popover ---- */
+export function ReactionBar({ reactions = [], onPick, onRemove, disabled = false, onShowReactors }) {
+  if (!reactions?.length) return null;
+
+  return (
+    <div className="reaction-bar" role="group" aria-label="Reaksi">
+      {reactions.map((reaction) => {
+        const meta = resolveReaction(reaction.emoji);
+        const names = (reaction.reactors || []).map((user) => user.displayName || user.username).filter(Boolean);
+        const title = names.length
+          ? `${names.slice(0, 3).join(', ')}${reaction.count > names.length ? ` dan ${reaction.count - names.length} lainnya` : ''}`
+          : `${reaction.count} reaksi`;
+
+        return (
+          <button
+            key={reaction.emoji}
+            type="button"
+            className={`reaction-pill ${reaction.reacted ? 'is-mine' : ''}`}
+            disabled={disabled}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (reaction.reacted) onRemove?.(reaction.emoji);
+              else onPick?.(reaction.emoji);
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              onShowReactors?.(reaction.emoji);
+            }}
+            title={`${title} · ${meta?.label || reaction.emoji}`}
+            aria-label={`${meta?.label || reaction.emoji}: ${reaction.count} reaksi${reaction.reacted ? ', termasuk Anda' : ''}`}
+          >
+            <ReactionGlyph reaction={reaction.emoji} size={15} />
+            <span className="reaction-pill-count">{reaction.count}</span>
+          </button>
+        );
+      })}
+      {onShowReactors && (
+        <button
+          type="button"
+          className="reaction-bar-detail"
+          onClick={(event) => {
+            event.stopPropagation();
+            onShowReactors(null);
+          }}
+          aria-label="Lihat siapa yang bereaksi"
+          title="Lihat siapa yang bereaksi"
+        >
+          <Icons.Users size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* ---- Validation used by composer helpers/tests ---- */
+export function isKnownReaction(value) {
+  return resolveReaction(value) !== null;
+}
+
+export default {
+  CORE_REACTIONS,
+  EXTRA_REACTIONS,
+  REACTIONS,
+  ReactionGlyph,
+  ReactionSummary,
+  ReactionPicker,
+  ReactionBar,
+  ReactionIconByName,
+  resolveReaction,
+  reactionLabel,
+  isKnownReaction,
+};

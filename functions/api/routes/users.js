@@ -2,10 +2,16 @@
 import { Hono } from 'hono';
 import { authRequired, authOptional } from '../middleware/auth.js';
 import { uploadTelegraphMedia, deleteTelegraphMedia } from '../services/telegraphStorage.js';
+import { recordMediaAsset, mediaUsage } from '../lib/media.js';
+import { notify } from '../lib/notifications.js';
+import { isBlockedBetween } from '../lib/privacy.js';
+import { clampString, isValidHttpUrl } from '../lib/validation.js';
 
 const usersApp = new Hono();
 
-// Helper untuk konversi user ke JSON publik
+// Helper untuk konversi user ke JSON publik.
+// Only fields the profile UI renders are exposed; e-mail/credential columns and
+// moderation bookkeeping never leave the server.
 function userToPublicJSON(user, currentUserId = null) {
     if (!user) return null;
 
@@ -18,6 +24,8 @@ function userToPublicJSON(user, currentUserId = null) {
         bannerUrl: user.bannerUrl || '',
         followersCount: user._count?.followers || 0,
         followingCount: user._count?.following || 0,
+        postsCount: user._count?.posts || 0,
+        commentsCount: user._count?.comments || 0,
         githubUrl: user.githubUrl || '',
         instagramUrl: user.instagramUrl || '',
         twitterUrl: user.twitterUrl || '',
@@ -39,7 +47,72 @@ function userToPublicJSON(user, currentUserId = null) {
     return result;
 }
 
+const PROFILE_INCLUDE = {
+    _count: { select: { followers: true, following: true, posts: true, comments: true } },
+    followers: { select: { followerId: true } }
+};
+
 // GET /users/search - Cari user
+
+const UPLOAD_MESSAGES = {
+    file_too_large: 'Ukuran file terlalu besar.',
+    unsupported_media_type: 'Format gambar tidak didukung (JPEG, PNG, WebP, GIF, AVIF).',
+    telegraph_not_configured: 'Penyimpanan media belum dikonfigurasi.',
+    telegraph_rate_limited: 'Penyimpanan media sedang sibuk. Coba lagi.',
+    no_file: 'File tidak ditemukan.',
+    empty_file: 'File kosong.'
+};
+
+async function handleProfileUpload(c, { field, prefixSegment, kind }) {
+    const prisma = c.get('prisma');
+    const userId = c.get('userId');
+    let body;
+    try {
+        body = await c.req.parseBody();
+    } catch {
+        return c.json({ error: 'invalid_upload_request' }, 400);
+    }
+
+    const file = body['file'];
+    if (!file) return c.json({ error: 'no_file', message: UPLOAD_MESSAGES.no_file }, 400);
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+    const urlField = field === 'avatar' ? 'avatarUrl' : 'bannerUrl';
+    const keyField = field === 'avatar' ? 'avatarPublicId' : 'bannerPublicId';
+
+    try {
+        const media = await uploadTelegraphMedia(c.env, file, `profiles/${userId}/${prefixSegment}`, { kind });
+        const updated = await prisma.user.update({
+            where: { id: userId },
+            data: { [urlField]: media.url, [keyField]: media.key },
+            include: { _count: { select: { followers: true, following: true } } }
+        });
+
+        await recordMediaAsset(prisma, {
+            userId,
+            kind,
+            media,
+            env: c.env,
+            meta: { source: `profile-${field}` }
+        });
+
+        // Old Telegraph objects are garbage collected; legacy Cloudinary ids are
+        // left alone so migration can still copy them later.
+        if (user[keyField] && user[keyField] !== media.key) {
+            await deleteTelegraphMedia(c.env, user[keyField]).catch(() => false);
+        }
+        return c.json({ user: userToPublicJSON(updated), media });
+    } catch (error) {
+        const code = error?.code || `${field}_upload_failed`;
+        return c.json(
+            { error: code, message: UPLOAD_MESSAGES[code] || 'Gagal mengunggah gambar.' },
+            Number.isInteger(error?.status) ? error.status : 502
+        );
+    }
+}
+
 usersApp.get('/search', authOptional, async (c) => {
     const prisma = c.get('prisma');
     // ✅ Baca parameter 'q' atau 'search' (support keduanya)
@@ -83,6 +156,7 @@ usersApp.get('/search', authOptional, async (c) => {
 });
 
 // GET /users/suggested - Auto-detect suggested users berdasarkan role
+
 usersApp.get('/suggested', authOptional, async (c) => {
   const prisma = c.get('prisma');
   const currentUserId = c.get('userId');
@@ -154,65 +228,120 @@ usersApp.get('/suggested', authOptional, async (c) => {
 });
 
 
-// GET /users/:username - Profil user
-usersApp.get('/:username', authOptional, async (c) => {
+// ============================================
+// Developer-only moderation tooling (AdminPanel)
+// ============================================
+
+const devRequired = async (c, next) => {
     const prisma = c.get('prisma');
-    const currentUserId = c.get('userId');
-    const username = c.req.param('username');
+    const userId = c.get('userId');
+    const currentUser = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
+    if (!currentUser || currentUser.role !== 'dev') {
+        return c.json({ error: 'Akses ditolak. Halaman ini hanya untuk Developer.' }, 403);
+    }
+    await next();
+};
+
+// GET /users/moderators — everyone with mod/dev role
+
+usersApp.get('/moderators', authRequired, devRequired, async (c) => {
+    const prisma = c.get('prisma');
+    const users = await prisma.user.findMany({
+        where: { role: { in: ['mod', 'dev'] } },
+        orderBy: { createdAt: 'asc' },
+        select: {
+            id: true,
+            username: true,
+            displayName: true,
+            avatarUrl: true,
+            role: true,
+            createdAt: true,
+            _count: { select: { posts: true, followers: true } }
+        }
+    });
+
+    return c.json({
+        moderators: users.map((user) => ({
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName || user.username,
+            avatarUrl: user.avatarUrl || '',
+            role: user.role,
+            createdAt: user.createdAt,
+            postsCount: user._count?.posts || 0,
+            followersCount: user._count?.followers || 0
+        }))
+    });
+});
+
+// GET /users/moderation-logs — recent moderation activity.
+// Derived from Posts removed by moderators plus banned users, so the panel has
+// real data without a second audit table.
+
+usersApp.get('/moderation-logs', authRequired, devRequired, async (c) => {
+    const prisma = c.get('prisma');
+    const limit = Math.min(50, parseInt(c.req.query('limit')) || 20);
 
     try {
-        // ✅ Query user dengan include followers untuk cek isFollowing
-        const user = await prisma.user.findUnique({
-            where: { username },
-            include: {
-                _count: { 
-                    select: { 
-                        followers: true, 
-                        following: true,
-                        posts: true
-                    } 
-                },
-                followers: {
-                    select: { followerId: true }
+        const [removedPosts, bannedUsers] = await Promise.all([
+            prisma.post.findMany({
+                where: { status: 'REMOVED_BY_MOD' },
+                orderBy: { removedAt: 'desc' },
+                take: limit,
+                include: {
+                    author: { select: { id: true, username: true, displayName: true } },
+                    removedBy: { select: { id: true, username: true, displayName: true, role: true } }
                 }
-            }
-        });
+            }),
+            prisma.user.findMany({
+                where: { isBanned: true },
+                orderBy: { bannedAt: 'desc' },
+                take: limit,
+                select: { id: true, username: true, bannedAt: true, bannedBy: true, banReason: true }
+            })
+        ]);
 
-        if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+        const logs = [
+            ...removedPosts.map((post) => ({
+                id: `post_${post.id}`,
+                action: 'delete_post',
+                targetType: 'post',
+                targetId: post.id,
+                targetPreview: (post.content || '').slice(0, 140),
+                reason: post.removedReason || '',
+                createdAt: post.removedAt || post.updatedAt,
+                actor: post.removedBy
+                    ? { username: post.removedBy.username, displayName: post.removedBy.displayName || post.removedBy.username, role: post.removedBy.role }
+                    : null,
+                subject: post.author
+                    ? { username: post.author.username, displayName: post.author.displayName || post.author.username }
+                    : null
+            })),
+            ...bannedUsers.map((user) => ({
+                id: `ban_${user.id}`,
+                action: 'suspend_user',
+                targetType: 'user',
+                targetId: user.id,
+                targetPreview: user.username,
+                reason: user.banReason || '',
+                createdAt: user.bannedAt,
+                actor: user.bannedBy ? { username: user.bannedBy, displayName: user.bannedBy, role: 'mod' } : null,
+                subject: { username: user.username, displayName: user.username }
+            }))
+        ]
+            .filter((log) => log.createdAt)
+            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, limit);
 
-        // ✅ Gunakan userToPublicJSON yang sudah ada
-        const userData = userToPublicJSON(user, currentUserId);
-
-        // ✅ Cek apakah user ini mengikuti current user (mutual follow)
-        let isFollowingMe = false;
-        if (currentUserId) {
-            const followBack = await prisma.follow.findUnique({
-                where: {
-                    followerId_followingId: {
-                        followerId: user.id,
-                        followingId: currentUserId
-                    }
-                }
-            });
-            isFollowingMe = !!followBack;
-        }
-
-        // ✅ Tambahkan field tambahan
-        userData.isFollowingMe = isFollowingMe;
-        userData.postsCount = user._count?.posts || 0;
-
-        return c.json({ user: userData });
-        
-    } catch (e) {
-        console.error('Error fetching user profile:', e);
-        return c.json({ 
-            error: 'Gagal memuat profil', 
-            details: e.message 
-        }, 500);
+        return c.json({ logs });
+    } catch (error) {
+        console.error('[users] moderation logs failed:', error?.message || error);
+        return c.json({ error: 'Gagal memuat log moderasi' }, 500);
     }
 });
 
-// GET /users/me/export - Ekspor data GDPR
+// PATCH /users/:username/role — promote or demote (dev only; username or id)
+
 usersApp.get('/me/export', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
@@ -294,6 +423,7 @@ usersApp.get('/me/export', authRequired, async (c) => {
 });
 
 // PATCH /users/me - Update profil
+
 usersApp.patch('/me', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
@@ -302,17 +432,22 @@ usersApp.patch('/me', authRequired, async (c) => {
     const { displayName, bio, githubUrl, instagramUrl, twitterUrl, facebookUrl } = body;
 
     const update = {};
-    if (displayName !== undefined) update.displayName = String(displayName).slice(0, 50);
-    if (bio !== undefined) update.bio = String(bio).slice(0, 280);
+    if (displayName !== undefined) {
+        const cleaned = clampString(displayName, 50).trim();
+        if (!cleaned) return c.json({ error: 'Nama tampilan tidak boleh kosong' }, 400);
+        update.displayName = cleaned;
+    }
+    if (bio !== undefined) update.bio = clampString(bio, 280);
 
     // Validasi URL sosial
     const urlFields = { githubUrl, instagramUrl, twitterUrl, facebookUrl };
     for (const [key, value] of Object.entries(urlFields)) {
         if (value !== undefined) {
-            if (value && !/^https?:\/\//i.test(value)) {
+            const cleaned = clampString(value, 255).trim();
+            if (cleaned && !isValidHttpUrl(cleaned)) {
                 return c.json({ error: `URL ${key} tidak valid` }, 400);
             }
-            update[key] = String(value).slice(0, 255);
+            update[key] = cleaned;
         }
     }
 
@@ -328,66 +463,116 @@ usersApp.patch('/me', authRequired, async (c) => {
 });
 
 // POST /users/me/avatar - Upload avatar via Telegraph Cloud
-usersApp.post('/me/avatar', authRequired, async (c) => {
+
+usersApp.post('/me/avatar', authRequired, (c) =>
+    handleProfileUpload(c, { field: 'avatar', prefixSegment: 'avatar', kind: 'avatar' })
+);
+
+// DELETE /users/me/avatar - Remove the avatar (falls back to initials)
+
+usersApp.delete('/me/avatar', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
-    const body = await c.req.parseBody();
-    const file = body['file'];
-
-    if (!file) return c.json({ error: 'File tidak ditemukan' }, 400);
-    if (file.size > 5 * 1024 * 1024) return c.json({ error: 'Ukuran file maksimal 5MB' }, 413);
-
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { avatarPublicId: true } });
     if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
 
-    try {
-        const media = await uploadTelegraphMedia(c.env, file, `profiles/${userId}/avatar`);
-        const updated = await prisma.user.update({
-            where: { id: userId },
-            data: { avatarUrl: media.url, avatarPublicId: media.key },
-            include: { _count: { select: { followers: true, following: true } } }
-        });
-
-        if (user.avatarPublicId && user.avatarPublicId !== media.key) {
-            await deleteTelegraphMedia(c.env, user.avatarPublicId).catch(() => false);
-        }
-        return c.json({ user: userToPublicJSON(updated) });
-    } catch (error) {
-        const code = error?.code || 'avatar_upload_failed';
-        return c.json({ error: code }, Number.isInteger(error?.status) ? error.status : 502);
-    }
+    if (user.avatarPublicId) await deleteTelegraphMedia(c.env, user.avatarPublicId).catch(() => false);
+    const updated = await prisma.user.update({
+        where: { id: userId },
+        data: { avatarUrl: '', avatarPublicId: '' },
+        include: { _count: { select: { followers: true, following: true } } }
+    });
+    return c.json({ user: userToPublicJSON(updated) });
 });
 
 // POST /users/me/banner - Upload banner via Telegraph Cloud
-usersApp.post('/me/banner', authRequired, async (c) => {
+
+usersApp.post('/me/banner', authRequired, (c) =>
+    handleProfileUpload(c, { field: 'banner', prefixSegment: 'banner', kind: 'banner' })
+);
+
+// DELETE /users/me/banner - Remove the banner
+
+usersApp.delete('/me/banner', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
-    const body = await c.req.parseBody();
-    const file = body['file'];
-
-    if (!file) return c.json({ error: 'File tidak ditemukan' }, 400);
-    if (file.size > 5 * 1024 * 1024) return c.json({ error: 'Ukuran file maksimal 5MB' }, 413);
-
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { bannerPublicId: true } });
     if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
 
-    try {
-        const media = await uploadTelegraphMedia(c.env, file, `profiles/${userId}/banner`);
-        const updated = await prisma.user.update({
-            where: { id: userId },
-            data: { bannerUrl: media.url, bannerPublicId: media.key },
-            include: { _count: { select: { followers: true, following: true } } }
-        });
+    if (user.bannerPublicId) await deleteTelegraphMedia(c.env, user.bannerPublicId).catch(() => false);
+    const updated = await prisma.user.update({
+        where: { id: userId },
+        data: { bannerUrl: '', bannerPublicId: '' },
+        include: { _count: { select: { followers: true, following: true } } }
+    });
+    return c.json({ user: userToPublicJSON(updated) });
+});
 
-        if (user.bannerPublicId && user.bannerPublicId !== media.key) {
-            await deleteTelegraphMedia(c.env, user.bannerPublicId).catch(() => false);
-        }
-        return c.json({ user: userToPublicJSON(updated) });
+// GET /users/me/media - storage usage + recent uploads
+
+usersApp.get('/me/media', authRequired, async (c) => {
+    const prisma = c.get('prisma');
+    const userId = c.get('userId');
+    try {
+        const usage = await mediaUsage(prisma, userId);
+        return c.json(usage);
     } catch (error) {
-        const code = error?.code || 'banner_upload_failed';
-        return c.json({ error: code }, Number.isInteger(error?.status) ? error.status : 502);
+        console.error('[users] media usage failed:', error?.message || error);
+        return c.json({ error: 'Gagal memuat media' }, 500);
     }
 });
+
+usersApp.delete('/me', authRequired, async (c) => {
+    const prisma = c.get('prisma');
+    const userId = c.get('userId');
+
+    try {
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+        // Remove Telegraph Cloud assets when the account is deleted.
+        // The helper intentionally ignores legacy Cloudinary public IDs.
+        if (user.avatarPublicId) await deleteTelegraphMedia(c.env, user.avatarPublicId).catch(() => false);
+        if (user.bannerPublicId) await deleteTelegraphMedia(c.env, user.bannerPublicId).catch(() => false);
+
+        // Hapus user dari database (akan cascade ke semua relasi)
+        await prisma.user.delete({ where: { id: userId } });
+
+        return c.json({ message: 'Akun berhasil dihapus permanen' });
+    } catch (e) {
+        console.error('Error deleting account:', e);
+        return c.json({ error: 'Gagal menghapus akun', details: e.message }, 500);
+    }
+});
+
+export default usersApp;
+
+usersApp.patch('/:username/role', authRequired, devRequired, async (c) => {
+    const prisma = c.get('prisma');
+    const target = c.req.param('username');
+    const body = await c.req.json().catch(() => ({}));
+    const role = String(body.role || '');
+
+    if (!['user', 'mod', 'dev'].includes(role)) {
+        return c.json({ error: 'Role tidak valid' }, 400);
+    }
+
+    const user = await prisma.user.findFirst({
+        where: { OR: [{ username: target }, { id: target }] },
+        select: { id: true, username: true, role: true }
+    });
+    if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+    const updated = await prisma.user.update({
+        where: { id: user.id },
+        data: { role },
+        select: { id: true, username: true, displayName: true, role: true }
+    });
+
+    return c.json({ ok: true, user: updated });
+});
+
+// GET /users/:username - Profil user
 
 usersApp.post('/:username/follow', authRequired, async (c) => {
     const prisma = c.get('prisma');
@@ -402,6 +587,10 @@ usersApp.post('/:username/follow', authRequired, async (c) => {
 
     if (!targetUser) return c.json({ error: 'User tidak ditemukan' }, 404);
     if (targetUser.id === userId) return c.json({ error: 'Tidak bisa follow diri sendiri' }, 400);
+
+    if (await isBlockedBetween(prisma, userId, targetUser.id)) {
+        return c.json({ error: 'Tidak dapat mengikuti pengguna ini' }, 403);
+    }
 
     // 2. Cek apakah sudah follow
     const existingFollow = await prisma.follow.findUnique({
@@ -435,10 +624,8 @@ usersApp.post('/:username/follow', authRequired, async (c) => {
             }
         });
 
-        // Kirim notifikasi
-        await prisma.notification.create({
-            data: { type: 'FOLLOW', senderId: userId, receiverId: targetUser.id }
-        }).catch(() => { }); // Ignore error notif agar tidak menggagalkan follow
+        // Kirim notifikasi (deduped, block-aware, never to self)
+        await notify(prisma, { type: 'FOLLOW', senderId: userId, receiverId: targetUser.id });
 
         isFollowing = true;
     }
@@ -463,6 +650,7 @@ usersApp.post('/:username/follow', authRequired, async (c) => {
 });
 
 // GET /users/:username/followers - Daftar followers
+
 usersApp.get('/:username/followers', authOptional, async (c) => {
     const prisma = c.get('prisma');
     const currentUserId = c.get('userId');
@@ -500,6 +688,7 @@ usersApp.get('/:username/followers', authOptional, async (c) => {
 });
 
 // GET /users/:username/following - Daftar following
+
 usersApp.get('/:username/following', authOptional, async (c) => {
     const prisma = c.get('prisma');
     const currentUserId = c.get('userId');
@@ -537,6 +726,7 @@ usersApp.get('/:username/following', authOptional, async (c) => {
 });
 
 // GET /users/:username/followers/top - Top 5 followers untuk avatar stack
+
 usersApp.get('/:username/followers/top', async (c) => {
     const prisma = c.get('prisma');
     const username = c.req.param('username');
@@ -576,27 +766,78 @@ usersApp.get('/:username/followers/top', async (c) => {
 });
 
 // DELETE /users/me - Hapus akun secara permanen (cascade)
-usersApp.delete('/me', authRequired, async (c) => {
+
+usersApp.get('/:username', authOptional, async (c) => {
     const prisma = c.get('prisma');
-    const userId = c.get('userId');
+    const currentUserId = c.get('userId');
+    const username = c.req.param('username');
 
     try {
-        const user = await prisma.user.findUnique({ where: { id: userId } });
+        // ✅ Query user dengan include followers untuk cek isFollowing
+        const user = await prisma.user.findUnique({
+            where: { username },
+            include: PROFILE_INCLUDE
+        });
+
         if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
 
-        // Remove Telegraph Cloud assets when the account is deleted.
-        // The helper intentionally ignores legacy Cloudinary public IDs.
-        if (user.avatarPublicId) await deleteTelegraphMedia(c.env, user.avatarPublicId).catch(() => false);
-        if (user.bannerPublicId) await deleteTelegraphMedia(c.env, user.bannerPublicId).catch(() => false);
+        // ✅ Gunakan userToPublicJSON yang sudah ada
+        const userData = userToPublicJSON(user, currentUserId);
 
-        // Hapus user dari database (akan cascade ke semua relasi)
-        await prisma.user.delete({ where: { id: userId } });
+        // ✅ Cek apakah user ini mengikuti current user (mutual follow)
+        let isFollowingMe = false;
+        if (currentUserId) {
+            const followBack = await prisma.follow.findUnique({
+                where: {
+                    followerId_followingId: {
+                        followerId: user.id,
+                        followingId: currentUserId
+                    }
+                }
+            });
+            isFollowingMe = !!followBack;
+        }
 
-        return c.json({ message: 'Akun berhasil dihapus permanen' });
+        userData.isFollowingMe = isFollowingMe;
+        userData.postsCount = user._count?.posts || 0;
+        userData.commentsCount = user._count?.comments || 0;
+        userData.isBlocked = false;
+
+        // Privacy: report the block in both directions so the UI can hide the
+        // follow button and content instead of showing an empty shell.
+        if (currentUserId && currentUserId !== user.id) {
+            const block = await prisma.block.findFirst({
+                where: {
+                    OR: [
+                        { blockerId: currentUserId, blockedId: user.id },
+                        { blockerId: user.id, blockedId: currentUserId }
+                    ]
+                },
+                select: { blockerId: true }
+            });
+            if (block) {
+                userData.isBlocked = true;
+                userData.blockedByMe = block.blockerId === currentUserId;
+            }
+        }
+
+        // Media + engagement summary for the profile header.
+        const [mediaCount, reactionsReceived] = await Promise.all([
+            prisma.mediaAsset.count({ where: { userId: user.id } }).catch(() => 0),
+            prisma.reaction.count({ where: { post: { authorId: user.id } } }).catch(() => 0)
+        ]);
+        userData.mediaCount = mediaCount;
+        userData.reactionsReceived = reactionsReceived;
+
+        return c.json({ user: userData });
+        
     } catch (e) {
-        console.error('Error deleting account:', e);
-        return c.json({ error: 'Gagal menghapus akun', details: e.message }, 500);
+        console.error('Error fetching user profile:', e);
+        return c.json({ 
+            error: 'Gagal memuat profil', 
+            details: e.message 
+        }, 500);
     }
 });
 
-export default usersApp;
+// GET /users/me/export - Ekspor data GDPR

@@ -1,1297 +1,805 @@
 // functions/api/routes/posts.js
+//
+// Post API: create, edit, delete, quote/repost, reactions, polls, pinning and
+// per-post comments. Serialization and reaction/notification/media bookkeeping
+// live in functions/api/lib so every surface stays consistent.
 import { Hono } from 'hono';
 import { authRequired, authOptional } from '../middleware/auth.js';
-import { timeOnPageCheck } from '../middleware/timeOnPageCheck.js';
-import { ipReputationCheck } from '../middleware/ipReputationCheck.js';
-import { deviceFingerprintCheck } from '../middleware/deviceFingerprintCheck.js';
+import {
+  serializePost,
+  postInclude,
+  ANONYMOUS_PSEUDONYMS,
+} from '../lib/serialize.js';
+import { normalizeReaction, reactionMeta, summarizeReactions } from '../lib/reactions.js';
+import { notify, notifyMentions } from '../lib/notifications.js';
+import { syncInlineMedia } from '../lib/media.js';
+import {
+  findUntrustedInlineMedia,
+  trustedMediaOrigin,
+  isValidHttpUrl,
+} from '../lib/validation.js';
+import { hiddenAuthorIds, isBlockedBetween } from '../lib/privacy.js';
+import { loadPostComments, createCommentForPost } from './comments.js';
 
 const postsApp = new Hono();
 
-function containsExternalInlineMedia(content, env) {
-    const value = String(content || '');
-    const base = String(env?.TELEGRAPH_CLOUD_BASE_URL || '').trim();
-    let trustedOrigin = null;
+const MAX_POST_LENGTH = 2000;
+const MAX_POLL_OPTIONS = 4;
+const MAX_POLL_DAYS = 30;
 
-    try {
-        trustedOrigin = base ? new URL(base).origin : null;
-    } catch {
-        return true;
-    }
-
-    const candidates = [];
-    const markdownImage = /!\[[^\]]*\]\((https?:\/\/[^)\s]+)(?:\s+["'][^"']*["'])?\)/gi;
-    const htmlImage = /<(?:img|video|source)\b[^>]*\bsrc\s*=\s*["'](https?:\/\/[^"']+)["']/gi;
-    let match;
-
-    while ((match = markdownImage.exec(value))) candidates.push(match[1]);
-    while ((match = htmlImage.exec(value))) candidates.push(match[1]);
-
-    if (!candidates.length) return false;
-    if (!trustedOrigin) return true;
-
-    return candidates.some((candidate) => {
-        try {
-            const url = new URL(candidate);
-            return url.origin !== trustedOrigin || !url.pathname.startsWith('/p/');
-        } catch {
-            return true;
-        }
-    });
-}
-
-const ALLOWED_REACTION_IDS = new Set([
-    'like', 'love', 'care', 'haha', 'wow', 'sad', 'angry',
-    '🎉', '🫶', '👏', '🔥', '🤔', '🤯', '⭐', '🥳'
-]);
-
-// Pseudonyms untuk post anonim
-const ANONYMOUS_PSEUDONYMS = [
-    'Pena Misterius', 'Siluet Malam', 'Penjelajah Sunyi', 'Gema Angin', 'Bayang Senja',
-    'Bisikan Malam', 'Pembaca Sandi', 'Pemikir Bebas', 'Arwah Digital', 'Kabut Pagi'
-];
-
-// Helper untuk konversi post ke JSON publik (dengan anonymization)
-function anonymizePost(post, currentUserId) {
-    if (!post) return null;
-    const isMine = currentUserId ? String(post.authorId) === String(currentUserId) : false;
-
-    // ✅ TAMBAHKAN FALLBACK AUTHOR jika post.author undefined
-    const fallbackAuthor = {
-        id: 'unknown',
-        username: 'unknown',
-        displayName: 'User Tidak Dikenal',
-        avatarUrl: '',
-        bio: ''
-    };
-
-    const authorData = post.author || fallbackAuthor;
-
-    // ✅ Cek bookmark status
-    const isBookmarked = currentUserId && post.bookmarks
-        ? post.bookmarks.some(b => String(b.userId) === String(currentUserId))
-        : false;
-
-    const result = {
-        _id: post.id,
-        id: post.id,
-        content: post.content,
-        embedUrl: post.embedUrl || '',
-        isAnonymous: post.isAnonymous,
-        anonymousName: post.anonymousName || '',
-        mood: post.mood || 'default',
-        status: post.status,
-        isEdited: post.isEdited || false,
-        createdAt: post.createdAt,
-        updatedAt: post.updatedAt,
-        tags: post.tags || [],
-        likes: (post.likedBy || []).map((u) => u.id),
-        commentsCount: post._count?.comments || 0,
-        isMine,
-        isPinned: post.isPinned || false,
-        isBookmarked, // ✅ Tambahkan isBookmarked
-        viewCount: post.viewCount || 0, // ⭐ View counter
-        isSensitive: post.isSensitive || false, // ⭐ Sensitive content flag
-        scheduleAt: post.scheduleAt || null, // ⭐ Scheduled post
-        // ✅ Gunakan authorData yang sudah di-fallback
-        author: post.isAnonymous ? {
-            _id: 'anonim',
-            id: 'anonim',
-            username: 'anonim',
-            displayName: post.anonymousName || 'Bisikan Misterius',
-            avatarUrl: '',
-            bio: 'Akun anonim di Anonimbuz.'
-        } : {
-            _id: authorData.id,
-            id: authorData.id,
-            username: authorData.username,
-            displayName: authorData.displayName || authorData.username,
-            avatarUrl: authorData.avatarUrl || '',
-            bio: authorData.bio || ''
-        },
-        role: authorData.role || null // ✅ Add role for badge display
-    };
-
-    // Handle poll
-    if (post.poll) {
-        const totalVotes = post.poll.options.reduce((sum, opt) => sum + (opt.votes ? opt.votes.length : 0), 0);
-        const hasVoted = currentUserId ? post.poll.options.some(opt => opt.votes && opt.votes.some(v => String(v.userId) === String(currentUserId))) : false;
-        const userVoteOptionId = currentUserId ? post.poll.options.find(opt => opt.votes && opt.votes.some(v => String(v.userId) === String(currentUserId)))?.id : null;
-
-        result.poll = {
-            id: post.poll.id,
-            question: post.poll.question,
-            expiresAt: post.poll.expiresAt,
-            isExpired: new Date(post.poll.expiresAt) < new Date(),
-            hasVoted,
-            userVoteOptionId,
-            totalVotes,
-            options: post.poll.options.map(opt => ({
-                id: opt.id,
-                text: opt.text,
-                votesCount: opt.votes ? opt.votes.length : 0
-            }))
-        };
-    } else {
-        result.poll = null;
-    }
-
-    // Handle reactions
-    if (post.reactions && post.reactions.length > 0) {
-        const counts = {};
-        post.reactions.forEach(r => {
-            counts[r.emoji] = (counts[r.emoji] || 0) + 1;
-        });
-        const userReaction = currentUserId ? post.reactions.find(r => String(r.userId) === String(currentUserId))?.emoji : null;
-
-        result.reactions = Object.entries(counts).map(([emoji, count]) => ({
-            emoji,
-            count
-        }));
-        result.userReaction = userReaction;
-    } else {
-        result.reactions = [];
-        result.userReaction = null;
-    }
-
-    // ✅ Handle quoted post dengan null check
-    if (post.quotedPost) {
-        // Cek apakah quotedPost masih valid (punya author)
-        if (post.quotedPost.author || post.quotedPost.isAnonymous) {
-            result.repostOf = anonymizePost(post.quotedPost, currentUserId);
-        } else {
-            // Quoted post sudah dihapus atau author hilang
-            result.repostOf = {
-                id: post.quotedPost.id,
-                status: 'DELETED',
-                content: '',
-                author: fallbackAuthor
-            };
-        }
-    }
-
-    return result;
-}
-
-// Helper untuk upsert tags — category opsional, default 'general'
-async function upsertTags(tagsList, prisma) {
-    if (!Array.isArray(tagsList) || tagsList.length === 0) return [];
-    const results = [];
-
-    for (const it of tagsList) {
-        const name = (it.name || '').trim();
-        if (!name) continue;
-        const category = it.category || 'general';
-
-        const slug = String(name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-        if (!slug) continue;
-
-        let tag = await prisma.tag.findUnique({ where: { slug } });
-        if (!tag) {
-            tag = await prisma.tag.create({ data: { name, slug, category } });
-        }
-        results.push(tag);
-    }
-    return results;
-}
-
-// Helper untuk validasi Turnstile
 async function verifyTurnstile(turnstileToken, clientIp, env) {
-    if (!turnstileToken) {
-        return { success: false, error: 'Verifikasi keamanan (Turnstile) diperlukan.' };
+  if (!turnstileToken) {
+    // Development/test deployments without a Turnstile secret cannot issue
+    // tokens, so the widget is not required there. Production stays fail-closed.
+    if (!env.TURNSTILE_SECRET_KEY && env.ENVIRONMENT !== 'production') return { success: true };
+    return { success: false, error: 'Verifikasi keamanan (Turnstile) diperlukan.' };
+  }
+
+  if (!env.TURNSTILE_SECRET_KEY) {
+    // Local and self-hosted deployments may not configure Turnstile. Fail
+    // closed in production, but allow development to keep working.
+    return env.ENVIRONMENT === 'production'
+      ? { success: false, error: 'Konfigurasi keamanan server belum lengkap.' }
+      : { success: true };
+  }
+
+  try {
+    const formData = new FormData();
+    formData.append('secret', env.TURNSTILE_SECRET_KEY);
+    formData.append('response', turnstileToken);
+    formData.append('remoteip', clientIp);
+
+    const turnstileResult = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      body: formData,
+      method: 'POST',
+    });
+    const outcome = await turnstileResult.json();
+
+    if (!outcome.success) {
+      return { success: false, error: 'Verifikasi Turnstile gagal.', turnstileErrors: outcome['error-codes'] };
     }
-
-    try {
-        const formData = new FormData();
-        formData.append('secret', env.TURNSTILE_SECRET_KEY);
-        formData.append('response', turnstileToken);
-        formData.append('remoteip', clientIp);
-
-        const turnstileResult = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-            body: formData,
-            method: 'POST',
-        });
-
-        const outcome = await turnstileResult.json();
-
-        if (!outcome.success) {
-            return {
-                success: false,
-                error: 'Verifikasi Turnstile gagal.',
-                turnstileErrors: outcome['error-codes']
-            };
-        }
-
-        return { success: true };
-    } catch (err) {
-        return { success: false, error: 'Gagal memverifikasi sistem keamanan.' };
-    }
+    return { success: true };
+  } catch {
+    return { success: false, error: 'Gagal memverifikasi sistem keamanan.' };
+  }
 }
 
-// Helper untuk include relations yang lengkap
-function getPostIncludes(currentUserId) {
-    return {
-        author: true,
-        tags: true,
-        likedBy: { select: { id: true } },
-        _count: { select: { comments: true } },
-        bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
-        quotedPost: {
-            include: {
-                author: true,
-                tags: true,
-                likedBy: { select: { id: true } },
-                _count: { select: { comments: true } },
-                poll: {
-                    include: {
-                        options: {
-                            include: { votes: true }
-                        }
-                    }
-                },
-                reactions: true
-            }
-        },
-        poll: {
-            include: {
-                options: {
-                    include: { votes: true }
-                }
-            }
-        },
-        reactions: true
-    };
+async function upsertTags(tagsList, prisma) {
+  if (!Array.isArray(tagsList) || tagsList.length === 0) return [];
+  const results = [];
+
+  for (const item of tagsList.slice(0, 6)) {
+    const name = (typeof item === 'string' ? item : item?.name || '').trim().slice(0, 40);
+    if (!name) continue;
+    const category = (typeof item === 'object' && item?.category) || 'general';
+    const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (!slug) continue;
+
+    let tag = await prisma.tag.findUnique({ where: { slug } });
+    if (!tag) tag = await prisma.tag.create({ data: { name, slug, category } });
+    results.push(tag);
+  }
+  return results;
 }
 
-// POST /posts - Buat post baru (Turnstile sudah cukup untuk anti-bot)
+function normalizePoll(poll) {
+  if (!poll || !Array.isArray(poll.options)) return null;
+  const options = poll.options
+    .map((option) => String(option || '').trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, MAX_POLL_OPTIONS);
+  if (options.length < 2) return null;
+
+  const days = Math.min(MAX_POLL_DAYS, Math.max(1, parseInt(poll.durationDays, 10) || 1));
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + days);
+
+  return {
+    question: poll.question ? String(poll.question).trim().slice(0, 200) : null,
+    expiresAt,
+    options,
+  };
+}
+
+async function applyStreak(prisma, userId) {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { currentStreak: true, longestStreak: true, lastPostDate: true },
+    });
+    if (!user) return;
+
+    const today = new Date();
+    const todayKey = today.toISOString().slice(0, 10);
+    const lastKey = user.lastPostDate ? new Date(user.lastPostDate).toISOString().slice(0, 10) : null;
+    if (lastKey === todayKey) return;
+
+    let streak = user.currentStreak || 0;
+    let longest = user.longestStreak || 0;
+    if (!lastKey) {
+      streak = 1;
+    } else {
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayKey = yesterday.toISOString().slice(0, 10);
+      streak = lastKey === yesterdayKey ? streak + 1 : 1;
+    }
+    longest = Math.max(longest, streak);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { currentStreak: streak, longestStreak: longest, lastPostDate: today },
+    });
+  } catch (error) {
+    console.error('[posts] streak update failed:', error?.message || error);
+  }
+}
+
+// ---------------------------------------------------------------- create
+
 postsApp.post('/', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const bodyData = await c.req.json().catch(() => ({}));
-    const { content, embedUrl, isAnonymous, mood, turnstileToken, tags, poll } = bodyData;
-    const clientIp = c.req.header('CF-Connecting-IP') || 'unknown';
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const body = await c.req.json().catch(() => ({}));
+  const content = String(body.content || '').trim();
+  const clientIp = c.req.header('CF-Connecting-IP') || 'unknown';
 
-    // Validasi Turnstile
-    const turnstileCheck = await verifyTurnstile(turnstileToken, clientIp, c.env);
-    if (!turnstileCheck.success) {
-        return c.json({ error: turnstileCheck.error, turnstileErrors: turnstileCheck.turnstileErrors }, 403);
-    }
+  // Posts that only carry media (no text) are allowed as long as an image is
+  // attached through Telegraph Cloud.
+  if (!content) return c.json({ error: 'Konten tidak boleh kosong' }, 400);
+  if (content.length > MAX_POST_LENGTH) {
+    return c.json({ error: `Konten maksimal ${MAX_POST_LENGTH} karakter` }, 400);
+  }
 
-    // Validasi konten
-    if (!content || !content.trim()) {
-        return c.json({ error: 'Konten tidak boleh kosong' }, 400);
-    }
-    if (content.length > 2000) {
-        return c.json({ error: 'Konten maksimal 2000 karakter' }, 400);
-    }
-    if (containsExternalInlineMedia(content, c.env)) {
-        return c.json({ error: 'Gambar postingan harus diunggah melalui Telegraph Cloud.' }, 400);
-    }
+  const untrusted = findUntrustedInlineMedia(content, trustedMediaOrigin(c.env));
+  if (untrusted.length) {
+    return c.json({ error: 'Gambar postingan harus diunggah melalui Telegraph Cloud.' }, 400);
+  }
 
-    // Validasi embedUrl
-    if (embedUrl && !/^https?:\/\//i.test(embedUrl)) {
-        return c.json({ error: 'URL embed tidak valid' }, 400);
-    }
+  const embedUrl = body.embedUrl ? String(body.embedUrl).trim() : '';
+  if (embedUrl && !isValidHttpUrl(embedUrl)) {
+    return c.json({ error: 'URL embed tidak valid' }, 400);
+  }
 
-    const tagDocs = Array.isArray(tags) ? await upsertTags(tags, prisma) : [];
-    const anonName = isAnonymous
+  const turnstileCheck = await verifyTurnstile(body.turnstileToken, clientIp, c.env);
+  if (!turnstileCheck.success) {
+    return c.json({ error: turnstileCheck.error, turnstileErrors: turnstileCheck.turnstileErrors }, 403);
+  }
+
+  const tags = await upsertTags(body.tags, prisma);
+  const isAnonymous = !!body.isAnonymous;
+  const poll = normalizePoll(body.poll);
+
+  const post = await prisma.post.create({
+    data: {
+      authorId: userId,
+      content,
+      embedUrl: embedUrl || '',
+      isAnonymous,
+      anonymousName: isAnonymous
         ? ANONYMOUS_PSEUDONYMS[Math.floor(Math.random() * ANONYMOUS_PSEUDONYMS.length)]
-        : '';
-
-    let pollData = undefined;
-    if (poll && Array.isArray(poll.options) && poll.options.length >= 2) {
-        const durationDays = parseInt(poll.durationDays) || 1;
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + durationDays);
-
-        pollData = {
+        : '',
+      mood: typeof body.mood === 'string' ? body.mood.slice(0, 32) : 'default',
+      isSensitive: !!body.isSensitive,
+      scheduleAt: body.scheduleAt ? new Date(body.scheduleAt) : null,
+      tags: { connect: tags.map((tag) => ({ id: tag.id })) },
+      poll: poll
+        ? {
             create: {
-                question: poll.question || null,
-                expiresAt,
-                options: {
-                    create: poll.options.filter(o => o.trim()).map(o => ({ text: o.trim() }))
-                }
-            }
-        };
-    }
-
-    const post = await prisma.post.create({
-        data: {
-            authorId: userId,
-            content: content.trim(),
-            embedUrl: embedUrl || '',
-            isAnonymous: !!isAnonymous,
-            anonymousName: anonName,
-            mood: mood || 'default',
-            tags: { connect: tagDocs.map((t) => ({ id: t.id })) },
-            poll: pollData
-        },
-        include: {
-            author: true,
-            tags: true,
-            likedBy: { select: { id: true } },
-            _count: { select: { comments: true } },
-            poll: {
-                include: {
-                    options: {
-                        include: {
-                            votes: true
-                        }
-                    }
-                }
+              question: poll.question,
+              expiresAt: poll.expiresAt,
+              options: { create: poll.options.map((text) => ({ text })) },
             },
-            reactions: true
-        }
+          }
+        : undefined,
+    },
+    include: postInclude(userId),
+  });
+
+  if (tags.length) {
+    await prisma.tag.updateMany({
+      where: { id: { in: tags.map((tag) => tag.id) } },
+      data: { usageCount: { increment: 1 } },
     });
+  }
 
-    if (tagDocs.length > 0) {
-        await prisma.tag.updateMany({
-            where: { id: { in: tagDocs.map((t) => t.id) } },
-            data: { usageCount: { increment: 1 } }
-        });
-    }
+  await syncInlineMedia(prisma, { userId, postId: post.id, content, env: c.env });
+  await applyStreak(prisma, userId);
+  if (!isAnonymous) {
+    await notifyMentions(prisma, { content, senderId: userId, postId: post.id });
+  }
 
-    // --- Streak Logic ---
-    try {
-        const userRec = await prisma.user.findUnique({ where: { id: userId } });
-        if (userRec) {
-            const today = new Date();
-            const lastPost = userRec.lastPostDate ? new Date(userRec.lastPostDate) : null;
-            
-            let newStreak = userRec.currentStreak;
-            let newLongest = userRec.longestStreak;
-            
-            if (!lastPost) {
-                newStreak = 1;
-                newLongest = Math.max(1, newLongest);
-            } else {
-                const todayStr = today.toISOString().split('T')[0];
-                const lastPostStr = lastPost.toISOString().split('T')[0];
-                
-                if (todayStr !== lastPostStr) {
-                    const yesterday = new Date(today);
-                    yesterday.setDate(yesterday.getDate() - 1);
-                    const yesterdayStr = yesterday.toISOString().split('T')[0];
-                    
-                    if (lastPostStr === yesterdayStr) {
-                        newStreak += 1;
-                    } else {
-                        newStreak = 1;
-                    }
-                    newLongest = Math.max(newStreak, newLongest);
-                }
-            }
-            
-            await prisma.user.update({
-                where: { id: userId },
-                data: {
-                    currentStreak: newStreak,
-                    longestStreak: newLongest,
-                    lastPostDate: today
-                }
-            });
-        }
-    } catch (streakErr) {
-        console.error('Streak update error:', streakErr);
-    }
-
-    return c.json({ post: anonymizePost(post, userId) }, 201);
+  const fresh = await prisma.post.findUnique({ where: { id: post.id }, include: postInclude(userId) });
+  return c.json({ post: serializePost(fresh || post, userId) }, 201);
 });
 
-// POST /posts/:id/quote - Quote post (kutip dengan komentar)
+// ---------------------------------------------------------------- quote / repost
+
 postsApp.post('/:id/quote', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const originalPostId = c.req.param('id');
-    const { content, isAnonymous, mood } = await c.req.json();
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const originalPostId = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const content = String(body.content || '').trim();
 
-    // Validasi konten
-    if (!content || !content.trim()) {
-        return c.json({ error: 'Konten kutipan tidak boleh kosong' }, 400);
-    }
-    if (content.length > 2000) {
-        return c.json({ error: 'Konten maksimal 2000 karakter' }, 400);
-    }
+  if (!content) return c.json({ error: 'Konten kutipan tidak boleh kosong' }, 400);
+  if (content.length > MAX_POST_LENGTH) {
+    return c.json({ error: `Konten maksimal ${MAX_POST_LENGTH} karakter` }, 400);
+  }
+  if (findUntrustedInlineMedia(content, trustedMediaOrigin(c.env)).length) {
+    return c.json({ error: 'Gambar harus diunggah melalui Telegraph Cloud.' }, 400);
+  }
 
-    // Cek post asli
-    const originalPost = await prisma.post.findUnique({
-        where: { id: originalPostId, status: 'ACTIVE' },
-        include: { author: true }
+  const original = await prisma.post.findFirst({
+    where: { id: originalPostId, status: 'ACTIVE', deletedAt: null },
+    select: { id: true, authorId: true, isAnonymous: true },
+  });
+  if (!original) return c.json({ error: 'Post asli tidak ditemukan atau sudah dihapus' }, 404);
+  if (await isBlockedBetween(prisma, userId, original.authorId)) {
+    return c.json({ error: 'Tidak dapat mengutip postingan ini' }, 403);
+  }
+
+  const isAnonymous = !!body.isAnonymous;
+  let quoted;
+  try {
+    quoted = await prisma.post.create({
+      data: {
+        authorId: userId,
+        content,
+        quotedPostId: originalPostId,
+        isAnonymous,
+        anonymousName: isAnonymous
+          ? ANONYMOUS_PSEUDONYMS[Math.floor(Math.random() * ANONYMOUS_PSEUDONYMS.length)]
+          : '',
+      },
+      include: postInclude(userId),
     });
+  } catch (error) {
+    console.error('[posts] quote failed:', error?.message || error);
+    return c.json({ error: 'Gagal mengutip postingan' }, 500);
+  }
 
-    if (!originalPost) {
-        return c.json({ error: 'Post asli tidak ditemukan atau sudah dihapus' }, 404);
-    }
+  await syncInlineMedia(prisma, { userId, postId: quoted.id, content, env: c.env });
+  if (original.authorId !== userId && !original.isAnonymous) {
+    await notify(prisma, { type: 'QUOTE', senderId: userId, receiverId: original.authorId, postId: quoted.id });
+  }
+  await notifyMentions(prisma, { content, senderId: userId, postId: quoted.id });
 
-    const anonName = isAnonymous
-        ? ANONYMOUS_PSEUDONYMS[Math.floor(Math.random() * ANONYMOUS_PSEUDONYMS.length)]
-        : '';
-
-    // Buat post kutipan
-    const quotedPost = await prisma.post.create({
-        data: {
-            authorId: userId,
-            content: content.trim(),
-            quotedPostId: originalPostId,
-            isAnonymous: !!isAnonymous,
-            anonymousName: anonName,
-            mood: mood || 'default'
-        },
-        include: {
-            author: true,
-            tags: true,
-            likedBy: { select: { id: true } },
-            _count: { select: { comments: true } },
-            quotedPost: {
-                include: {
-                    author: true,
-                    tags: true,
-                    likedBy: { select: { id: true } },
-                    _count: { select: { comments: true } }
-                }
-            }
-        }
-    });
-
-    // Kirim notifikasi ke pemilik post asli (kecuali anonim)
-    if (originalPost.authorId !== userId && !originalPost.isAnonymous) {
-        await prisma.notification.create({
-            data: {
-                type: 'QUOTE',
-                senderId: userId,
-                receiverId: originalPost.authorId,
-                postId: quotedPost.id
-            }
-        });
-    }
-
-    return c.json({ post: anonymizePost(quotedPost, userId) }, 201);
+  return c.json({ post: serializePost(quoted, userId) }, 201);
 });
 
-// POST /posts/:id/repost - Repost biasa
 postsApp.post('/:id/repost', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const postId = c.req.param('id');
-    const userId = c.get('userId');
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
 
-    const post = await prisma.post.findFirst({ where: { id: postId, status: 'ACTIVE' } });
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  const post = await prisma.post.findFirst({
+    where: { id: postId, status: 'ACTIVE', deletedAt: null },
+    select: { id: true, authorId: true, isAnonymous: true },
+  });
+  if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  if (await isBlockedBetween(prisma, userId, post.authorId)) {
+    return c.json({ error: 'Tidak dapat membagikan postingan ini' }, 403);
+  }
 
-    const existing = await prisma.repost.findUnique({ where: { userId_postId: { userId, postId } } });
+  const key = { userId_postId: { userId, postId } };
+  const existing = await prisma.repost.findUnique({ where: key });
 
-    if (existing) {
-        await prisma.repost.delete({ where: { userId_postId: { userId, postId } } });
-        return c.json({ ok: true, reposted: false, message: 'Repost dibatalkan' });
-    }
+  if (existing) {
+    await prisma.repost.delete({ where: key });
+    return c.json({ ok: true, reposted: false, message: 'Repost dibatalkan' });
+  }
 
-    await prisma.repost.create({ data: { userId, postId } });
+  await prisma.repost.create({ data: { userId, postId } });
+  if (post.authorId !== userId && !post.isAnonymous) {
+    await notify(prisma, { type: 'REPOST', senderId: userId, receiverId: post.authorId, postId });
+  }
 
-    if (post.authorId !== userId) {
-        await prisma.notification.create({
-            data: { type: 'REPOST', senderId: userId, receiverId: post.authorId, postId }
-        });
-    }
-
-    return c.json({ ok: true, reposted: true, message: 'Berhasil repost' });
+  return c.json({ ok: true, reposted: true, message: 'Berhasil repost' });
 });
 
-// POST /posts/:id/like - Like post
+// ---------------------------------------------------------------- reactions
+
+async function reactionPayload(prisma, postId, userId) {
+  const post = await prisma.post.findUnique({ where: { id: postId }, include: postInclude(userId) });
+  return post ? serializePost(post, userId) : null;
+}
+
+// POST /posts/:id/react — set, switch or toggle a reaction
+postsApp.post('/:id/react', authRequired, async (c) => {
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const emoji = normalizeReaction(body.emoji);
+
+  if (!emoji) return c.json({ error: 'Reaksi tidak valid', validReactions: Object.keys(reactionMeta(emoji) || {}) }, 400);
+
+  try {
+    const post = await prisma.post.findFirst({
+      where: { id: postId, status: 'ACTIVE' },
+      select: { id: true, authorId: true, isAnonymous: true },
+    });
+    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+    if (await isBlockedBetween(prisma, userId, post.authorId)) {
+      return c.json({ error: 'Tidak dapat bereaksi pada postingan ini' }, 403);
+    }
+
+    const existing = await prisma.reaction.findUnique({ where: { userId_postId: { userId, postId } } });
+    let nextReaction = emoji;
+
+    if (existing && existing.emoji === emoji) {
+      // Same reaction again => toggle it off.
+      await prisma.reaction.delete({ where: { id: existing.id } });
+      nextReaction = null;
+    } else if (existing) {
+      await prisma.reaction.update({ where: { id: existing.id }, data: { emoji } });
+    } else {
+      await prisma.reaction.create({ data: { userId, postId, emoji } });
+    }
+
+    // Legacy "like" rows live in the implicit _UserLikes table. Keep them in
+    // sync so old clients and the like counter stay coherent.
+    if (nextReaction) {
+      await prisma.post.update({ where: { id: postId }, data: { likedBy: { connect: { id: userId } } } }).catch(() => null);
+      if (!post.isAnonymous) {
+        await notify(prisma, {
+          type: 'REACTION',
+          senderId: userId,
+          receiverId: post.authorId,
+          postId,
+          meta: `reaction:post:${reactionMeta(emoji)?.label || emoji}`,
+        });
+      }
+    } else {
+      await prisma.post.update({ where: { id: postId }, data: { likedBy: { disconnect: { id: userId } } } }).catch(() => null);
+    }
+
+    const updated = await reactionPayload(prisma, postId, userId);
+    return c.json({
+      post: updated,
+      reactions: updated?.reactions || [],
+      userReaction: updated?.userReaction || null,
+      changed: true,
+    });
+  } catch (error) {
+    console.error('[posts] react failed:', error?.message || error);
+    return c.json({ error: 'Gagal menambahkan reaksi' }, 500);
+  }
+});
+
+// DELETE /posts/:id/react — clear your reaction
+postsApp.delete('/:id/react', authRequired, async (c) => {
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
+
+  const deleted = await prisma.reaction.deleteMany({ where: { userId, postId } });
+  await prisma.post.update({ where: { id: postId }, data: { likedBy: { disconnect: { id: userId } } } }).catch(() => null);
+
+  const updated = await reactionPayload(prisma, postId, userId);
+  return c.json({ post: updated, ok: true, removed: deleted.count > 0 });
+});
+
+// GET /posts/:id/reactions — full reactor list (paginated), optional per-emoji
+postsApp.get('/:id/reactions', authOptional, async (c) => {
+  const prisma = c.get('prisma');
+  const postId = c.req.param('id');
+  const emoji = c.req.query('emoji');
+  const limit = Math.min(100, Math.max(1, parseInt(c.req.query('limit')) || 50));
+
+  const normalized = emoji ? normalizeReaction(emoji) : null;
+  if (emoji && !normalized) return c.json({ error: 'Reaksi tidak valid' }, 400);
+
+  const rows = await prisma.reaction.findMany({
+    where: { postId, ...(normalized ? { emoji: normalized } : {}) },
+    include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
+    orderBy: { createdAt: 'desc' },
+    take: limit,
+  });
+
+  const grouped = summarizeReactions(rows, c.get('userId'), { previewLimit: 100 });
+
+  return c.json({
+    reactions: grouped.reactions,
+    total: grouped.reactionCount,
+    // Flat, already-flattened reactor rows. The client renders these directly,
+    // so the person's own fields sit at the top level next to the reaction.
+    reactors: rows.map((row) => ({
+      id: row.user.id,
+      username: row.user.username,
+      displayName: row.user.displayName || row.user.username,
+      avatarUrl: row.user.avatarUrl || '',
+      emoji: row.emoji,
+      label: reactionMeta(row.emoji)?.label || row.emoji,
+      createdAt: row.createdAt,
+      user: {
+        id: row.user.id,
+        username: row.user.username,
+        displayName: row.user.displayName || row.user.username,
+        avatarUrl: row.user.avatarUrl || '',
+      },
+    })),
+  });
+});
+
+// ---------------------------------------------------------------- legacy likes
+
 postsApp.post('/:id/like', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
 
-    const post = await prisma.post.findFirst({ where: { id: postId, status: 'ACTIVE' } });
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  const post = await prisma.post.findFirst({
+    where: { id: postId, status: 'ACTIVE' },
+    select: { id: true, authorId: true, isAnonymous: true },
+  });
+  if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
 
-    const alreadyLiked = await prisma.post.findFirst({
-        where: { id: postId, likedBy: { some: { id: userId } } }
-    });
-
-    if (!alreadyLiked) {
-        await prisma.post.update({
-            where: { id: postId },
-            data: { likedBy: { connect: { id: userId } } }
-        });
-
-        if (post.authorId !== userId) {
-            await prisma.notification.create({
-                data: { type: 'LIKE', senderId: userId, receiverId: post.authorId, postId }
-            });
-        }
+  await prisma.post.update({ where: { id: postId }, data: { likedBy: { connect: { id: userId } } } }).catch(() => null);
+  const existing = await prisma.reaction.findUnique({ where: { userId_postId: { userId, postId } } });
+  if (!existing) {
+    await prisma.reaction.create({ data: { userId, postId, emoji: 'like' } }).catch(() => null);
+    if (!post.isAnonymous) {
+      await notify(prisma, { type: 'LIKE', senderId: userId, receiverId: post.authorId, postId });
     }
+  }
 
-    return c.json({ ok: true });
+  const updated = await reactionPayload(prisma, postId, userId);
+  return c.json({ ok: true, post: updated });
 });
 
-// DELETE /posts/:id/like - Unlike post
 postsApp.delete('/:id/like', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
 
-    const post = await prisma.post.findUnique({ where: { id: postId } });
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  await prisma.post.update({ where: { id: postId }, data: { likedBy: { disconnect: { id: userId } } } }).catch(() => null);
+  await prisma.reaction.deleteMany({ where: { userId, postId } });
 
-    await prisma.post.update({
-        where: { id: postId },
-        data: { likedBy: { disconnect: { id: userId } } }
-    });
-
-    return c.json({ ok: true });
+  const updated = await reactionPayload(prisma, postId, userId);
+  return c.json({ ok: true, post: updated });
 });
 
-// DELETE /posts/:id - Hapus post sendiri
+// ---------------------------------------------------------------- moderation / lifecycle
+
 postsApp.delete('/:id', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
 
-    const post = await prisma.post.findUnique({
-        where: { id: postId },
-        include: { tags: true }
+  const post = await prisma.post.findUnique({ where: { id: postId }, include: { tags: true } });
+  if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  if (post.authorId !== userId) return c.json({ error: 'Bukan post milik Anda' }, 403);
+
+  await prisma.post.update({
+    where: { id: postId },
+    data: { deletedAt: new Date(), status: 'DELETED' },
+  });
+
+  if (post.tags.length) {
+    await prisma.tag.updateMany({
+      where: { id: { in: post.tags.map((tag) => tag.id) } },
+      data: { usageCount: { decrement: 1 } },
     });
+  }
 
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
-    if (post.authorId !== userId) return c.json({ error: 'Bukan post milik Anda' }, 403);
-
-    const tagIds = post.tags.map((t) => t.id);
-
-    // Soft delete
-    await prisma.post.update({
-        where: { id: postId },
-        data: { deletedAt: new Date(), status: 'DELETED' }
-    });
-
-    if (tagIds.length > 0) {
-        await prisma.tag.updateMany({
-            where: { id: { in: tagIds } },
-            data: { usageCount: { decrement: 1 } }
-        });
-    }
-
-    return c.json({ ok: true });
+  return c.json({ ok: true });
 });
 
-// DELETE /posts/:id/moderate - Hapus post oleh moderator
 postsApp.delete('/:id/moderate', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
-    const { reason } = await c.req.json();
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const reason = String(body.reason || '').trim();
 
-    // Cek apakah user adalah moderator
-    const currentUser = await prisma.user.findUnique({ where: { id: userId } });
-    if (!currentUser || (currentUser.role !== 'mod' && currentUser.role !== 'dev')) {
-        return c.json({ error: 'Akses ditolak. Hanya moderator yang dapat menghapus post.' }, 403);
-    }
+  const currentUser = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  if (!currentUser || (currentUser.role !== 'mod' && currentUser.role !== 'dev')) {
+    return c.json({ error: 'Akses ditolak. Hanya moderator yang dapat menghapus post.' }, 403);
+  }
+  if (!reason) return c.json({ error: 'Alasan penghapusan wajib diisi' }, 400);
 
-    if (!reason || !reason.trim()) {
-        return c.json({ error: 'Alasan penghapusan wajib diisi' }, 400);
-    }
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { id: true } });
+  if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
 
-    const post = await prisma.post.findUnique({ where: { id: postId } });
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  await prisma.post.update({
+    where: { id: postId },
+    data: {
+      status: 'REMOVED_BY_MOD',
+      removedReason: reason.slice(0, 500),
+      removedAt: new Date(),
+      removedById: userId,
+    },
+  });
 
-    // Update status post menjadi REMOVED_BY_MOD
-    await prisma.post.update({
-        where: { id: postId },
-        data: {
-            status: 'REMOVED_BY_MOD',
-            removedReason: reason.trim(),
-            removedAt: new Date(),
-            removedById: userId
-        }
-    });
-
-    return c.json({ ok: true, message: 'Post berhasil dihapus oleh moderator' });
+  return c.json({ ok: true, message: 'Post berhasil dihapus oleh moderator' });
 });
 
-// POST /posts/:id/pin - Toggle pin post (hanya author)
 postsApp.post('/:id/pin', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
 
-    const post = await prisma.post.findUnique({ where: { id: postId } });
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
-    if (post.authorId !== userId) return c.json({ error: 'Hanya author yang bisa menyematkan post' }, 403);
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { id: true, authorId: true, isPinned: true } });
+  if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  if (post.authorId !== userId) return c.json({ error: 'Hanya author yang bisa menyematkan post' }, 403);
 
-    // Unpin all other posts from this user first
-    if (!post.isPinned) {
-        await prisma.post.updateMany({
-            where: { authorId: userId, isPinned: true },
-            data: { isPinned: false }
-        });
-    }
+  if (!post.isPinned) {
+    await prisma.post.updateMany({ where: { authorId: userId, isPinned: true }, data: { isPinned: false, pinnedAt: null } });
+  }
+  const updated = await prisma.post.update({
+    where: { id: postId },
+    data: { isPinned: !post.isPinned, pinnedAt: post.isPinned ? null : new Date() },
+    select: { isPinned: true },
+  });
 
-    const updated = await prisma.post.update({
-        where: { id: postId },
-        data: { isPinned: !post.isPinned }
-    });
-
-    return c.json({ ok: true, isPinned: updated.isPinned });
+  return c.json({ ok: true, isPinned: updated.isPinned });
 });
 
-// GET /posts/feed - Feed dari user yang diikuti (Following Feed)
+// ---------------------------------------------------------------- reads
+
 postsApp.get('/feed', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const page = Math.max(1, parseInt(c.req.query('page')) || 1);
-    const limit = Math.min(50, parseInt(c.req.query('limit')) || 20);
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const page = Math.max(1, parseInt(c.req.query('page')) || 1);
+  const limit = Math.min(50, parseInt(c.req.query('limit')) || 20);
 
-    try {
-        const following = await prisma.follow.findMany({
-            where: { followerId: userId },
-            select: { followingId: true }
-        });
-        const followingIds = following.map(f => f.followingId);
-
-        const posts = await prisma.post.findMany({
-            where: {
-                authorId: { in: followingIds },
-                isAnonymous: false,
-                status: 'ACTIVE',
-                deletedAt: null
-            },
-            orderBy: { createdAt: 'desc' },
-            skip: (page - 1) * limit,
-            take: limit,
-            include: {
-                author: true,
-                tags: true,
-                likedBy: { select: { id: true } },
-                _count: { select: { comments: true } },
-                quotedPost: {
-                    include: {
-                        author: true,
-                        tags: true,
-                        likedBy: { select: { id: true } },
-                        _count: { select: { comments: true } }
-                    }
-                },
-                poll: {
-                    include: {
-                        options: {
-                            include: {
-                                votes: true
-                            }
-                        }
-                    }
-                },
-                reactions: true
-            }
-        });
-
-        return c.json({
-            posts: posts.map(p => anonymizePost(p, userId)),
-            page,
-            hasMore: posts.length === limit
-        });
-    } catch (error) {
-        console.error('Error fetching following feed:', error);
-        return c.json({ error: 'Gagal memuat feed Mengikuti' }, 500);
-    }
-});
-
-// GET /posts/user/:username - Post dari user tertentu
-postsApp.get('/user/:username', authOptional, async (c) => {
-    const prisma = c.get('prisma');
-    const currentUserId = c.get('userId');
-    const username = c.req.param('username');
-
-    const user = await prisma.user.findUnique({ where: { username } });
-    if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
-
-    const query = {
-        authorId: user.id,
-        status: 'ACTIVE',
-        deletedAt: null
-    };
-
-    // Jika bukan pemilik, jangan tampilkan post anonim
-    if (user.id !== currentUserId) {
-        query.isAnonymous = false;
-    }
+  try {
+    const [following, hidden] = await Promise.all([
+      prisma.follow.findMany({ where: { followerId: userId }, select: { followingId: true } }),
+      hiddenAuthorIds(prisma, userId),
+    ]);
 
     const posts = await prisma.post.findMany({
-        where: query,
-        orderBy: [
-            { isPinned: 'desc' }, // pinned posts first
-            { createdAt: 'desc' }
-        ],
-        take: 50,
-        include: {
-            author: true,
-            tags: true,
-            likedBy: { select: { id: true } },
-            _count: { select: { comments: true } },
-            poll: {
-                include: {
-                    options: {
-                        include: {
-                            votes: true
-                        }
-                    }
-                }
-            },
-            reactions: true
-        }
+      where: {
+        authorId: { in: following.map((follow) => follow.followingId).filter((id) => !hidden.includes(id)) },
+        isAnonymous: false,
+        status: 'ACTIVE',
+        deletedAt: null,
+        OR: [{ scheduleAt: null }, { scheduleAt: { lte: new Date() } }],
+      },
+      orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+      skip: (page - 1) * limit,
+      take: limit,
+      include: postInclude(userId),
     });
 
-    return c.json({ posts: posts.map(p => anonymizePost(p, currentUserId)) });
+    return c.json({
+      posts: posts.map((post) => serializePost(post, userId)),
+      page,
+      hasMore: posts.length === limit,
+    });
+  } catch (error) {
+    console.error('[posts] following feed failed:', error?.message || error);
+    return c.json({ error: 'Gagal memuat feed Mengikuti' }, 500);
+  }
 });
 
-// GET /posts/:id - Detail post
+postsApp.get('/user/:username', authOptional, async (c) => {
+  const prisma = c.get('prisma');
+  const currentUserId = c.get('userId');
+  const username = c.req.param('username');
+
+  const user = await prisma.user.findUnique({ where: { username } });
+  if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+  const query = {
+    authorId: user.id,
+    status: 'ACTIVE',
+    deletedAt: null,
+    OR: [{ scheduleAt: null }, { scheduleAt: { lte: new Date() } }],
+  };
+  if (user.id !== currentUserId) query.isAnonymous = false;
+
+  const posts = await prisma.post.findMany({
+    where: query,
+    orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+    take: 50,
+    include: postInclude(currentUserId),
+  });
+
+  return c.json({ posts: posts.map((post) => serializePost(post, currentUserId)) });
+});
+
 postsApp.get('/:id', authOptional, async (c) => {
-    const prisma = c.get('prisma');
-    const currentUserId = c.get('userId');
-    const postId = c.req.param('id');
+  const prisma = c.get('prisma');
+  const currentUserId = c.get('userId');
+  const postId = c.req.param('id');
 
-    const post = await prisma.post.findUnique({
-        where: { id: postId },
-        include: getPostIncludes(currentUserId)
-    });
+  const post = await prisma.post.findUnique({ where: { id: postId }, include: postInclude(currentUserId) });
+  if (!post || post.deletedAt) return c.json({ error: 'Post tidak ditemukan' }, 404);
 
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
-
-    return c.json({ post: anonymizePost(post, currentUserId) });
+  return c.json({ post: serializePost(post, currentUserId) });
 });
 
 postsApp.patch('/:id', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
-    const { content } = await c.req.json();
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const content = String(body.content || '').trim();
 
-    try {
-        const post = await prisma.post.findUnique({
-            where: { id: postId }
-        });
+  if (!content) return c.json({ error: 'Konten tidak boleh kosong' }, 400);
+  if (content.length > MAX_POST_LENGTH) {
+    return c.json({ error: `Konten maksimal ${MAX_POST_LENGTH} karakter` }, 400);
+  }
 
-        if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
-        if (post.authorId !== userId) {
-            return c.json({ error: 'Hanya author yang bisa edit post' }, 403);
-        }
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { id: true, authorId: true, content: true } });
+  if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+  if (post.authorId !== userId) return c.json({ error: 'Hanya author yang bisa edit post' }, 403);
 
-        if (!content || !content.trim()) {
-            return c.json({ error: 'Konten tidak boleh kosong' }, 400);
-        }
+  const untrusted = findUntrustedInlineMedia(content, trustedMediaOrigin(c.env), post.content);
+  if (untrusted.length) {
+    return c.json({ error: 'Gambar postingan baru harus diunggah melalui Telegraph Cloud.' }, 400);
+  }
 
-        if (content.length > 2000) {
-            return c.json({ error: 'Konten maksimal 2000 karakter' }, 400);
-        }
-        // Keep legacy external images readable/editable, but do not introduce
-        // new non-Telegraph inline media through the edit endpoint.
-        if (
-            containsExternalInlineMedia(content, c.env) &&
-            !containsExternalInlineMedia(post.content, c.env)
-        ) {
-            return c.json({ error: 'Gambar postingan baru harus diunggah melalui Telegraph Cloud.' }, 400);
-        }
-
-        const updatedPost = await prisma.post.update({
-            where: { id: postId },
-            data: {
-                content: content.trim(),
-                isEdited: true,
-                updatedAt: new Date()
-            },
-            include: {
-                author: true,
-                tags: true,
-                likedBy: { select: { id: true } },
-                _count: { select: { comments: true } },
-                poll: {
-                    include: {
-                        options: {
-                            include: {
-                                votes: true
-                            }
-                        }
-                    }
-                },
-                reactions: true
-            }
-        });
-
-        return c.json({ post: anonymizePost(updatedPost, userId) });
-    } catch (error) {
-        console.error('Error editing post:', error);
-        return c.json({ error: 'Gagal edit post' }, 500);
-    }
+  try {
+    const updated = await prisma.post.update({
+      where: { id: postId },
+      data: { content, isEdited: true },
+      include: postInclude(userId),
+    });
+    await syncInlineMedia(prisma, { userId, postId, content, env: c.env });
+    await notifyMentions(prisma, { content, senderId: userId, postId });
+    return c.json({ post: serializePost(updated, userId) });
+  } catch (error) {
+    console.error('[posts] edit failed:', error?.message || error);
+    return c.json({ error: 'Gagal edit post' }, 500);
+  }
 });
 
-// POST /posts/:id/poll/vote - Beri suara pada polling
+// ---------------------------------------------------------------- polls
+
 postsApp.post('/:id/poll/vote', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
-    const { optionId } = await c.req.json().catch(() => ({}));
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const optionId = body.optionId ? String(body.optionId) : null;
 
-    if (!optionId) {
-        return c.json({ error: 'ID pilihan polling diperlukan' }, 400);
-    }
+  if (!optionId) return c.json({ error: 'ID pilihan polling diperlukan' }, 400);
 
-    try {
-        const post = await prisma.post.findUnique({
-            where: { id: postId, status: 'ACTIVE' },
-            include: {
-                poll: {
-                    include: {
-                        options: true
-                    }
-                }
-            }
-        });
+  try {
+    const post = await prisma.post.findFirst({
+      where: { id: postId, status: 'ACTIVE' },
+      include: { poll: { include: { options: true } } },
+    });
+    if (!post || !post.poll) return c.json({ error: 'Post atau polling tidak ditemukan' }, 404);
+    if (new Date(post.poll.expiresAt) < new Date()) return c.json({ error: 'Polling sudah berakhir' }, 400);
 
-        if (!post || !post.poll) {
-            return c.json({ error: 'Post atau polling tidak ditemukan' }, 404);
-        }
+    const option = post.poll.options.find((item) => item.id === optionId);
+    if (!option) return c.json({ error: 'Pilihan polling tidak valid' }, 400);
 
-        if (new Date(post.poll.expiresAt) < new Date()) {
-            return c.json({ error: 'Polling sudah berakhir' }, 400);
-        }
-
-        const validOption = post.poll.options.find(o => o.id === optionId);
-        if (!validOption) {
-            return c.json({ error: 'Pilihan polling tidak valid' }, 400);
-        }
-
-        // Cek apakah sudah pernah memilih
-        const existingVote = await prisma.pollVote.findUnique({
-            where: {
-                userId_pollId: {
-                    userId,
-                    pollId: post.poll.id
-                }
-            }
-        });
-
-        if (existingVote) {
-            return c.json({ error: 'Anda sudah memilih pada polling ini' }, 400);
-        }
-
-        // Buat suara
-        await prisma.pollVote.create({
-            data: {
-                userId,
-                pollId: post.poll.id,
-                optionId
-            }
-        });
-
-        // Ambil postingan terbaru dengan relasi ter-update
-        const updatedPost = await prisma.post.findUnique({
-            where: { id: postId },
-            include: {
-                author: true,
-                tags: true,
-                likedBy: { select: { id: true } },
-                _count: { select: { comments: true } },
-                quotedPost: {
-                    include: {
-                        author: true,
-                        tags: true,
-                        likedBy: { select: { id: true } },
-                        _count: { select: { comments: true } }
-                    }
-                },
-                poll: {
-                    include: {
-                        options: {
-                            include: {
-                                votes: true
-                            }
-                        }
-                    }
-                },
-                reactions: true
-            }
-        });
-
-        return c.json({ post: anonymizePost(updatedPost, userId) });
-    } catch (err) {
-        console.error('Error voting in poll:', err);
-        return c.json({ error: 'Gagal memberikan suara' }, 500);
-    }
-});
-
-// POST /posts/:id/react - Tambah/update reaksi emoji pada post
-postsApp.post('/:id/react', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
-    const { emoji } = await c.req.json().catch(() => ({}));
-
-    if (typeof emoji !== 'string' || !ALLOWED_REACTION_IDS.has(emoji.trim())) {
-        return c.json({ error: 'Jenis reaksi tidak didukung' }, 400);
-    }
-
-    try {
-        const post = await prisma.post.findUnique({
-            where: { id: postId, status: 'ACTIVE' }
-        });
-
-        if (!post) {
-            return c.json({ error: 'Post tidak ditemukan' }, 404);
-        }
-
-        // Upsert reaksi
-        await prisma.reaction.upsert({
-            where: {
-                userId_postId: {
-                    userId,
-                    postId
-                }
-            },
-            update: {
-                emoji: emoji.trim()
-            },
-            create: {
-                userId,
-                postId,
-                emoji: emoji.trim()
-            }
-        });
-
-        // Kirim notifikasi LIKE ke pemilik post (kecuali jika bereaksi pada post sendiri)
-        if (post.authorId !== userId) {
-            // Cek apakah notifikasi untuk post ini dari user ini sudah ada agar tidak spam
-            const existingNotif = await prisma.notification.findFirst({
-                where: {
-                    senderId: userId,
-                    receiverId: post.authorId,
-                    postId,
-                    type: 'LIKE'
-                }
-            });
-
-            if (!existingNotif) {
-                await prisma.notification.create({
-                    data: {
-                        type: 'LIKE',
-                        senderId: userId,
-                        receiverId: post.authorId,
-                        postId
-                    }
-                });
-            }
-        }
-
-        // Ambil postingan terbaru dengan relasi ter-update
-        const updatedPost = await prisma.post.findUnique({
-            where: { id: postId },
-            include: {
-                author: true,
-                tags: true,
-                likedBy: { select: { id: true } },
-                _count: { select: { comments: true } },
-                quotedPost: {
-                    include: {
-                        author: true,
-                        tags: true,
-                        likedBy: { select: { id: true } },
-                        _count: { select: { comments: true } }
-                    }
-                },
-                poll: {
-                    include: {
-                        options: {
-                            include: {
-                                votes: true
-                            }
-                        }
-                    }
-                },
-                reactions: true
-            }
-        });
-
-        return c.json({ post: anonymizePost(updatedPost, userId) });
-    } catch (err) {
-        console.error('Error adding reaction:', err);
-        return c.json({ error: 'Gagal menambahkan reaksi' }, 500);
-    }
-});
-
-// DELETE /posts/:id/react - Hapus reaksi emoji pada post
-postsApp.delete('/:id/react', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
-
-    try {
-        const post = await prisma.post.findUnique({
-            where: { id: postId }
-        });
-
-        if (!post) {
-            return c.json({ error: 'Post tidak ditemukan' }, 404);
-        }
-
-        // Hapus reaksi jika ada
-        await prisma.reaction.deleteMany({
-            where: {
-                userId,
-                postId
-            }
-        });
-
-        // Ambil postingan terbaru dengan relasi ter-update
-        const updatedPost = await prisma.post.findUnique({
-            where: { id: postId },
-            include: {
-                author: true,
-                tags: true,
-                likedBy: { select: { id: true } },
-                _count: { select: { comments: true } },
-                quotedPost: {
-                    include: {
-                        author: true,
-                        tags: true,
-                        likedBy: { select: { id: true } },
-                        _count: { select: { comments: true } }
-                    }
-                },
-                poll: {
-                    include: {
-                        options: {
-                            include: {
-                                votes: true
-                            }
-                        }
-                    }
-                },
-                reactions: true
-            }
-        });
-
-        return c.json({ post: anonymizePost(updatedPost, userId) });
-    } catch (err) {
-        console.error('Error removing reaction:', err);
-        return c.json({ error: 'Gagal menghapus reaksi' }, 500);
-    }
-});
-
-// ✅ GET /posts/:id/comments - Ambil semua komentar di post
-postsApp.get('/:id/comments', authOptional, async (c) => {
-    const prisma = c.get('prisma');
-    const currentUserId = c.get('userId');
-    const postId = c.req.param('id');
-
-    const post = await prisma.post.findUnique({
-        where: { id: postId, status: 'ACTIVE' }
+    const existing = await prisma.pollVote.findUnique({
+      where: { userId_pollId: { userId, pollId: post.poll.id } },
     });
 
-    if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
-
-    const comments = await prisma.comment.findMany({
-        where: {
-            postId: postId,
-            deletedAt: null
-        },
-        orderBy: { createdAt: 'asc' },
-        include: {
-            author: true
-        }
-    });
-
-    return c.json({
-        comments: comments.map(comment => {
-            const isMine = currentUserId ? String(comment.authorId) === String(currentUserId) : false;
-            return {
-                id: comment.id,
-                content: comment.content,
-                createdAt: comment.createdAt,
-                updatedAt: comment.updatedAt,
-                isMine,
-                parentId: comment.parentId || null,
-                author: {
-                    id: comment.author.id,
-                    username: comment.author.username,
-                    displayName: comment.author.displayName || comment.author.username,
-                    avatarUrl: comment.author.avatarUrl || ''
-                }
-            };
-        })
-    });
-});
-
-// ✅ POST /posts/:id/comments - Buat komentar baru
-postsApp.post('/:id/comments', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const postId = c.req.param('id');
-    const { content, parentId } = await c.req.json();
-
-    if (!content || !content.trim()) {
-        return c.json({ error: 'Konten komentar tidak boleh kosong' }, 400);
-    }
-    if (content.length > 1000) {
-        return c.json({ error: 'Komentar maksimal 1000 karakter' }, 400);
-    }
-    if (containsExternalInlineMedia(content, c.env)) {
-        return c.json({ error: 'Gambar komentar harus diunggah melalui Telegraph Cloud.' }, 400);
-    }
-
-    const post = await prisma.post.findUnique({
-        where: { id: postId, status: 'ACTIVE' },
-        include: { author: true }
-    });
-
-    if (!post) {
-        return c.json({ error: 'Post tidak ditemukan atau sudah dihapus' }, 404);
-    }
-
-    if (parentId) {
-        const parentComment = await prisma.comment.findUnique({
-            where: { id: parentId }
-        });
-        if (!parentComment || parentComment.postId !== postId) {
-            return c.json({ error: 'Komentar induk tidak valid' }, 400);
-        }
-    }
-
-    const comment = await prisma.comment.create({
-        data: {
-            content: content.trim(),
-            postId,
-            authorId: userId,
-            parentId: parentId || null
-        },
-        include: {
-            author: true
-        }
-    });
-
-    // Kirim notifikasi
-    if (parentId) {
-        const parentComment = await prisma.comment.findUnique({
-            where: { id: parentId }
-        });
-        if (parentComment && parentComment.authorId !== userId) {
-            await prisma.notification.create({
-                data: {
-                    type: 'COMMENT',
-                    senderId: userId,
-                    receiverId: parentComment.authorId,
-                    postId
-                }
-            });
-        }
+    if (existing) {
+      if (existing.optionId === optionId) {
+        return c.json({ error: 'Anda sudah memilih pada polling ini' }, 400);
+      }
+      // Allow changing the vote before the poll closes.
+      await prisma.pollVote.update({ where: { id: existing.id }, data: { optionId } });
     } else {
-        if (post.authorId !== userId && !post.isAnonymous) {
-            await prisma.notification.create({
-                data: {
-                    type: 'COMMENT',
-                    senderId: userId,
-                    receiverId: post.authorId,
-                    postId
-                }
-            });
-        }
+      await prisma.pollVote.create({ data: { userId, pollId: post.poll.id, optionId } });
     }
+
+    const updated = await reactionPayload(prisma, postId, userId);
+    return c.json({ post: updated, poll: updated?.poll || null });
+  } catch (error) {
+    console.error('[posts] poll vote failed:', error?.message || error);
+    return c.json({ error: 'Gagal memilih pada polling' }, 500);
+  }
+});
+
+// ---------------------------------------------------------------- comments
+
+postsApp.get('/:id/comments', authOptional, async (c) => {
+  const prisma = c.get('prisma');
+  const currentUserId = c.get('userId');
+  const postId = c.req.param('id');
+
+  const post = await prisma.post.findFirst({ where: { id: postId, status: 'ACTIVE' }, select: { id: true } });
+  if (!post) return c.json({ error: 'Post tidak ditemukan' }, 404);
+
+  let currentUser = null;
+  if (currentUserId) currentUser = await prisma.user.findUnique({ where: { id: currentUserId }, select: { id: true, role: true } });
+
+  const comments = await loadPostComments(prisma, postId, currentUser);
+  return c.json({ comments, total: comments.filter((comment) => !comment.isDeleted).length });
+});
+
+// Kept for backwards compatibility with older clients; the implementation is
+// shared with POST /comments/post/:id.
+postsApp.post('/:id/comments', authRequired, (c) => createCommentForPost(c, c.req.param('id')));
+
+postsApp.delete('/:id/comments/:commentId', authRequired, async (c) => {
+  const prisma = c.get('prisma');
+  const userId = c.get('userId');
+  const postId = c.req.param('id');
+  const commentId = c.req.param('commentId');
+
+  const [comment, currentUser] = await Promise.all([
+    prisma.comment.findUnique({ where: { id: commentId }, select: { id: true, postId: true, authorId: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
+  ]);
+
+  if (!comment) return c.json({ error: 'Komentar tidak ditemukan' }, 404);
+  if (comment.postId !== postId) return c.json({ error: 'Komentar tidak cocok dengan post' }, 400);
+
+  const moderator = currentUser?.role === 'mod' || currentUser?.role === 'dev';
+  if (comment.authorId !== userId && !moderator) return c.json({ error: 'Bukan komentar milik Anda' }, 403);
+
+  await prisma.comment.update({ where: { id: commentId }, data: { deletedAt: new Date() } });
+  await prisma.notification.deleteMany({ where: { commentId } }).catch(() => null);
+
+  return c.json({ ok: true, message: 'Komentar berhasil dihapus' });
+});
+
+// ---------------------------------------------------------------- views & stats
+
+postsApp.post('/:id/view', authOptional, async (c) => {
+  const prisma = c.get('prisma');
+  const postId = c.req.param('id');
+  const userId = c.get('userId') || null;
+
+  try {
+    await prisma.postView.create({
+      data: {
+        postId,
+        userId,
+        ipAddress: c.req.header('CF-Connecting-IP') || null,
+      },
+    }).catch(() => null);
+
+    await prisma.post.update({ where: { id: postId }, data: { viewCount: { increment: 1 } } });
+    return c.json({ ok: true });
+  } catch {
+    return c.json({ ok: true, skipped: true });
+  }
+});
+
+postsApp.get('/stats/:username', authOptional, async (c) => {
+  const prisma = c.get('prisma');
+  const username = c.req.param('username');
+
+  try {
+    const user = await prisma.user.findUnique({ where: { username } });
+    if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+    const [totalPosts, totalComments, totalViews, postsData, reactionsReceived] = await Promise.all([
+      prisma.post.count({ where: { authorId: user.id, status: 'ACTIVE', deletedAt: null } }),
+      prisma.comment.count({ where: { authorId: user.id, deletedAt: null } }),
+      prisma.post.aggregate({ where: { authorId: user.id, status: 'ACTIVE' }, _sum: { viewCount: true } }),
+      prisma.post.findMany({
+        where: { authorId: user.id, status: 'ACTIVE', deletedAt: null },
+        select: { content: true, createdAt: true },
+      }),
+      prisma.reaction.count({ where: { post: { authorId: user.id } } }),
+    ]);
+
+    const totalWords = postsData.reduce(
+      (sum, post) => sum + (post.content || '').trim().split(/\s+/).filter(Boolean).length,
+      0,
+    );
+    const uniqueDays = new Set(postsData.map((post) => new Date(post.createdAt).toDateString())).size;
 
     return c.json({
-        comment: {
-            id: comment.id,
-            content: comment.content,
-            createdAt: comment.createdAt,
-            updatedAt: comment.updatedAt,
-            isMine: true,
-            parentId: comment.parentId || null,
-            author: {
-                id: comment.author.id,
-                username: comment.author.username,
-                displayName: comment.author.displayName || comment.author.username,
-                avatarUrl: comment.author.avatarUrl || ''
-            }
-        }
-    }, 201);
-});
-
-// DELETE /posts/:id/comments/:commentId - Hapus komentar
-postsApp.delete('/:id/comments/:commentId', authRequired, async (c) => {
-    const prisma = c.get('prisma');
-    const userId = c.get('userId');
-    const commentId = c.req.param('commentId');
-    const postId = c.req.param('id');
-
-    const comment = await prisma.comment.findUnique({
-        where: { id: commentId }
+      totalPosts,
+      totalComments,
+      totalViews: totalViews._sum?.viewCount || 0,
+      totalWords,
+      uniqueDays,
+      avgWordsPerPost: totalPosts > 0 ? Math.round(totalWords / totalPosts) : 0,
+      reactionsReceived,
+      currentStreak: user.currentStreak,
+      longestStreak: user.longestStreak,
     });
-
-    if (!comment) return c.json({ error: 'Komentar tidak ditemukan' }, 404);
-
-    if (comment.postId !== postId) {
-        return c.json({ error: 'Komentar tidak cocok dengan post' }, 400);
-    }
-
-    if (comment.authorId !== userId) {
-        return c.json({ error: 'Bukan komentar milik Anda' }, 403);
-    }
-
-    await prisma.comment.update({
-        where: { id: commentId },
-        data: { deletedAt: new Date() }
-    });
-
-    return c.json({ ok: true, message: 'Komentar berhasil dihapus' });
-});
-
-
-// ⭐ POST /posts/:id/view — Track post view (increment counter)
-postsApp.post('/:id/view', authOptional, async (c) => {
-    const prisma = c.get('prisma');
-    const postId = c.req.param('id');
-
-    try {
-        await prisma.post.update({
-            where: { id: postId },
-            data: { viewCount: { increment: 1 } }
-        });
-        return c.json({ ok: true });
-    } catch (e) {
-        return c.json({ ok: true }); // never fail on view tracking
-    }
-});
-
-// ⭐ GET /posts/stats/:username — Writing statistics for a user
-postsApp.get('/stats/:username', authOptional, async (c) => {
-    const prisma = c.get('prisma');
-    const username = c.req.param('username');
-
-    try {
-        const user = await prisma.user.findUnique({ where: { username } });
-        if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
-
-        const [totalPosts, totalComments, totalViews, postsData] = await Promise.all([
-            prisma.post.count({ where: { authorId: user.id, status: 'ACTIVE', deletedAt: null } }),
-            prisma.comment.count({ where: { authorId: user.id, deletedAt: null } }),
-            prisma.post.aggregate({ where: { authorId: user.id, status: 'ACTIVE' }, _sum: { viewCount: true } }),
-            prisma.post.findMany({
-                where: { authorId: user.id, status: 'ACTIVE', deletedAt: null },
-                select: { content: true, createdAt: true }
-            })
-        ]);
-
-        const totalWords = postsData.reduce((sum, p) => sum + (p.content || '').trim().split(/\s+/).filter(Boolean).length, 0);
-        const uniqueDays = new Set(postsData.map(p => new Date(p.createdAt).toDateString())).size;
-
-        return c.json({
-            totalPosts,
-            totalComments,
-            totalViews: totalViews._sum?.viewCount || 0,
-            totalWords,
-            uniqueDays,
-            avgWordsPerPost: totalPosts > 0 ? Math.round(totalWords / totalPosts) : 0,
-            currentStreak: user.currentStreak,
-            longestStreak: user.longestStreak
-        });
-    } catch (e) {
-        console.error('Error fetching stats:', e);
-        return c.json({ error: 'Gagal memuat statistik' }, 500);
-    }
+  } catch (error) {
+    console.error('[posts] stats failed:', error?.message || error);
+    return c.json({ error: 'Gagal memuat statistik' }, 500);
+  }
 });
 
 export default postsApp;

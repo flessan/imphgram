@@ -1,0 +1,24 @@
+# Security headers (Cloudflare Pages)
+#
+# Notes:
+#  * X-Frame-Options is intentionally NOT set globally: /embed/:id must be frameable.
+#    frame-ancestors below restricts framing of the app shell to same-origin.
+#  * Keeping the policy in sync with the app matters:
+#      - img-src includes Telegraph Cloud + legacy Cloudinary + Tenor/Giphy (GIF)
+#      - frame-src allows the YouTube/Spotify embeds rendered by PostCard
+#      - connect-src allows the Telegraph API and Turnstile verification
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://telestorage.pages.dev https://res.cloudinary.com https://media.tenor.com https://media.giphy.com https://i.giphy.com https://*.giphy.com; media-src 'self' blob: https://telestorage.pages.dev https://res.cloudinary.com; connect-src 'self' https://telestorage.pages.dev https://challenges.cloudflare.com; frame-src https://www.youtube.com https://open.spotify.com https://challenges.cloudflare.com; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Embeddable single-post view: allow framing anywhere, keep everything else strict.
+/embed/*
+  Content-Security-Policy: frame-ancestors *
+  X-Content-Type-Options: nosniff
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff

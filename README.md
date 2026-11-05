@@ -6,10 +6,12 @@
 
 ## ✨ Fitur Utama
 
-- 📝 **Rich Text Editor** — Bold, italic, code, link, GIF, emoji
-- 💬 **Komentar Berlapis** — Diskusi terstruktur dengan thread
-- 📊 **Polling** — Buat jajak pendapat interaktif
-- 😄 **Reactions** — 👍 ❤️ 😂 😮 😢 🔥
+- 📝 **Rich Text Editor** — Bold, italic, code, link, gambar, GIF, emoji, drag & drop
+- 💬 **Komentar Berlapis** — Diskusi bertingkat, reaksi pada komentar dan balasan
+- 📊 **Polling** — Jajak pendapat dengan hasil langsung dan batas waktu
+- 😄 **15 Reactions** — 7 reaksi inti (👍 ❤️ 🫂 😂 😮 😢 😡) + 8 reaksi tambahan, lengkap dengan "siapa yang bereaksi"
+- 🖼️ **Galeri Media** — Semua unggahan di satu tempat, dengan pemakaian penyimpanan
+- 🔁 **Migrasi Cloudinary** — Aset lama dipindahkan ke Telegraph Cloud tanpa merusak URL lama
 - 🔖 **Bookmark** — Simpan postingan favorit
 - 📌 **Pin Post** — Sematkan postingan di profil
 - 🔍 **Pencarian** — Postingan, pengguna, tag
@@ -68,7 +70,26 @@ npm run prisma:migrate:deploy
 
 # Build for production
 npm run build
+
+# Tests, syntax check and build in one go
+npm run verify
+npm test            # unit + API + component tests (Vitest)
 ```
+
+## ✅ Testing
+
+`npm test` menjalankan tiga lapis pengujian tanpa membutuhkan database:
+
+| Suite | What it covers |
+|---|---|
+| `tests/migrations.test.js` | Every `prisma/migrations/*/migration.sql` replayed against a real in-process PostgreSQL (PGlite) — tables, columns, enums and indexes |
+| `tests/api.test.js`, `tests/admin.test.js`, `tests/feed.test.js`, `tests/reactions.test.js` | The real Hono app with an in-memory Prisma double: auth, posts, comments, reactions, polls, bookmarks, blocks, notifications, moderation, media, feed and search |
+| `tests/components/ui.test.jsx` | React components rendered in jsdom (reaction picker, poll card, media grid + lightbox, comment threading) |
+| `tests/format.test.js`, `tests/media-utils.test.js` | Pure helpers (formatting, markdown media extraction, URL classification) |
+
+`node scripts/check-syntax.mjs` runs `node --check` on every backend module and
+parses every JSX file with esbuild, so CI fails on a broken component before the
+full production build runs.
 
 `npm run build` runs `prisma migrate deploy` before generating the client. This is
 intentional: Cloudflare Pages does not run Prisma migrations automatically, and
@@ -109,6 +130,21 @@ The application deliberately caps files at 5 MiB even though Telegraph Cloud has
 
 Existing media URLs already saved in user profiles or post content are not rewritten by this change. Existing Cloudinary URLs continue to render; after a user changes their avatar/banner or uploads new post media, the new asset is stored in Telegraph Cloud. The Cloudinary credentials are no longer needed for new profile uploads.
 
+## 🧭 Layout & Navigasi
+
+Rails tiga kolom yang tetap terasa seperti platform sosial:
+
+- **Rail kiri** — identitas anggota, tombol buat post, grup kanal (Jelajahi / Ruang Saya),
+  dan footer pengaturan/tema/keluar. Di layar kecil rail menjadi drawer.
+- **Kolom tengah** — feed dengan tab (Untuk kamu / Mengikuti / Terbaru), stories rail
+  "aktif hari ini" yang berasal dari `GET /api/feed/stories`, dan kartu post yang sama
+  di semua halaman.
+- **Rail kanan** — trending, tag populer, dan saran pengguna.
+
+Semua ikon reaksi memakai vektor (crisp di segala ukuran), animasi menghormati
+`prefers-reduced-motion`, setiap kontrol punya label aksesibel, dan navigasi keyboard
+memakai skip link, `aria-current`, serta focus ring yang konsisten.
+
 ## 🔒 Prinsip Keamanan
 
 - Cloudflare Turnstile (anti-bot)
@@ -116,7 +152,7 @@ Existing media URLs already saved in user profiles or post content are not rewri
 - Input validation & HTML sanitization
 - JWT authentication
 - SSRF prevention untuk embed
-- CSP headers
+- CSP ketat lewat `web/public/_headers` (img/frame/connect dibatasi ke Telegraph Cloud, Cloudinary lama, dan Turnstile; `/embed/*` tetap bisa di-iframe)
 
 ## 📐 Design Philosophy
 
