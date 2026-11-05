@@ -49,11 +49,20 @@ export function classifyUrl(url) {
 export function extractUrls(text) {
     if (!text) return [];
 
-    const urlRegex = /https?:\/\/[^\s<]+[^<.,:;"')\]\s]/g;
+    const urlRegex = /https?:\/\/[^\s<>"']+/g;
     const matches = text.match(urlRegex) || [];
+    const normalized = matches
+        .map((url) => url.replace(/[.,!?;:]+$/g, '').replace(/[)\]}]+$/g, ''))
+        .filter((url) => {
+            try {
+                const parsed = new URL(url);
+                return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+            } catch {
+                return false;
+            }
+        });
 
-    // Remove duplicates
-    return [...new Set(matches)];
+    return [...new Set(normalized)];
 }
 
 /**
@@ -134,5 +143,5 @@ export function isDirectImage(url) {
  */
 export function isDirectVideo(url) {
     if (!url) return false;
-    return /\.(mp4|webm|ogg)(?:\?.*)?$/i.test(url);
+    return /\.(mp4|webm|mov|ogg)(?:\?.*)?$/i.test(url);
 }
