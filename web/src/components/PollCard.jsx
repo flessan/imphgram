@@ -29,14 +29,14 @@ export default function PollCard({ poll, busy = false, canVote = true, onVote })
 
   const closed = useMemo(() => {
     if (!poll) return true;
-    if (poll.isClosed) return true;
+    if (poll.isClosed || poll.isExpired) return true;
     return Boolean(poll.endsAt && new Date(poll.endsAt).getTime() <= now);
   }, [poll, now]);
 
   if (!poll || !Array.isArray(poll.options) || poll.options.length === 0) return null;
 
   const totalVotes = poll.totalVotes ?? poll.options.reduce((sum, option) => sum + (option.votes || option.voteCount || 0), 0);
-  const hasVoted = Boolean(poll.userVoteOptionId);
+  const hasVoted = Boolean(poll.userVoteOptionId || poll.hasVoted);
   const showResults = hasVoted || closed || poll.showResults;
   const remaining = timeLeft(poll.endsAt, now);
 
@@ -61,10 +61,11 @@ export default function PollCard({ poll, busy = false, canVote = true, onVote })
 
       <div className="poll-options" role={showResults ? 'list' : 'radiogroup'}>
         {poll.options.map((option) => {
-          const votes = option.votes ?? option.voteCount ?? 0;
+          // The API serializer returns votesCount; older clients used votes / voteCount.
+          const votes = Math.max(0, Number(option.votes ?? option.voteCount ?? option.votesCount ?? 0) || 0);
           const percent = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
           const mine = poll.userVoteOptionId === option.id;
-          const max = Math.max(...poll.options.map((item) => item.votes ?? item.voteCount ?? 0), 1);
+          const max = Math.max(...poll.options.map((item) => Math.max(0, Number(item.votes ?? item.voteCount ?? item.votesCount ?? 0) || 0)), 1);
 
           if (showResults) {
             return (
