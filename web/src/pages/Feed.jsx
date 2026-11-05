@@ -1,17 +1,34 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import { CreatePostBar } from '../components/Composer.jsx';
 import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
 import DailyPromptCard from '../components/DailyPromptCard.jsx';
+import StoriesContainer from '../components/StoriesContainer.jsx';
+import { IconRefreshCw, IconSparkles, IconClock, IconUsers } from '../components/Icons.jsx';
 
-function SkeletonLoader() {
+/* ============================================
+   FEED
+   Tabs (Untuk kamu / Mengikuti / Terbaru), prompt harian, infinite scroll
+   with real error handling, per-tab cache and a live "new posts" affordance.
+   ============================================ */
+
+const TABS = [
+  { id: 'for_you', label: 'Untuk kamu', icon: IconSparkles, endpoint: '/feed/for-you' },
+  { id: 'following', label: 'Mengikuti', icon: IconUsers, endpoint: '/posts/feed', requiresAuth: true },
+  { id: 'recent', label: 'Terbaru', icon: IconClock, endpoint: '/feed/recent' },
+];
+
+const PAGE_SIZE = 20;
+const feedCache = new Map();
+
+function FeedSkeleton() {
   return (
-    <>
-      {[1, 2, 3].map(i => (
-        <div key={i} className="skeleton-card">
+    <div className="feed-skeletons" aria-live="polite" aria-busy="true">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="skeleton-card">
           <div className="skeleton-avatar" />
           <div className="skeleton-body">
             <div className="skeleton-line short" />
@@ -20,80 +37,69 @@ function SkeletonLoader() {
           </div>
         </div>
       ))}
-    </>
+    </div>
   );
 }
 
-// Simple per-tab cache
-const feedCache = {};
-
 export default function Feed() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialTab = TABS.some((tab) => tab.id === searchParams.get('tab')) ? searchParams.get('tab') : 'for_you';
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [posts, setPosts] = useState([]);
-  const [activeTab, setActiveTab] = useState('for_you');
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [feedError, setFeedError] = useState('');
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
-  const bottomRef = useRef(null);
-  const inFlightRequests = useRef(new Set());
+  const sentinelRef = useRef(null);
+  const inFlight = useRef(new Set());
 
-  // Show onboarding for new users
   useEffect(() => {
-    if (user && !localStorage.getItem('anonimbuz_onboarded')) {
-      setShowOnboarding(true);
-    }
+    if (user && !localStorage.getItem('anonimbuz_onboarded')) setShowOnboarding(true);
   }, [user]);
 
   const loadFeed = useCallback(async (pageNum = 1, append = false, tab = activeTab) => {
-    const requestKey = `${tab}:${pageNum}`;
-    if (inFlightRequests.current.has(requestKey)) return false;
-    inFlightRequests.current.add(requestKey);
+    const key = `${tab}:${pageNum}`;
+    if (inFlight.current.has(key)) return false;
+    inFlight.current.add(key);
 
-    if (!append) setLoading(true);
-    else setLoadingMore(true);
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     setFeedError('');
 
     try {
-      let endpoint = '/feed/recent';
-      if (tab === 'for_you') endpoint = '/feed/for-you';
-      else if (tab === 'following' && user) endpoint = '/posts/feed';
+      const config = TABS.find((entry) => entry.id === tab) || TABS[0];
+      const response = await api.get(`${config.endpoint}?page=${pageNum}&limit=${PAGE_SIZE}`);
+      const incoming = response.data.posts || [];
+      const more = response.data.hasMore ?? incoming.length === PAGE_SIZE;
 
-      const res = await api.get(`${endpoint}?page=${pageNum}&limit=20`);
-      const fetchedPosts = res.data.posts || [];
-      const fetchedHasMore = res.data.hasMore ?? (fetchedPosts.length === 20);
-
-      if (append) {
-        setPosts(prev => [...prev, ...fetchedPosts]);
-      } else {
-        setPosts(fetchedPosts);
-      }
+      setPosts((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((post) => post.id));
+        return [...prev, ...incoming.filter((post) => !seen.has(post.id))];
+      });
       setPage(pageNum);
-      setHasMore(fetchedHasMore);
-
-      // Save to cache
-      feedCache[tab] = { posts: append ? [...(feedCache[tab]?.posts || []), ...fetchedPosts] : fetchedPosts, page: pageNum, hasMore: fetchedHasMore };
+      setHasMore(more);
+      feedCache.set(tab, { posts: append ? [...(feedCache.get(tab)?.posts || []), ...incoming] : incoming, page: pageNum, hasMore: more });
       return true;
     } catch (err) {
-      console.error('Failed to load feed:', err);
-      // Stop IntersectionObserver from retrying a failed page continuously.
       setHasMore(false);
-      setFeedError(err.response?.data?.error || 'Feed gagal dimuat. Silakan coba lagi.');
+      setFeedError(err.response?.data?.error || 'Feed gagal dimuat. Periksa koneksi lalu coba lagi.');
       return false;
     } finally {
-      inFlightRequests.current.delete(requestKey);
+      inFlight.current.delete(key);
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [activeTab, user]);
+  }, [activeTab]);
 
-  // Load feed on mount and tab change
   useEffect(() => {
-    const cached = feedCache[activeTab];
+    const cached = feedCache.get(activeTab);
     if (cached?.posts?.length) {
       setPosts(cached.posts);
       setPage(cached.page);
@@ -104,135 +110,151 @@ export default function Feed() {
     }
   }, [activeTab, loadFeed]);
 
-  // Infinite scroll
   useEffect(() => {
-    if (!bottomRef.current || loading || loadingMore || !hasMore) return;
-    const obs = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && hasMore && !loading && !loadingMore) {
-        loadFeed(page + 1, true);
-      }
-    }, { threshold: 0.1 });
-    obs.observe(bottomRef.current);
-    return () => obs.disconnect();
-  }, [bottomRef.current, hasMore, loading, loadingMore, page, loadFeed]);
+    const node = sentinelRef.current;
+    if (!node || loading || loadingMore || !hasMore) return undefined;
 
-  // Listen for new posts
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) loadFeed(page + 1, true, activeTab);
+    }, { rootMargin: '300px 0px', threshold: 0.01 });
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, loadingMore, hasMore, page, activeTab, loadFeed]);
+
   useEffect(() => {
-    const handler = (e) => {
-      const newPost = e.detail;
-      if (newPost && activeTab === 'for_you') {
-        setPosts(prev => [newPost, ...prev]);
-        if (feedCache[activeTab]) feedCache[activeTab].posts = [newPost, ...feedCache[activeTab].posts];
-      }
+    const handler = (event) => {
+      const created = event.detail;
+      if (!created) return;
+      setPosts((prev) => (prev.some((post) => post.id === created.id) ? prev : [created, ...prev]));
+      const cached = feedCache.get(activeTab);
+      if (cached) cached.posts = [created, ...cached.posts];
     };
     window.addEventListener('new-post-created', handler);
     return () => window.removeEventListener('new-post-created', handler);
   }, [activeTab]);
 
-  const handleTabClick = (tab) => {
+  function selectTab(tab) {
     if (activeTab === tab) {
-      // Refresh current tab
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      feedCache[tab] = null;
+      feedCache.delete(tab);
       loadFeed(1, false, tab);
-    } else {
-      setActiveTab(tab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
-  };
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
-  const handlePostDeleted = (id) => {
-    setPosts(prev => prev.filter(p => p.id !== id));
-  };
-
-  const handleRefresh = async () => {
+  async function refresh() {
     if (refreshing) return;
     setRefreshing(true);
-    navigator.vibrate?.(15);
-    feedCache[activeTab] = null;
+    navigator.vibrate?.(12);
+    feedCache.delete(activeTab);
     await loadFeed(1, false, activeTab);
-    setTimeout(() => setRefreshing(false), 500);
-  };
+    setRefreshing(false);
+  }
+
+  const activeConfig = TABS.find((tab) => tab.id === activeTab) || TABS[0];
+  const showFollowingHint = activeConfig.requiresAuth && !user;
 
   return (
-    <div style={{ minHeight: '100%' }}>
-      {/* Pull to refresh */}
-      <div className={`ptr-indicator ${refreshing ? 'active' : ''}`}>
-        <div className="ptr-spinner" />
-      </div>
+    <div className="feed-page">
+      <StoriesContainer />
 
-      {/* Tabs */}
-      <div className="feed-tabs">
-        <button className={`feed-tab ${activeTab === 'for_you' ? 'active' : ''}`} onClick={() => handleTabClick('for_you')}>
-          Untuk Kamu
+      <div className="feed-toolbar">
+        <div className="feed-tabs" role="tablist" aria-label="Jenis feed">
+          {TABS.map((tab) => {
+            const IconComponent = tab.icon;
+            const disabled = tab.requiresAuth && !user;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={`feed-tab ${activeTab === tab.id ? 'active' : ''}`}
+                onClick={() => !disabled && selectTab(tab.id)}
+                disabled={disabled}
+                title={disabled ? 'Masuk untuk melihat feed mengikuti' : undefined}
+              >
+                <IconComponent size={15} /> {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className={`icon-button refresh-btn ${refreshing ? 'is-spinning' : ''}`}
+          onClick={refresh}
+          aria-label="Muat ulang feed"
+          title="Muat ulang feed"
+          disabled={refreshing || loading}
+        >
+          <IconRefreshCw size={17} />
         </button>
-        {user && (
-          <button className={`feed-tab ${activeTab === 'following' ? 'active' : ''}`} onClick={() => handleTabClick('following')}>
-            Mengikuti
-          </button>
-        )}
       </div>
 
-      {/* Create Post Bar */}
       {user && <CreatePostBar />}
+      {user && <DailyPromptCard />}
 
       {feedError && (
-        <div className="empty-state" style={{ padding: 20 }} role="alert">
-          <p className="empty-state-text" style={{ marginBottom: 12 }}>{feedError}</p>
-          <button
-            className="profile-btn primary"
-            onClick={() => {
-              const append = posts.length > 0;
-              setHasMore(true);
-              loadFeed(append ? page + 1 : 1, append, activeTab);
-            }}
-          >
-            Coba Lagi
+        <div className="inline-alert error" role="alert" style={{ margin: '0 12px 14px' }}>
+          <span>{feedError}</span>
+          <button type="button" className="btn-text" onClick={() => { setHasMore(true); loadFeed(posts.length ? page + 1 : 1, posts.length > 0, activeTab); }}>
+            Coba lagi
           </button>
         </div>
       )}
 
-      {/* Content */}
       {loading ? (
-        <SkeletonLoader />
+        <FeedSkeleton />
+      ) : showFollowingHint ? (
+        <div className="empty-state">
+          <div className="empty-state-icon" aria-hidden="true">👥</div>
+          <h3 className="empty-state-title">Masuk untuk melihat feed mengikuti</h3>
+          <p className="empty-state-text">Ikuti penulis favorit Anda dan lihat tulisan mereka di satu tempat.</p>
+          <Link to="/login" className="btn-filled">Masuk</Link>
+        </div>
       ) : posts.length === 0 && !feedError ? (
         <div className="empty-state">
-          <div className="empty-state-icon">📝</div>
+          <div className="empty-state-icon" aria-hidden="true">{activeTab === 'following' ? '🫂' : '📝'}</div>
           <h3 className="empty-state-title">
-            {activeTab === 'following' ? 'Ikuti Seseorang' : 'Belum Ada Postingan'}
+            {activeTab === 'following' ? 'Feed mengikuti masih kosong' : 'Belum ada postingan'}
           </h3>
           <p className="empty-state-text">
             {activeTab === 'following'
-              ? 'Feed Mengikuti akan terisi saat Anda mengikuti pengguna lain. Jelajahi dan temukan komunitas Anda!'
+              ? 'Ikuti beberapa penulis dan feed ini akan terisi dengan tulisan mereka.'
               : 'Jadilah yang pertama membagikan tulisan. Platform ini hidup dari kata-kata Anda.'}
           </p>
-          {activeTab === 'following' ? (
-            <Link to="/explore" className="profile-btn primary">Jelajahi Pengguna</Link>
-          ) : (
-            <button className="profile-btn primary" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
-              Tulis Sesuatu
-            </button>
-          )}
+          {activeTab === 'following'
+            ? <Link to="/explore" className="btn-filled">Jelajahi pengguna</Link>
+            : (
+              <button type="button" className="btn-filled" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
+                Tulis sesuatu
+              </button>
+            )}
         </div>
       ) : (
         <div className="feed-list">
-          {posts.map(p => <PostCard key={p.id} post={p} onDeleted={handlePostDeleted} />)}
+          {posts.map((post) => (
+            <PostCard key={post.id} post={post} onDeleted={(id) => setPosts((prev) => prev.filter((item) => item.id !== id))} />
+          ))}
         </div>
       )}
 
-      {/* Infinite scroll trigger */}
       {hasMore && !loading && (
-        <div ref={bottomRef} style={{ height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {loadingMore && <div style={{ fontSize: 13, color: 'var(--md-on-surface-variant)' }}>Memuat...</div>}
+        <div ref={sentinelRef} className="feed-sentinel" aria-hidden="true">
+          {loadingMore && <span className="feed-loading-more">Memuat postingan lain…</span>}
         </div>
       )}
 
       {!hasMore && posts.length > 0 && (
-        <div className="center" style={{ padding: 24, fontSize: 13 }}>
-          — Anda telah mencapai akhir —
-        </div>
+        <p className="feed-end-note">Anda sudah mencapai akhir feed ini.</p>
       )}
 
-      {/* Onboarding */}
       {showOnboarding && <OnboardingModal user={user} onClose={() => setShowOnboarding(false)} />}
     </div>
   );

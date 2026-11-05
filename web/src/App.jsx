@@ -18,7 +18,15 @@ import {
   IconCreate,
   IconBookmark,
   IconSettings,
-  IconInfo
+  IconInfo,
+  IconFlame,
+  IconHash,
+  IconCompass,
+  IconDraft,
+  IconShieldCheck,
+  IconSun,
+  IconMoon,
+  IconLogOut,
 } from './components/Icons.jsx';
 import BackToTop from './components/BackToTop.jsx';
 import TrendingSidebar from './components/TrendingSidebar.jsx';
@@ -222,6 +230,8 @@ export default function App() {
 
   return (
     <div className="app-layout">
+      <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
+
       {/* Top App Bar - Material 3 */}
       <header className={`top-bar ${isScrolled ? 'scrolled' : ''}`}>
         {isSubPage ? (
@@ -290,75 +300,104 @@ export default function App() {
             </button>
           </div>
 
-          <div className="sidebar-group-label">COMMUNITY</div>
-          <Link to="/" className={`sidebar-link ${location.pathname === '/' ? 'active' : ''}`}>
+          {user && (
+            <div className="sidebar-identity desktop-only">
+              <Link to={`/u/${user.username}`} className="sidebar-identity-avatar-link" aria-label="Buka profil saya">
+                {user.avatarUrl
+                  ? <img src={user.avatarUrl} alt="" className="sidebar-identity-avatar" />
+                  : <span className="sidebar-identity-avatar avatar-placeholder" aria-hidden="true">{(user.displayName || user.username || '?').charAt(0).toUpperCase()}</span>}
+              </Link>
+              <div className="sidebar-identity-main">
+                <Link to={`/u/${user.username}`} className="sidebar-identity-name">{user.displayName || user.username}</Link>
+                <span className="sidebar-identity-handle">@{user.username}</span>
+              </div>
+            </div>
+          )}
+
+          {user && (
+            <button type="button" className="sidebar-create-btn" onClick={handleOpenComposer}>
+              <IconCreate filled={false} size={18} />
+              <span>Buat post</span>
+            </button>
+          )}
+
+          <div className="sidebar-group-label">JELAJAHI</div>
+          <Link to="/" className={`sidebar-link ${location.pathname === '/' ? 'active' : ''}`} aria-current={location.pathname === '/' ? 'page' : undefined}>
             <IconHome filled={location.pathname === '/'} />
             <span>Beranda</span>
           </Link>
 
-          <Link to="/explore" className={`sidebar-link ${location.pathname === '/explore' ? 'active' : ''}`}>
-            <IconSearch filled={location.pathname === '/explore'} />
+          <Link to="/explore" className={`sidebar-link ${location.pathname === '/explore' ? 'active' : ''}`} aria-current={location.pathname === '/explore' ? 'page' : undefined}>
+            <IconCompass filled={location.pathname === '/explore'} />
             <span>Jelajah</span>
           </Link>
 
-          <Link to="/about" className={`sidebar-link ${location.pathname === '/about' ? 'active' : ''}`}>
-            <IconInfo filled={location.pathname === '/about'} />
-            <span>Tentang</span>
+          <Link to="/explore?tab=trending" className="sidebar-link">
+            <IconFlame />
+            <span>Trending</span>
+          </Link>
+
+          <Link to="/explore?tab=tags" className="sidebar-link">
+            <IconHash />
+            <span>Tag</span>
           </Link>
 
           {user && (
             <>
-              <div className="sidebar-group-label">YOUR SPACE</div>
-              <Link to="/notifications" className={`sidebar-link ${location.pathname === '/notifications' ? 'active' : ''}`} style={{ position: 'relative' }}>
+              <div className="sidebar-group-label">RUANG SAYA</div>
+              <Link to="/notifications" className={`sidebar-link ${location.pathname === '/notifications' ? 'active' : ''}`} aria-current={location.pathname === '/notifications' ? 'page' : undefined}>
                 <IconNotification filled={location.pathname === '/notifications'} />
                 <span>Notifikasi</span>
                 {unreadCount > 0 && (
-                  <span className="bottom-nav-badge" style={{ right: 16, top: 12, position: 'absolute' }}>
+                  <span className="sidebar-badge" aria-label={`${unreadCount} notifikasi belum dibaca`}>
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </Link>
 
-              <Link to="/bookmarks" className={`sidebar-link ${location.pathname === '/bookmarks' ? 'active' : ''}`}>
+              <Link to="/bookmarks" className={`sidebar-link ${location.pathname === '/bookmarks' ? 'active' : ''}`} aria-current={location.pathname === '/bookmarks' ? 'page' : undefined}>
                 <IconBookmark filled={location.pathname === '/bookmarks'} />
                 <span>Bookmark</span>
               </Link>
 
-              <Link to="/drafts" className={`sidebar-link ${location.pathname === '/drafts' ? 'active' : ''}`}>
-                <span style={{ fontSize: 20, width: 24, textAlign: 'center' }}>📝</span>
+              <Link to="/drafts" className={`sidebar-link ${location.pathname === '/drafts' ? 'active' : ''}`} aria-current={location.pathname === '/drafts' ? 'page' : undefined}>
+                <IconDraft size={22} />
                 <span>Draft</span>
               </Link>
 
-              <Link to={`/u/${user.username}`} className={`sidebar-link ${location.pathname.startsWith('/u/') ? 'active' : ''}`}>
-                <IconProfile filled={location.pathname.startsWith('/u/')} />
-                <span>Profil</span>
+              <Link to={`/u/${user.username}`} className={`sidebar-link ${location.pathname === `/u/${user.username}` ? 'active' : ''}`} aria-current={location.pathname === `/u/${user.username}` ? 'page' : undefined}>
+                <IconProfile filled={location.pathname === `/u/${user.username}`} />
+                <span>Profil saya</span>
               </Link>
 
-              <div className="sidebar-group-label">PREFERENCES</div>
-              <Link to="/settings" className={`sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}>
-                <IconSettings />
-                <span>Pengaturan</span>
-              </Link>
-
-              {user.role === 'dev' && (
-                <Link to="/admin" className={`sidebar-link ${location.pathname === '/admin' ? 'active' : ''}`}>
-                  <IconShield />
-                  <span>Admin Panel</span>
+              <div className="sidebar-footer">
+                <Link to="/settings" className={`sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}>
+                  <IconSettings />
+                  <span>Pengaturan</span>
                 </Link>
-              )}
 
-              <button className="sidebar-create-btn" onClick={handleOpenComposer}>
-                <IconCreate filled={false} size={18} />
-                <span>Buat Post</span>
-              </button>
+                {(user.role === 'dev' || user.role === 'mod') && (
+                  <Link to={user.role === 'dev' ? '/admin' : '/moderation'} className={`sidebar-link ${['/admin', '/moderation'].includes(location.pathname) ? 'active' : ''}`}>
+                    <IconShieldCheck />
+                    <span>{user.role === 'dev' ? 'Panel Admin' : 'Moderasi'}</span>
+                  </Link>
+                )}
 
-              <button
-                className="profile-btn"
-                style={{ marginTop: 'auto', width: '100%', borderColor: 'var(--md-outline-variant)' }}
-                onClick={() => { logout(); navigate('/login'); }}
-              >
-                Keluar
-              </button>
+                <Link to="/about" className={`sidebar-link ${location.pathname === '/about' ? 'active' : ''}`}>
+                  <IconInfo />
+                  <span>Tentang</span>
+                </Link>
+
+                <button type="button" className="sidebar-link" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}>
+                  {theme === 'dark' ? <IconSun /> : <IconMoon />}
+                  <span>{theme === 'dark' ? 'Tema terang' : 'Tema gelap'}</span>
+                </button>
+
+                <button type="button" className="sidebar-link" onClick={() => { logout(); navigate('/login'); }}>
+                  <IconLogOut />
+                  <span>Keluar</span>
+                </button>
+              </div>
             </>
           )}
 
@@ -366,12 +405,13 @@ export default function App() {
             <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <Link to="/login" className="btn-filled" style={{ textAlign: 'center', justifyContent: 'center' }}>Masuk</Link>
               <Link to="/register" className="btn-outlined" style={{ textAlign: 'center', justifyContent: 'center' }}>Daftar</Link>
+              <Link to="/about" className="btn-text" style={{ justifyContent: 'center' }}>Tentang Anonimbuz</Link>
             </div>
           )}
         </aside>
 
         {/* Main Content */}
-        <main className="container">
+        <main className="container" id="main-content" tabIndex={-1}>
           <Suspense fallback={
             <div style={{ padding: 16 }}>
               {[1,2,3].map(i => (

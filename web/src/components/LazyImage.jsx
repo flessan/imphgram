@@ -1,57 +1,85 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
-export default function LazyImage({ src, alt, className = '', style = {} }) {
-  const [loaded, setLoaded] = useState(false);
+/* ============================================
+   LAZY IMAGE
+   Progressive loading with blur-up placeholder, retry on error and
+   native lazy loading. Used for avatars, banners and gallery thumbnails.
+   ============================================ */
+
+export default function LazyImage({
+  src,
+  alt = '',
+  className = '',
+  style = {},
+  width,
+  height,
+  aspectRatio,
+  priority = false,
+  fallback = null,
+  onLoad,
+  ...rest
+}) {
+  const [status, setStatus] = useState(src ? 'loading' : 'empty');
+  const [attempt, setAttempt] = useState(0);
+  const imgRef = useRef(null);
+
+  useEffect(() => {
+    setStatus(src ? 'loading' : 'empty');
+    setAttempt(0);
+  }, [src]);
+
+  // Cached images may fire load before React attaches handlers.
+  useEffect(() => {
+    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
+      setStatus('ready');
+    }
+  }, [src]);
+
+  if (!src || status === 'empty') {
+    return fallback;
+  }
+
+  const computedStyle = aspectRatio ? { ...style, aspectRatio: String(aspectRatio) } : style;
 
   return (
-    <div style={{
-      position: 'relative',
-      overflow: 'hidden',
-      background: 'var(--color-surface-2)',
-      borderRadius: style.borderRadius || 'inherit',
-      width: style.width || '100%',
-      height: style.height || '100%',
-      ...style
-    }}>
-      {/* Blur-up placeholder overlay */}
-      {!loaded && (
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(255, 255, 255, 0.05)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          zIndex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: '14px',
-          color: 'var(--color-text-secondary)'
-        }}>
-          Memuat gambar...
-        </div>
+    <span
+      className={`lazy-image ${className} is-${status}`}
+      style={computedStyle}
+      data-status={status}
+    >
+      {status === 'loading' && <span className="lazy-image-placeholder" aria-hidden="true" />}
+
+      {status !== 'error' && (
+        <img
+          ref={imgRef}
+          src={src}
+          alt={alt}
+          width={width}
+          height={height}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={priority ? 'high' : 'auto'}
+          onLoad={(event) => { setStatus('ready'); onLoad?.(event); }}
+          onError={() => {
+            if (attempt < 1) {
+              // One retry covers transient Telegraph/CDN hiccups.
+              setAttempt((value) => value + 1);
+              setTimeout(() => {
+                if (imgRef.current) imgRef.current.src = `${src}${src.includes('?') ? '&' : '?'}retry=${attempt + 1}`;
+              }, 700);
+            } else {
+              setStatus('error');
+            }
+          }}
+          {...rest}
+        />
       )}
-      
-      {/* Real image */}
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        onLoad={() => setLoaded(true)}
-        className={className}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: style.objectFit || 'cover',
-          display: 'block',
-          filter: loaded ? 'none' : 'blur(20px)',
-          transition: 'filter 0.4s ease-out',
-          opacity: loaded ? 1 : 0.3
-        }}
-      />
-    </div>
+
+      {status === 'error' && (
+        <span className="lazy-image-error" role="img" aria-label={alt || 'Gambar gagal dimuat'}>
+          <span aria-hidden="true">🖼️</span>
+        </span>
+      )}
+    </span>
   );
 }

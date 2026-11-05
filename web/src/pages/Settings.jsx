@@ -1,19 +1,79 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
-import { IconBack } from '../components/Icons.jsx';
+import LazyImage from '../components/LazyImage.jsx';
+import { downloadJson, ACCEPT_ATTRIBUTE, DEFAULT_MAX_BYTES } from '../utils/media.js';
+import { formatBytes, relativeTime } from '../utils/format.js';
+import {
+  IconBack, IconCamera, IconImage, IconDownload, IconTrash, IconRefreshCw,
+  IconCheck, IconClose, IconShield, IconCopy, IconSun, IconMoon,
+} from '../components/Icons.jsx';
+
+/* ============================================
+   SETTINGS
+   Tabs: Profil, Media, Privasi, Tampilan, Akun.
+   Every tab has loading, empty and error states; destructive actions confirm.
+   ============================================ */
+
+const TABS = [
+  { id: 'profile', label: 'Profil' },
+  { id: 'media', label: 'Media' },
+  { id: 'privacy', label: 'Privasi' },
+  { id: 'appearance', label: 'Tampilan' },
+  { id: 'account', label: 'Akun' },
+];
+
+function Field({ label, hint, children, counter }) {
+  return (
+    <div className="field">
+      <label>{label}</label>
+      {children}
+      <div className="field-foot">
+        {hint && <span className="field-hint">{hint}</span>}
+        {counter && <span className="field-counter">{counter}</span>}
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, label, description }) {
+  return (
+    <label className="toggle-row">
+      <span className="toggle-text">
+        <span className="toggle-label">{label}</span>
+        {description && <span className="toggle-desc">{description}</span>}
+      </span>
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} role="switch" aria-label={label} />
+      <span className="toggle-track" aria-hidden="true"><span className="toggle-thumb" /></span>
+    </label>
+  );
+}
 
 export default function Settings({ theme, toggleTheme, accentIndex, setAccent, presets, onOpenShortcuts }) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
 
+  const [tab, setTab] = useState('profile');
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+
+  const [gallery, setGallery] = useState([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryError, setGalleryError] = useState('');
+  const [usage, setUsage] = useState(null);
+  const [migrating, setMigrating] = useState(false);
+  const [migrationPlan, setMigrationPlan] = useState(null);
+
+  const [prefs, setPrefs] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('anonia_prefs') || '{}');
+    } catch { return {}; }
+  });
 
   const avatarRef = useRef(null);
   const bannerRef = useRef(null);
@@ -25,62 +85,124 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!msg) return undefined;
+    const timer = setTimeout(() => setMsg(''), 3200);
+    return () => clearTimeout(timer);
+  }, [msg]);
+
+  const flash = (text) => { setMsg(text); setErr(''); };
+
+  const loadMedia = useCallback(async () => {
+    setGalleryLoading(true);
+    setGalleryError('');
+    try {
+      const [galleryResponse, usageResponse] = await Promise.all([
+        api.get('/media/gallery'),
+        api.get('/media/usage'),
+      ]);
+      setGallery(galleryResponse.data.assets || galleryResponse.data.media || []);
+      setUsage(usageResponse.data);
+    } catch (error) {
+      setGalleryError(error.response?.data?.error || 'Media gagal dimuat.');
+    } finally {
+      setGalleryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'media' && gallery.length === 0 && !galleryLoading && !galleryError) loadMedia();
+  }, [tab, gallery.length, galleryLoading, galleryError, loadMedia]);
+
   async function saveProfile(e) {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    setMsg('');
     try {
-      const res = await api.patch('/users/me', { displayName, bio });
-      setUser(res.data.user);
-      setMsg('Profil berhasil diperbarui');
-      setTimeout(() => setMsg(''), 3000);
+      const response = await api.patch('/users/me', { displayName: displayName.trim(), bio: bio.trim() });
+      setUser(response.data.user);
+      flash('Profil diperbarui.');
     } catch (error) {
-      setErr(error.response?.data?.error || 'Gagal menyimpan');
+      setErr(error.response?.data?.error || 'Gagal menyimpan profil.');
     } finally {
       setBusy(false);
     }
   }
 
-  async function uploadAvatar(e) {
-    const file = e.target.files?.[0];
+  async function uploadImage(kind, event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { setErr('Ukuran file maks 5MB'); return; }
+
+    const limit = kind === 'avatar' ? DEFAULT_MAX_BYTES.avatar : DEFAULT_MAX_BYTES.banner;
+    if (!file.type.startsWith('image/')) { setErr('Berkas harus berupa gambar.'); return; }
+    if (file.size > limit) { setErr(`Ukuran maksimal ${formatBytes(limit)}.`); return; }
 
     setBusy(true);
     setErr('');
-    const formData = new FormData();
-    formData.append('file', file);
+    const form = new FormData();
+    form.append('file', file);
     try {
-      const res = await api.post('/users/me/avatar', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setUser(res.data.user);
-      setMsg('Avatar berhasil diunggah');
-      setTimeout(() => setMsg(''), 3000);
+      const response = await api.post(`/users/me/${kind}`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000,
+      });
+      setUser(response.data.user);
+      flash(kind === 'avatar' ? 'Avatar diperbarui.' : 'Banner diperbarui.');
     } catch (error) {
-      setErr(error.response?.data?.error || 'Gagal upload');
+      setErr(error.response?.data?.error || 'Gagal mengunggah gambar.');
     } finally {
       setBusy(false);
     }
   }
 
-  async function uploadBanner(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { setErr('Ukuran file maks 5MB'); return; }
-
+  async function removeImage(kind) {
+    if (!window.confirm(kind === 'avatar' ? 'Hapus avatar?' : 'Hapus banner?')) return;
     setBusy(true);
-    setErr('');
-    const formData = new FormData();
-    formData.append('file', file);
     try {
-      const res = await api.post('/users/me/banner', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setUser(res.data.user);
-      setMsg('Banner berhasil diunggah');
-      setTimeout(() => setMsg(''), 3000);
+      const response = await api.delete(`/users/me/${kind}`);
+      setUser(response.data.user);
+      flash(kind === 'avatar' ? 'Avatar dihapus.' : 'Banner dihapus.');
     } catch (error) {
-      setErr(error.response?.data?.error || 'Gagal upload');
+      setErr(error.response?.data?.error || 'Gagal menghapus gambar.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function runMigration(dryRun) {
+    setMigrating(true);
+    setErr('');
+    try {
+      const response = await api.post('/media/migrate', { dryRun, rewriteContent: true });
+      if (dryRun) {
+        setMigrationPlan(response.data);
+        flash(`Pratinjau: ${response.data.profileAssets + response.data.registryAssets} aset Cloudinary siap dipindahkan.`);
+      } else {
+        setMigrationPlan(null);
+        flash(`${response.data.migrated?.length || 0} aset dipindahkan ke Telegraph Cloud.`);
+        loadMedia();
+      }
+    } catch (error) {
+      setErr(error.response?.data?.message || error.response?.data?.error || 'Migrasi gagal dijalankan.');
+    } finally {
+      setMigrating(false);
+    }
+  }
+
+  function updatePref(key, value) {
+    const next = { ...prefs, [key]: value };
+    setPrefs(next);
+    localStorage.setItem('anonia_prefs', JSON.stringify(next));
+  }
+
+  async function exportData() {
+    try {
+      const response = await api.get('/users/me/export');
+      downloadJson(`anonimbuz-${user.username}.json`, response.data);
+      flash('Data diekspor.');
+    } catch (error) {
+      setErr(error.response?.data?.error || 'Ekspor data gagal.');
     }
   }
 
@@ -90,121 +212,310 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
       await api.delete('/users/me');
       logout();
       navigate('/login', { replace: true });
-    } catch (error) {
-      setErr('Gagal menghapus akun');
+    } catch {
+      setErr('Gagal menghapus akun.');
     }
   }
 
   if (!user) return null;
 
   return (
-    <div style={{ padding: 16, maxWidth: 600, margin: '0 auto' }}>
-      {/* Theme */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600 }}>Tampilan</h3>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 14 }}>Tema Gelap</span>
-          <button className="btn-tonal" onClick={toggleTheme}>
-            {theme === 'dark' ? '🌙 Gelap' : '☀️ Terang'}
+    <div className="settings-page">
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">Pengaturan</h1>
+          <p className="page-subtitle">@{user.username}</p>
+        </div>
+        <Link to={`/u/${user.username}`} className="btn-text">Lihat profil</Link>
+      </header>
+
+      <div className="settings-tabs" role="tablist" aria-label="Bagian pengaturan">
+        {TABS.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === entry.id}
+            className={`chip ${tab === entry.id ? 'is-active' : ''}`}
+            onClick={() => setTab(entry.id)}
+          >
+            {entry.label}
           </button>
-        </div>
-        <div style={{ marginTop: 16 }}>
-          <span style={{ fontSize: 14, display: 'block', marginBottom: 8 }}>Warna Aksen</span>
-          <div className="accent-picker-row">
-            {presets.map((p, i) => (
-              <button key={i} className={`accent-swatch ${accentIndex === i ? 'active' : ''}`}
-                onClick={() => setAccent(i)}
-                style={{ background: p.light }}
-                title={p.name} />
-            ))}
-          </div>
-        </div>
-        <div style={{ marginTop: 12 }}>
-          <button className="btn-outlined" onClick={onOpenShortcuts} style={{ width: '100%' }}>
-            ⌨️ Pintasan Keyboard
-          </button>
-        </div>
+        ))}
       </div>
 
-      {/* Profile */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginBottom: 16, fontSize: 16, fontWeight: 600 }}>Profil</h3>
+      {(msg || err) && (
+        <div className={`inline-alert ${err ? 'error' : 'success'}`} role={err ? 'alert' : 'status'} aria-live="polite">
+          {err || msg}
+        </div>
+      )}
 
-        {/* Avatar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16 }}>
-          {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt="" style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover' }} />
-          ) : (
-            <div className="avatar-placeholder" style={{ width: 64, height: 64, fontSize: 24 }}>
-              {(user.displayName || user.username).charAt(0).toUpperCase()}
+      {tab === 'profile' && (
+        <>
+          <section className="card settings-card">
+            <h2 className="settings-card-title">Gambar profil</h2>
+
+            <div className="banner-editor">
+              {user.bannerUrl ? (
+                <LazyImage src={user.bannerUrl} alt="Banner profil" className="banner-preview" priority />
+              ) : (
+                <div className="banner-preview banner-empty">Belum ada banner</div>
+              )}
+              <div className="banner-actions">
+                <button type="button" className="btn-tonal small" onClick={() => bannerRef.current?.click()} disabled={busy}>
+                  <IconImage size={15} /> Ganti banner
+                </button>
+                {user.bannerUrl && (
+                  <button type="button" className="btn-text small" onClick={() => removeImage('banner')} disabled={busy}>Hapus</button>
+                )}
+              </div>
+              <input ref={bannerRef} type="file" accept={ACCEPT_ATTRIBUTE} onChange={(event) => uploadImage('banner', event)} hidden />
             </div>
-          )}
-          <div>
-            <button className="btn-tonal" onClick={() => avatarRef.current?.click()} disabled={busy}>Ubah Avatar</button>
-            <input ref={avatarRef} type="file" accept="image/*" onChange={uploadAvatar} style={{ display: 'none' }} />
-            <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)', marginTop: 4 }}>Maks 5MB</div>
-          </div>
-        </div>
 
-        {/* Banner */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16 }}>
-          {user.bannerUrl ? (
-            <div style={{ width: 120, height: 60, borderRadius: 8, backgroundImage: `url(${user.bannerUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-          ) : (
-            <div style={{ width: 120, height: 60, borderRadius: 8, background: 'var(--md-primary-container)' }} />
-          )}
-          <button className="btn-tonal" onClick={() => bannerRef.current?.click()} disabled={busy}>Ubah Banner</button>
-          <input ref={bannerRef} type="file" accept="image/*" onChange={uploadBanner} style={{ display: 'none' }} />
-        </div>
+            <div className="avatar-editor">
+              {user.avatarUrl ? (
+                <LazyImage src={user.avatarUrl} alt="Avatar" className="avatar-preview" width={72} height={72} />
+              ) : (
+                <div className="avatar-placeholder" style={{ width: 72, height: 72, fontSize: 26 }}>
+                  {(user.displayName || user.username).charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div>
+                <button type="button" className="btn-tonal small" onClick={() => avatarRef.current?.click()} disabled={busy}>
+                  <IconCamera size={15} /> Unggah avatar
+                </button>
+                {user.avatarUrl && (
+                  <button type="button" className="btn-text small" onClick={() => removeImage('avatar')} disabled={busy}>Hapus avatar</button>
+                )}
+                <p className="field-hint">JPG, PNG, WEBP, GIF atau AVIF — maks {formatBytes(DEFAULT_MAX_BYTES.avatar)}.</p>
+              </div>
+              <input ref={avatarRef} type="file" accept={ACCEPT_ATTRIBUTE} onChange={(event) => uploadImage('avatar', event)} hidden />
+            </div>
+          </section>
 
-        <form onSubmit={saveProfile}>
-          <div className="field">
-            <label>Nama Tampilan</label>
-            <input type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={50} disabled={busy} />
+          <section className="card settings-card">
+            <h2 className="settings-card-title">Informasi profil</h2>
+            <form onSubmit={saveProfile}>
+              <Field label="Nama tampilan" counter={`${displayName.length}/50`}>
+                <input type="text" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={50} disabled={busy} />
+              </Field>
+              <Field label="Bio" hint="Muncul di profil dan kartu pengikut." counter={`${bio.length}/280`}>
+                <textarea value={bio} onChange={(event) => setBio(event.target.value)} maxLength={280} rows={3} disabled={busy} style={{ resize: 'vertical' }} />
+              </Field>
+              <button type="submit" className="btn-filled" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</button>
+            </form>
+          </section>
+        </>
+      )}
+
+      {tab === 'media' && (
+        <>
+          <section className="card settings-card">
+            <div className="settings-card-head">
+              <h2 className="settings-card-title">Penyimpanan</h2>
+              <button type="button" className="btn-text" onClick={loadMedia} disabled={galleryLoading}>
+                <IconRefreshCw size={14} /> Segarkan
+              </button>
+            </div>
+
+            {usage ? (
+              <>
+                <div className="usage-bar" role="img" aria-label={`Terpakai ${formatBytes(usage.bytes)} dari ${formatBytes(usage.limitBytes)}`}>
+                  <span className="usage-fill" style={{ width: `${Math.min(100, Math.round((usage.bytes / Math.max(1, usage.limitBytes)) * 100))}%` }} />
+                </div>
+                <p className="usage-caption">
+                  <strong>{formatBytes(usage.bytes)}</strong> terpakai · {usage.count || usage.assets || gallery.length} berkas
+                  {usage.limitBytes ? ` dari ${formatBytes(usage.limitBytes)}` : ''}
+                </p>
+              </>
+            ) : (
+              <p className="muted">Menghitung penggunaan…</p>
+            )}
+
+            <div className="migration-panel">
+              <div>
+                <h3 className="settings-subtitle">Migrasi media Cloudinary</h3>
+                <p className="field-hint">
+                  Pindahkan gambar lama ke Telegraph Cloud. URL lama tetap berfungsi, jadi konten lama tidak pernah rusak.
+                </p>
+              </div>
+              <div className="migration-actions">
+                <button type="button" className="btn-outlined small" onClick={() => runMigration(true)} disabled={migrating}>
+                  {migrating ? 'Memeriksa…' : 'Pratinjau'}
+                </button>
+                <button type="button" className="btn-filled small" onClick={() => runMigration(false)} disabled={migrating}>
+                  Mulai migrasi
+                </button>
+              </div>
+            </div>
+
+            {migrationPlan && (
+              <div className="migration-plan">
+                <span>{migrationPlan.profileAssets} aset profil</span>
+                <span>{migrationPlan.registryAssets} aset registry</span>
+                <span>{migrationPlan.postsWithInlineMedia} postingan dengan media inline</span>
+              </div>
+            )}
+          </section>
+
+          <section className="card settings-card">
+            <h2 className="settings-card-title">Galeri media</h2>
+
+            {galleryLoading ? (
+              <div className="media-gallery media-gallery-skeleton" aria-live="polite">
+                {[0, 1, 2, 3, 4, 5].map((tile) => <div key={tile} className="media-gallery-tile skeleton" />)}
+              </div>
+            ) : galleryError ? (
+              <div className="empty-state small" role="alert">
+                <p>{galleryError}</p>
+                <button type="button" className="btn-tonal" onClick={loadMedia}>Coba lagi</button>
+              </div>
+            ) : gallery.length === 0 ? (
+              <div className="empty-state small">
+                <IconImage size={24} />
+                <p>Belum ada media yang diunggah.</p>
+                <Link to="/" className="btn-tonal">Tulis postingan dengan gambar</Link>
+              </div>
+            ) : (
+              <div className="media-gallery">
+                {gallery.map((asset) => (
+                  <a
+                    key={asset.id}
+                    href={asset.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="media-gallery-tile"
+                    title={`${asset.kind || 'IMAGE'} · ${formatBytes(asset.size || 0)} · ${relativeTime(asset.createdAt)}`}
+                  >
+                    <LazyImage src={asset.thumbnailUrl || asset.url} alt="" width={140} height={140} />
+                    <span className="media-gallery-badge">{asset.provider === 'CLOUDINARY' ? 'lama' : asset.kind || 'IMG'}</span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {tab === 'privacy' && (
+        <section className="card settings-card">
+          <h2 className="settings-card-title">Privasi & keamanan</h2>
+          <p className="field-hint">
+            Preferensi ini disimpan di perangkat Anda. Sembunyikan konten sensitif dan kendalikan siapa yang bisa menemukan akun Anda.
+          </p>
+
+          <Toggle
+            label="Filter konten sensitif"
+            description="Sembunyikan media bertanda sensitif sampai Anda mengetuknya."
+            checked={prefs.hideSensitive !== false}
+            onChange={(value) => updatePref('hideSensitive', value)}
+          />
+          <Toggle
+            label="Tampilkan status online"
+            description="Bagikan indikator aktivitas kepada pengguna lain."
+            checked={Boolean(prefs.showOnline)}
+            onChange={(value) => updatePref('showOnline', value)}
+          />
+          <Toggle
+            label="Autoplay GIF"
+            description="Putar animasi GIF secara otomatis di feed."
+            checked={prefs.autoplayGif !== false}
+            onChange={(value) => updatePref('autoplayGif', value)}
+          />
+          <Toggle
+            label="Email notifikasi"
+            description="Kirim ringkasan aktivitas ke email terdaftar."
+            checked={Boolean(prefs.emailDigest)}
+            onChange={(value) => updatePref('emailDigest', value)}
+          />
+
+          <div className="settings-links">
+            <Link to="/settings/blocked" className="btn-outlined">
+              <IconShield size={16} /> Pengguna diblokir
+            </Link>
+            <button type="button" className="btn-outlined" onClick={exportData}>
+              <IconDownload size={16} /> Unduh data saya
+            </button>
           </div>
-          <div className="field">
-            <label>Bio</label>
-            <textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={280} rows={3} disabled={busy}
-              style={{ resize: 'vertical' }} />
-            <span style={{ fontSize: 11, color: 'var(--md-on-surface-variant)', textAlign: 'right' }}>{bio.length}/280</span>
+        </section>
+      )}
+
+      {tab === 'appearance' && (
+        <section className="card settings-card">
+          <h2 className="settings-card-title">Tampilan</h2>
+
+          <div className="setting-row">
+            <span className="setting-row-label">Tema</span>
+            <button type="button" className="btn-tonal" onClick={toggleTheme}>
+              {theme === 'dark' ? <><IconMoon size={16} /> Gelap</> : <><IconSun size={16} /> Terang</>}
+            </button>
           </div>
-          <button type="submit" className="btn-filled" style={{ width: '100%', marginTop: 8 }} disabled={busy}>
-            {busy ? 'Menyimpan...' : 'Simpan'}
+
+          <div className="setting-row column">
+            <span className="setting-row-label">Warna aksen</span>
+            <div className="accent-picker-row">
+              {presets.map((preset, index) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  className={`accent-swatch ${accentIndex === index ? 'active' : ''}`}
+                  onClick={() => setAccent(index)}
+                  style={{ background: preset.light }}
+                  title={preset.name}
+                  aria-label={`Warna ${preset.name}`}
+                  aria-pressed={accentIndex === index}
+                >
+                  {accentIndex === index && <IconCheck size={14} />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button type="button" className="btn-outlined" onClick={onOpenShortcuts} style={{ width: '100%' }}>
+            Pintasan keyboard
           </button>
-        </form>
-      </div>
+        </section>
+      )}
 
-      {/* Messages */}
-      {msg && <div style={{ padding: 10, background: 'var(--md-primary-container)', color: 'var(--md-on-primary-container)', borderRadius: 8, marginBottom: 16, fontSize: 14 }}>{msg}</div>}
-      {err && <div style={{ padding: 10, background: 'var(--md-error-container)', color: 'var(--md-on-error-container)', borderRadius: 8, marginBottom: 16, fontSize: 14 }}>{err}</div>}
+      {tab === 'account' && (
+        <>
+          <section className="card settings-card">
+            <h2 className="settings-card-title">Akun</h2>
+            <div className="setting-row">
+              <span className="setting-row-label">Nama pengguna</span>
+              <code className="setting-row-value">@{user.username}</code>
+            </div>
+            <div className="setting-row">
+              <span className="setting-row-label">Peran</span>
+              <span className="setting-row-value">{user.role === 'dev' ? 'Developer' : user.role === 'mod' ? 'Moderator' : 'Anggota'}</span>
+            </div>
+            <div className="setting-row">
+              <span className="setting-row-label">Bergabung</span>
+              <span className="setting-row-value">{user.createdAt ? new Date(user.createdAt).toLocaleDateString('id-ID', { year: 'numeric', month: 'long' }) : '—'}</span>
+            </div>
+            <button type="button" className="btn-outlined" onClick={() => { logout(); navigate('/login'); }} style={{ width: '100%', marginTop: 8 }}>
+              Keluar dari akun
+            </button>
+          </section>
 
-      {/* Danger Zone */}
-      <div className="card" style={{ borderColor: 'var(--md-error)', marginBottom: 16 }}>
-        <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600, color: 'var(--md-error)' }}>Zona Berbahaya</h3>
-        <p style={{ fontSize: 13, color: 'var(--md-on-surface-variant)', marginBottom: 12 }}>
-          {deleteConfirm
-            ? 'Menghapus akun akan menghapus semua data secara permanen. Tindakan ini tidak dapat dibatalkan.'
-            : 'Hapus akun Anda secara permanen. Semua postingan, komentar, dan data akan hilang.'}
-        </p>
-        <button className="btn-outlined" style={{ borderColor: 'var(--md-error)', color: 'var(--md-error)', width: '100%' }}
-          onClick={handleDeleteAccount}>
-          {deleteConfirm ? 'Konfirmasi: Hapus Akun Saya' : 'Hapus Akun'}
-        </button>
-        {deleteConfirm && (
-          <button className="btn-text" style={{ width: '100%', marginTop: 8 }}
-            onClick={() => setDeleteConfirm(false)}>Batal</button>
-        )}
-      </div>
-
-      {/* Links */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        <Link to="/settings/blocked" className="btn-outlined" style={{ textAlign: 'center', justifyContent: 'center' }}>
-          🚫 Pengguna Diblokir
-        </Link>
-        <Link to="/about" className="btn-outlined" style={{ textAlign: 'center', justifyContent: 'center' }}>
-          ℹ️ Tentang Anonimbuz
-        </Link>
-      </div>
+          <section className="card settings-card danger-card">
+            <h2 className="settings-card-title danger">Zona berbahaya</h2>
+            <p className="field-hint">
+              {deleteConfirm
+                ? 'Menghapus akun bersifat permanen. Semua postingan, komentar dan media akan hilang.'
+                : 'Hapus akun Anda secara permanen beserta seluruh kontennya.'}
+            </p>
+            <button type="button" className="btn-outlined danger" onClick={handleDeleteAccount}>
+              <IconTrash size={16} /> {deleteConfirm ? 'Konfirmasi: hapus akun saya' : 'Hapus akun'}
+            </button>
+            {deleteConfirm && (
+              <button type="button" className="btn-text" onClick={() => setDeleteConfirm(false)}>
+                <IconClose size={14} /> Batal
+              </button>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

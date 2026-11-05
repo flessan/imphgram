@@ -1,6 +1,8 @@
 // functions/api/routes/tags.js
 import { Hono } from 'hono';
 import { authRequired, authOptional } from '../middleware/auth.js';
+import { serializePost, postInclude } from '../lib/serialize.js';
+import { hiddenAuthorIds } from '../lib/privacy.js';
 
 const tagsApp = new Hono();
 
@@ -14,50 +16,6 @@ function slugify(name) {
         .trim()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
-}
-
-// Helper untuk konversi post ke JSON publik (disederhanakan)
-function anonymizePost(post, currentUserId) {
-    if (!post) return null;
-    const isMine = currentUserId ? String(post.authorId) === String(currentUserId) : false;
-
-    const result = {
-        _id: post.id,
-        id: post.id,
-        content: post.content,
-        embedUrl: post.embedUrl || '',
-        isAnonymous: post.isAnonymous,
-        anonymousName: post.anonymousName || '',
-        mood: post.mood || 'default',
-        status: post.status,
-        createdAt: post.createdAt,
-        updatedAt: post.updatedAt,
-        tags: post.tags || [],
-        likes: (post.likedBy || []).map((u) => u.id),
-        commentsCount: post._count?.comments || 0,
-        isMine,
-        author: post.isAnonymous ? {
-            _id: 'anonim',
-            id: 'anonim',
-            username: 'anonim',
-            displayName: post.anonymousName || 'Bisikan Misterius',
-            avatarUrl: '',
-            bio: 'Akun anonim di Anonimbuz.'
-        } : {
-            _id: post.author.id,
-            id: post.author.id,
-            username: post.author.username,
-            displayName: post.author.displayName || post.author.username,
-            avatarUrl: post.author.avatarUrl || '',
-            bio: post.author.bio || ''
-        }
-    };
-
-    if (post.quotedPost) {
-        result.repostOf = anonymizePost(post.quotedPost, currentUserId);
-    }
-
-    return result;
 }
 
 // Helper untuk upsert tags
@@ -143,11 +101,15 @@ tagsApp.get('/:slug', authOptional, async (c) => {
     const tag = await prisma.tag.findUnique({ where: { slug } });
     if (!tag) return c.json({ error: 'Tag tidak ditemukan' }, 404);
 
+    const hidden = await hiddenAuthorIds(prisma, currentUserId);
+
     const posts = await prisma.post.findMany({
         where: {
             tags: { some: { id: tag.id } },
             status: 'ACTIVE',
-            deletedAt: null
+            deletedAt: null,
+            ...(hidden.length ? { authorId: { notIn: hidden } } : {}),
+            OR: [{ scheduleAt: null }, { scheduleAt: { lte: new Date() } }]
         },
         orderBy: sort === 'popular' ? [
             { likedBy: { _count: 'desc' } },
@@ -157,18 +119,24 @@ tagsApp.get('/:slug', authOptional, async (c) => {
         ],
         skip: (page - 1) * limit,
         take: limit,
-        include: {
-            author: true,
-            tags: true,
-            likedBy: { select: { id: true } },
-            _count: { select: { comments: true } }
+        include: postInclude(currentUserId)
+    });
+
+    const totalCount = await prisma.post.count({
+        where: {
+            tags: { some: { id: tag.id } },
+            status: 'ACTIVE',
+            deletedAt: null,
+            ...(hidden.length ? { authorId: { notIn: hidden } } : {})
         }
     });
 
     return c.json({
         tag,
-        posts: posts.map(p => anonymizePost(p, currentUserId)),
-        page
+        posts: posts.map(p => serializePost(p, currentUserId)),
+        page,
+        totalCount,
+        hasMore: page * limit < totalCount
     });
 });
 

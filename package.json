@@ -1,15 +1,19 @@
 {
   "name": "anonimbuz",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
-  "description": "Anonimbuz - Platform sosial anonim dengan Material Design 3 (Hono + Prisma + React)",
+  "description": "Anonimbuz - Platform sosial anonim: Telegraph Cloud media, reaksi sosial lengkap, dan workspace bergaya Discord (Hono + Prisma + React)",
   "main": "functions/api/[[route]].js",
   "scripts": {
     "build": "npm run prisma:migrate:deploy && npm run prisma:generate && npm install --prefix web && npm run build --prefix web",
     "dev:backend": "wrangler pages dev --port 3000",
     "prisma:push": "prisma db push",
     "prisma:generate": "prisma generate",
-    "prisma:migrate:deploy": "prisma migrate deploy"
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:validate": "prisma validate",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run prisma:validate && node scripts/check-syntax.mjs && npm run test && npm run build --prefix web"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.9.4",
@@ -18,7 +22,16 @@
     "hono": "^4.4.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.15",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "jsdom": "^25.0.1",
+    "lucide-react": "^1.69.0",
     "prisma": "^5.22.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.0",
+    "vitest": "^2.1.9",
     "wrangler": "^4.105.0"
   }
 }

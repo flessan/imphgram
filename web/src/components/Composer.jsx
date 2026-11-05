@@ -3,6 +3,11 @@ import { Turnstile } from '@marsidev/react-turnstile';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
+import {
+  ACCEPT_ATTRIBUTE, MAX_FILES_PER_POST, DEFAULT_MAX_BYTES,
+  insertImageMarkdown, extractImageUrls, isGifUrl,
+} from '../utils/media.js';
+import { formatBytes } from '../utils/format.js';
 import useFormTimer from '../hooks/useFormTimer';
 import { getFingerprint } from '../utils/fingerprint';
 
@@ -42,6 +47,9 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   const [err, setErr] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [dragActive, setDragActive] = useState(false);
+  const [autoTagging, setAutoTagging] = useState(false);
   const mediaInputRef = useRef(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
@@ -165,44 +173,96 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
     }, 0);
   }
 
-  async function handleMediaFiles(event) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = '';
-    if (!files.length || uploadingMedia) return;
+  async function uploadFiles(files) {
+    const list = Array.from(files || []).filter(Boolean);
+    if (!list.length || uploadingMedia) return;
 
-    if (files.length > 4) {
-      setErr('Maksimal 4 gambar dalam satu postingan.');
+    if (list.length > MAX_FILES_PER_POST) {
+      setErr(`Maksimal ${MAX_FILES_PER_POST} gambar dalam satu postingan.`);
       return;
     }
 
     setUploadingMedia(true);
+    setUploadProgress(0);
     setErr('');
     try {
-      for (const file of files) {
-        if (file.size > 5 * 1024 * 1024) {
-          throw new Error(`${file.name}: ukuran maksimal 5 MB.`);
+      for (const file of list) {
+        if (!file.type?.startsWith('image/')) {
+          throw new Error(`${file.name}: hanya berkas gambar yang didukung.`);
+        }
+        if (file.size > DEFAULT_MAX_BYTES.media) {
+          throw new Error(`${file.name}: ukuran maksimal ${formatBytes(DEFAULT_MAX_BYTES.media)}.`);
         }
 
         const formData = new FormData();
         formData.append('file', file);
+        formData.append('kind', 'media');
         const response = await api.post('/media/upload', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
-          timeout: 60000,
+          timeout: 90000,
+          onUploadProgress: (event) => {
+            if (event.total) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+          },
         });
         const mediaUrl = response.data?.media?.url;
         if (!mediaUrl) throw new Error('Telegraph Cloud tidak mengembalikan URL media.');
 
-        const alt = (file.name || 'gambar').replace(/[\[\]\\]/g, '').slice(0, 80);
-        const markdown = `![${alt}](${mediaUrl})`;
-        setContent((current) => current.trim()
-          ? `${current.trimEnd()}\n\n${markdown}`
-          : markdown);
+        const alt = (file.name || (isGifUrl(mediaUrl) ? 'gif' : 'gambar')).replace(/[\[\]\\]/g, '').slice(0, 80);
+        const markdown = insertImageMarkdown('', mediaUrl, alt);
+        setContent((current) => (current.trim() ? `${current.trimEnd()}\n\n${markdown}` : markdown));
       }
       setPreviewMode(false);
     } catch (error) {
       setErr(error.response?.data?.error || error.message || 'Gagal mengunggah media.');
     } finally {
       setUploadingMedia(false);
+      setUploadProgress(0);
+    }
+  }
+
+  async function handleMediaFiles(event) {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    await uploadFiles(files);
+  }
+
+  function handleDrop(event) {
+    event.preventDefault();
+    setDragActive(false);
+    const files = Array.from(event.dataTransfer?.files || []);
+    if (files.length) uploadFiles(files);
+  }
+
+  function removeMedia(url) {
+    setContent((current) => current.replace(new RegExp(`!\\[[^\\]]*\\]\\(${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`, 'g'), '').replace(/\n{3,}/g, '\n\n').trim());
+  }
+
+  /**
+   * Suggest tags from the draft text via /tags/popular + a naive keyword match,
+   * so members do not have to type tags by hand every time.
+   */
+  async function suggestTags() {
+    if (!content.trim() || autoTagging) return;
+    setAutoTagging(true);
+    try {
+      const response = await api.get('/tags/popular');
+      const popular = response.data.tags || [];
+      const words = new Set(content.toLowerCase().match(/[a-z]{4,}/g) || []);
+      const suggestions = popular
+        .filter((tag) => !tags.some((existing) => existing.name.toLowerCase() === tag.name.toLowerCase()))
+        .filter((tag) => words.has(String(tag.slug || tag.name).toLowerCase()) || words.has(String(tag.name).toLowerCase()))
+        .slice(0, 3)
+        .map((tag) => ({ name: tag.name, category: tag.category || 'general' }));
+      if (suggestions.length === 0) {
+        setErr('Belum ada tag yang cocok dengan teks Anda.');
+      } else {
+        setTags((current) => [...current, ...suggestions]);
+        setErr('');
+      }
+    } catch {
+      setErr('Gagal memuat saran tag.');
+    } finally {
+      setAutoTagging(false);
     }
   }
 
@@ -274,7 +334,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
             <input
               ref={mediaInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+              accept={ACCEPT_ATTRIBUTE}
               multiple
               onChange={handleMediaFiles}
               style={{ display: 'none' }}
@@ -287,7 +347,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
               style={{ color: 'var(--md-primary)' }}
               disabled={previewMode || busy || uploadingMedia}
             >
-              {uploadingMedia ? 'Mengunggah…' : 'Foto / GIF'}
+              {uploadingMedia ? `Mengunggah ${uploadProgress}%` : 'Foto / GIF'}
             </button>
             <div className="composer-toolbar-divider" />
             <button type="button" className="composer-toolbar-btn"
@@ -304,16 +364,57 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
           </div>
           )}
 
+          {/* Media preview strip */}
+          {extractImageUrls(content).length > 0 && (
+            <div className="composer-media-strip" aria-label="Media yang dilampirkan">
+              {extractImageUrls(content).map((image) => (
+                <div key={image.url} className={`composer-media-item ${isGifUrl(image.url) ? 'is-gif' : ''}`}>
+                  <img src={image.url} alt={image.alt || 'Lampiran'} loading="lazy" />
+                  <button
+                    type="button"
+                    className="composer-media-remove"
+                    onClick={() => removeMedia(image.url)}
+                    aria-label={`Hapus lampiran ${image.alt || image.url}`}
+                    title="Hapus lampiran"
+                  >
+                    ×
+                  </button>
+                  {isGifUrl(image.url) && <span className="composer-media-gif">GIF</span>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {uploadingMedia && (
+            <div className="upload-progress" role="status" aria-live="polite">
+              <div className="upload-progress-bar" style={{ width: `${uploadProgress}%` }} />
+              <span>{uploadProgress}%</span>
+            </div>
+          )}
+
           {/* Content */}
           {previewMode ? (
             <div className="composer-preview post-content"
               dangerouslySetInnerHTML={{ __html: parsePostContent(content) }} />
           ) : (
-            <textarea ref={textareaRef} className="modal-textarea"
-              placeholder="Tulis sesuatu yang bermakna..."
-              value={content} onChange={e => setContent(e.target.value)}
-              maxLength={2000} disabled={busy}
-              style={{ minHeight: 150 }} />
+            <div
+              className={`composer-dropzone ${dragActive ? 'is-dragging' : ''}`}
+              onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleDrop}
+            >
+              <textarea ref={textareaRef} className="modal-textarea"
+                placeholder="Tulis sesuatu yang bermakna... (seret gambar ke sini untuk mengunggah)"
+                value={content} onChange={e => setContent(e.target.value)}
+                maxLength={2000} disabled={busy}
+                onPaste={(event) => {
+                  const items = Array.from(event.clipboardData?.items || []);
+                  const images = items.filter((item) => item.type.startsWith('image/')).map((item) => item.getAsFile()).filter(Boolean);
+                  if (images.length) { event.preventDefault(); uploadFiles(images); }
+                }}
+                style={{ minHeight: 150 }} />
+              {dragActive && <div className="composer-dropzone-hint">Lepaskan gambar untuk mengunggah</div>}
+            </div>
           )}
 
           {/* Character counter */}
@@ -410,6 +511,9 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
                 style={{ flex: 1, padding: '8px' }} />
               <button type="button" onClick={handleAddTag} disabled={busy || !tagName.trim()}
                 className="btn-filled" style={{ padding: '8px 16px' }}>Tambah</button>
+              <button type="button" onClick={suggestTags} disabled={busy || autoTagging || !content.trim()}
+                className="btn-tonal" style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}
+                title="Sarankan tag dari teks Anda">{autoTagging ? '…' : 'Saran'}</button>
             </div>
           </div>
 
