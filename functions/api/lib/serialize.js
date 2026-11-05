@@ -166,7 +166,7 @@ export function serializePost(post, currentUserId) {
     scheduleAt: post.scheduleAt || null,
     isRepost: !!post.isRepost,
     author: post.isAnonymous ? anonymousAuthor(post) : publicAuthor(post.author),
-    role: post.author?.role || null,
+    role: post.isAnonymous ? null : (post.author?.role || null),
     reactions: reactionSummary.reactions,
     userReaction: reactionSummary.userReaction,
     reactionCount: reactionSummary.reactionCount,
