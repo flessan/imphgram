@@ -1,157 +1,163 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { IconLink } from './Icons.jsx';
+import React, { useEffect, useState } from 'react';
+import { IconLink, IconPlay } from './Icons.jsx';
 import { getEmbedUrl, isDirectImage, isDirectVideo } from '../utils/embedParser.js';
 import api from '../api';
 
 export default function EmbedRenderer({ embed }) {
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(false);
-    const embedRef = useRef(null);
+    if (!embed?.url) return null;
 
-    if (!embed || !embed.url) return null;
-
-    // Direct image
     if (isDirectImage(embed.url)) {
-        return (
-            <div className="embed-container image-embed" onClick={(e) => e.stopPropagation()}>
-                <img
-                    src={embed.url}
-                    alt="Embed"
-                    loading="lazy"
-                    onLoad={() => setLoading(false)}
-                    onError={() => setError(true)}
-                    style={{ display: error ? 'none' : 'block' }}
-                />
-                {error && (
-                    <div className="embed-error">
-                        Gagal memuat gambar
-                    </div>
-                )}
-            </div>
-        );
+        return <DirectImage url={embed.url} />;
     }
 
-    // Direct video
     if (isDirectVideo(embed.url)) {
         return (
-            <div className="embed-container video-embed" onClick={(e) => e.stopPropagation()}>
-                <video
-                    src={embed.url}
-                    controls
-                    preload="metadata"
-                    onLoadedData={() => setLoading(false)}
-                    onError={() => setError(true)}
-                />
-                {error && (
-                    <div className="embed-error">
-                        Gagal memuat video
-                    </div>
-                )}
+            <div className="embed-container video-embed" onClick={(event) => event.stopPropagation()}>
+                <video src={embed.url} controls playsInline preload="metadata" />
             </div>
         );
     }
 
-    // Iframe embeds (YouTube, Spotify, dll)
-    const embedUrl = getEmbedUrl(embed);
-    if (embedUrl) {
+    if (/\.(mp3|m4a|aac|wav|flac)(\?.*)?$/i.test(embed.url)) {
         return (
-            <div className="embed-container iframe-embed" onClick={(e) => e.stopPropagation()}>
-                {loading && (
-                    <div className="embed-loading">
-                        Memuat embed...
-                    </div>
-                )}
-                <iframe
-                    src={embedUrl}
-                    title={`${embed.type} embed`}
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                    onLoad={() => setLoading(false)}
-                    onError={() => setError(true)}
-                    style={{ display: error ? 'none' : 'block' }}
-                    loading="lazy"
-                />
-                {error && (
-                    <div className="embed-error">
-                        Gagal memuat embed
-                    </div>
-                )}
+            <div className="embed-container audio-embed" onClick={(event) => event.stopPropagation()}>
+                <audio src={embed.url} controls preload="metadata" />
             </div>
         );
     }
 
-    // Rich link preview (default fallback)
+    const embedUrl = getEmbedUrl(embed);
+    if (embedUrl) return <IframeEmbed embed={embed} src={embedUrl} />;
+
+    return <RichLinkPreview url={embed.url} />;
+}
+
+function DirectImage({ url }) {
+    const [failed, setFailed] = useState(false);
+
     return (
-        <RichLinkPreview url={embed.url} />
+        <div className="embed-container image-embed" onClick={(event) => event.stopPropagation()}>
+            {failed ? (
+                <div className="embed-error" role="status">Gambar tidak dapat dimuat. <a href={url} target="_blank" rel="noopener noreferrer">Buka gambar</a></div>
+            ) : (
+                <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+            )}
+        </div>
     );
+}
+
+function IframeEmbed({ embed, src }) {
+    const [loaded, setLoaded] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const isSpotify = embed.type === 'spotify';
+
+    return (
+        <div
+            className={`embed-container iframe-embed ${embed.type}-embed`}
+            onClick={(event) => event.stopPropagation()}
+        >
+            {!loaded && !failed && <div className="embed-loading" role="status">Menyiapkan {embed.type}…</div>}
+            {failed ? (
+                <a className="embed-fallback-link" href={embed.url} target="_blank" rel="noopener noreferrer">
+                    <IconPlay size={16} /> Buka di {embed.type}
+                </a>
+            ) : (
+                <iframe
+                    src={src}
+                    title={embed.type + ' embed'}
+                    frameBorder="0"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
+                    allowFullScreen
+                    loading="lazy"
+                    onLoad={() => setLoaded(true)}
+                    onError={() => setFailed(true)}
+                    style={isSpotify ? { height: '152px' } : undefined}
+                />
+            )}
+        </div>
+    );
+}
+
+function getDomain(url) {
+    try {
+        return new URL(url).hostname.replace(/^www\./i, '');
+    } catch {
+        return url;
+    }
+}
+
+function safeThumbnail(value) {
+    if (!value) return null;
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'https:' ? parsed.href : null;
+    } catch {
+        return null;
+    }
 }
 
 function RichLinkPreview({ url }) {
     const [metadata, setMetadata] = useState(null);
-    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (!url) return;
-        setLoading(true);
-        api.get(`/embeds/preview?url=${encodeURIComponent(url)}`)
-            .then((res) => {
+        let cancelled = false;
+        const fallback = {
+            title: url,
+            description: '',
+            domain: getDomain(url),
+            thumbnail: null,
+        };
+
+        setMetadata(null);
+        api.get('/embeds/preview?url=' + encodeURIComponent(url))
+            .then((response) => {
+                if (cancelled) return;
+                const data = response.data || {};
                 setMetadata({
-                    title: res.data.title || url,
-                    description: res.data.description || '',
-                    domain: res.data.domain || new URL(url).hostname,
-                    thumbnail: res.data.thumbnail || null
+                    title: data.title || fallback.title,
+                    description: data.description || '',
+                    domain: data.domain || fallback.domain,
+                    thumbnail: safeThumbnail(data.thumbnail),
                 });
             })
-            .catch((err) => {
-                console.error('Failed to load embed preview:', err);
-                let domain;
-                try {
-                    domain = new URL(url).hostname;
-                } catch (e) {
-                    domain = url;
-                }
-                setMetadata({
-                    title: url,
-                    description: '',
-                    domain,
-                    thumbnail: null
-                });
-            })
-            .finally(() => {
-                setLoading(false);
+            .catch(() => {
+                if (!cancelled) setMetadata(fallback);
             });
+
+        return () => { cancelled = true; };
     }, [url]);
 
-    if (loading) {
-        return (
-            <div className="embed-container link-embed loading">
-                Memuat preview...
-            </div>
-        );
-    }
-
-    if (!metadata) {
-        return null;
-    }
+    const preview = metadata || {
+        title: url,
+        description: '',
+        domain: getDomain(url),
+        thumbnail: null,
+    };
 
     return (
         <a
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="embed-link-card"
-            onClick={(e) => e.stopPropagation()}
+            className="link-preview-card embed-rich-preview"
+            onClick={(event) => event.stopPropagation()}
         >
-            {metadata.thumbnail && (
-                <img src={metadata.thumbnail} alt="" className="embed-link-thumbnail" />
+            {preview.thumbnail && (
+                <img
+                    src={preview.thumbnail}
+                    alt=""
+                    className="link-preview-image"
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onError={(event) => { event.currentTarget.hidden = true; }}
+                />
             )}
-            <div className="embed-link-info">
-                <span className="embed-link-title">{metadata.title}</span>
-                {metadata.description && (
-                    <span className="embed-link-description">{metadata.description}</span>
-                )}
-                <span className="embed-link-domain"><IconLink size={16}/> {metadata.domain}</span>
+            <div className="link-preview-body">
+                <span className="link-preview-domain"><IconLink size={13} /> {preview.domain}</span>
+                <span className="link-preview-title">{preview.title}</span>
+                {preview.description && <span className="link-preview-desc">{preview.description}</span>}
+                <span className="embed-preview-open">Buka tautan <IconPlay size={11} /></span>
             </div>
         </a>
     );
