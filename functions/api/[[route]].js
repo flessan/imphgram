@@ -24,6 +24,7 @@ import adminRoutes from './routes/admin.js';
 import moderationApp from './routes/moderation.js';
 import draftsRoutes from './routes/drafts.js';
 import promptsRoutes from './routes/prompts.js';
+import mediaRoutes from './routes/media.js';
 
 // ✅ 1. BUAT APP INSTANCE DULU
 const app = new Hono().basePath('/api');
@@ -165,6 +166,7 @@ app.route('/admin', adminRoutes);
 app.route('/moderation', moderationApp);
 app.route('/drafts', draftsRoutes);
 app.route('/prompts', promptsRoutes);
+app.route('/media', mediaRoutes);
 
 // ✅ 5. GLOBAL ERROR HANDLER — tangkap semua uncaught exception
 app.onError((err, c) => {
