@@ -4,7 +4,7 @@ import api from '../api';
 import { useAuth } from '../auth.jsx';
 import BadgeRole from './BadgeRole.jsx';
 import EmbedRenderer from './EmbedRenderer.jsx';
-import { classifyUrl, parseEmbeds } from '../utils/embedParser.js';
+import { getPostEmbed } from '../utils/embedParser.js';
 import MediaGrid from './MediaGrid.jsx';
 import PollCard from './PollCard.jsx';
 import ReactionDetails from './ReactionDetails.jsx';
@@ -106,17 +106,7 @@ export default function PostCard({
   const canModerate = user && (user.role === 'mod' || user.role === 'dev');
   const interactDisabled = busy;
   const displayContent = editedContent ?? post?.content ?? '';
-  const attachedMediaUrls = new Set((post?.media || []).map((item) => item?.url).filter(Boolean));
-  const embedCandidates = [
-    ...(post?.embedUrl ? [classifyUrl(post.embedUrl)] : []),
-    ...parseEmbeds(displayContent),
-  ].filter(Boolean);
-  const seenEmbedUrls = new Set();
-  const postEmbed = embedCandidates.find((embed) => {
-    if (attachedMediaUrls.has(embed.url) || seenEmbedUrls.has(embed.url)) return false;
-    seenEmbedUrls.add(embed.url);
-    return true;
-  }) || null;
+  const postEmbed = getPostEmbed({ content: displayContent, embedUrl: post?.embedUrl, media: post?.media });
   const closeMenu = useCallback(() => setShowMenu(false), []);
   useMenu(menuRef, showMenu, closeMenu);
   useEffect(() => { setEditedContent(null); setEditedFlag(false); }, [post?.id, post?.content]);
