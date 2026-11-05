@@ -2173,3 +2173,274 @@ input:focus, textarea:focus, select:focus {
   border-radius: var(--md-shape-corner-full);
   border: 1px solid var(--md-outline-variant);
 }
+
+/* ============================================
+   ANONIMBUZ SOCIAL SHELL
+   Discord-inspired workspace layout, using the
+   existing Material You theme and responsive rails.
+   ============================================ */
+
+.sidebar-group-label {
+  margin: 18px 12px 6px;
+  color: var(--md-on-surface-variant);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+  line-height: 1.4;
+  opacity: 0.72;
+}
+
+.sidebar-group-label:first-of-type {
+  margin-top: 8px;
+}
+
+.sidebar-link {
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: 12px;
+}
+
+.sidebar-link.active {
+  position: relative;
+}
+
+.sidebar-link.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--md-primary);
+}
+
+.sidebar-create-btn {
+  min-height: 44px;
+  margin-top: 14px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.sidebar-create-btn:hover {
+  box-shadow: var(--md-elevation-level1);
+  transform: translateY(-1px);
+}
+
+.card {
+  border-radius: 18px;
+  transition:
+    background var(--md-motion-duration-short4) var(--md-motion-easing-standard),
+    border-color var(--md-motion-duration-short4) var(--md-motion-easing-standard),
+    box-shadow var(--md-motion-duration-short4) var(--md-motion-easing-standard),
+    transform var(--md-motion-duration-short4) var(--md-motion-easing-standard);
+}
+
+.feed-list {
+  gap: 12px;
+  background: transparent;
+}
+
+.feed-list .card {
+  margin: 0;
+}
+
+.container {
+  min-width: 0;
+}
+
+.trending-sidebar-wrap {
+  min-width: 0;
+}
+
+.trending-sidebar {
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+.top-bar {
+  border-bottom: 1px solid var(--md-outline-variant);
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.top-bar.scrolled {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
+}
+
+@media (min-width: 768px) {
+  .app-body {
+    max-width: 1120px;
+    gap: 16px;
+    padding: 80px 16px 24px;
+    align-items: flex-start;
+  }
+
+  .sidebar {
+    flex: 0 0 236px;
+    width: 236px;
+    height: calc(100dvh - 96px);
+    top: 80px;
+    padding: 14px 12px;
+    border: 1px solid var(--md-outline-variant);
+    border-radius: 18px;
+    background: var(--md-surface-container-low);
+  }
+
+  .container {
+    flex: 1 1 640px;
+    max-width: 720px;
+    min-height: calc(100dvh - 104px);
+    border: 0;
+    border-radius: 18px;
+  }
+
+  .trending-sidebar-wrap {
+    flex: 0 0 260px;
+    width: 260px;
+    padding-top: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-body {
+    max-width: 1480px;
+    gap: 18px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .sidebar {
+    flex-basis: 248px;
+    width: 248px;
+  }
+
+  .container {
+    max-width: 760px;
+  }
+
+  .trending-sidebar-wrap {
+    flex-basis: 280px;
+    width: 280px;
+  }
+}
+
+/* Reaction palette: mouse, touch and keyboard share the same picker. */
+.post-actions .dropdown-wrap {
+  position: relative;
+}
+
+.reaction-popover {
+  position: absolute;
+  z-index: 80;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: min(340px, calc(100vw - 36px));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--md-surface-container-high);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: var(--md-elevation-level4);
+}
+
+.reaction-emoji-btn {
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 5px;
+  color: var(--md-on-surface);
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.reaction-emoji-btn:hover,
+.reaction-emoji-btn:focus-visible {
+  transform: translateY(-2px) scale(1.04);
+  background: var(--md-surface-container-highest) !important;
+  outline: none;
+}
+
+.reaction-emoji-btn.selected {
+  border-color: var(--md-primary);
+}
+
+.reaction-picker-trigger {
+  width: 25px;
+  height: 25px;
+  display: inline-grid;
+  place-items: center;
+  margin-left: 2px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 50%;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.reaction-picker-trigger:hover:not(:disabled) {
+  color: var(--md-primary);
+  background: var(--md-primary-container);
+}
+
+.noto-emoji-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-variant-emoji: emoji;
+}
+
+.composer-upload-status {
+  margin-left: auto;
+  color: var(--md-on-surface-variant);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.composer-toolbar-btn.uploading {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+.post-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid var(--md-outline-variant);
+}
+
+/* Keep mobile navigation behavior intact; only refine the drawer surface. */
+@media (max-width: 767px) {
+  .sidebar-group-label {
+    margin-top: 16px;
+  }
+
+  .reaction-popover {
+    left: 0;
+    bottom: calc(100% + 8px);
+  }
+
+  .composer-upload-status {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction-emoji-btn,
+  .card,
+  .sidebar-link {
+    transition: none !important;
+  }
+}
+
