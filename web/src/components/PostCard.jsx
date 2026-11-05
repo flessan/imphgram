@@ -116,11 +116,14 @@ export default function PostCard({
     setUserReaction(post?.userReaction || null);
     setReactionCount(post?.reactionCount ?? post?.likes?.length ?? 0);
     setCommentsCount(post?.commentsCount || 0);
-    setPoll(post?.poll || null);
     setIsBookmarked(post?.isBookmarked || false);
     setIsPinned(post?.isPinned || false);
     setSensitiveRevealed(!post?.isSensitive);
   }, [post?.id, post?.reactions, post?.userReaction, post?.reactionCount]);
+
+  useEffect(() => {
+    setPoll(post?.poll || null);
+  }, [post?.id, post?.poll]);
 
 
 
