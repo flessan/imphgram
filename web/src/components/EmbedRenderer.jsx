@@ -18,7 +18,7 @@ export default function EmbedRenderer({ embed }) {
         );
     }
 
-    if (/\.(mp3|m4a|aac|wav|flac)(\?.*)?$/i.test(embed.url)) {
+    if (/\.(mp3|m4a|aac|wav|flac|ogg|opus)(\?.*)?$/i.test(embed.url)) {
         return (
             <div className="embed-container audio-embed" onClick={(event) => event.stopPropagation()}>
                 <audio src={embed.url} controls preload="metadata" />
