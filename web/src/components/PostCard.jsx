@@ -481,7 +481,7 @@ export default function PostCard({
             </div>
           )}
           {postEmbed && <EmbedRenderer embed={postEmbed} />}
-          <PollCard poll={post.poll || poll} busy={busy} canVote={!!user} onVote={handleVote} />
+          <PollCard poll={poll} busy={busy} canVote={!!user} onVote={handleVote} />
         </>
       )}
 
