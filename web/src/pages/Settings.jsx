@@ -177,10 +177,13 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
       const response = await api.post('/media/migrate', { dryRun, rewriteContent: true });
       if (dryRun) {
         setMigrationPlan(response.data);
-        flash(`Pratinjau: ${response.data.profileAssets + response.data.registryAssets} aset Cloudinary siap dipindahkan.`);
+        const count = response.data.pendingCount ?? (response.data.profileAssets + response.data.registryAssets);
+        flash(`Pratinjau: ${count} aset Cloudinary siap dipindahkan.`);
       } else {
         setMigrationPlan(null);
-        flash(`${response.data.migrated?.length || 0} aset dipindahkan ke Telegraph Cloud.`);
+        const count = response.data.migrated?.length || 0;
+        const remaining = response.data.remainingCount || 0;
+        flash(`${count} aset dipindahkan ke Telegraph Cloud.${response.data.hasMore ? ` Masih ada sekitar ${remaining} aset; jalankan migrasi lagi untuk batch berikutnya.` : ' Migrasi selesai.'}`);
         loadMedia();
       }
     } catch (error) {
@@ -354,6 +357,8 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
                 <span>{migrationPlan.profileAssets} aset profil</span>
                 <span>{migrationPlan.registryAssets} aset registry</span>
                 <span>{migrationPlan.postsWithInlineMedia} postingan dengan media inline</span>
+                <span>{migrationPlan.commentsWithInlineMedia || 0} komentar/balasan dengan media</span>
+                <strong>{migrationPlan.pendingCount || 0} total aset menunggu</strong>
               </div>
             )}
           </section>
