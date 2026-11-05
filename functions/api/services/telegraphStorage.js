@@ -37,7 +37,7 @@ function storageConfig(env) {
 
   if (
     (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") ||
-    parsed.username || parsed.password || parsed.search || parsed.hash ||
+    parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== "/" ||
     !/^[A-Za-z0-9_-]{8,64}$/.test(projectId) ||
     !/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/.test(bucket)
   ) {
