@@ -88,9 +88,9 @@ All **new uploads** are stored in Telegraph Cloud. Anonimbuz keeps media credent
 
 The integration currently covers:
 - Profile avatars and banners.
-- Images and animated GIFs attached to posts.
+- Images and animated GIFs attached to posts, comments, and threaded replies.
 - JPEG, PNG, WebP, GIF, and AVIF uploads.
-- Up to 4 images per post, with a 5 MiB limit per file.
+- Up to 4 images per upload selection, with a 5 MiB limit per file.
 
 Configure these variables in **Cloudflare Pages → Settings → Environment variables** for both Production and Preview:
 
