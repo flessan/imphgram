@@ -19,8 +19,8 @@ function containsExternalInlineMedia(content, env) {
     }
 
     const candidates = [];
-    const markdownImage = /!\\[[^\\]]*\\]\\((https?:\\/\\/[^)\\s]+)(?:\\s+["'][^"']*["'])?\\)/gi;
-    const htmlImage = /<(?:img|video|source)\\b[^>]*\\bsrc\\s*=\\s*["'](https?:\\/\\/[^"']+)["']/gi;
+    const markdownImage = /!\[[^\]]*\]\((https?:\/\/[^)\s]+)(?:\s+["'][^"']*["'])?\)/gi;
+    const htmlImage = /<(?:img|video|source)\b[^>]*\bsrc\s*=\s*["'](https?:\/\/[^"']+)["']/gi;
     let match;
 
     while ((match = markdownImage.exec(value))) candidates.push(match[1]);
