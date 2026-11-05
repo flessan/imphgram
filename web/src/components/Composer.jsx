@@ -109,7 +109,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!content.trim() || busy) return;
+    if (!content.trim() || busy || uploadingMedia) return;
     if (!turnstileToken) { setErr('Selesaikan verifikasi keamanan.'); return; }
 
     setBusy(true);
@@ -231,7 +231,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
           <button className="modal-close-btn" onClick={onClose} disabled={busy}>Batal</button>
           <span className="modal-header-title">Tulis Postingan</span>
           {uploadingMedia && <span className="composer-upload-status">Mengunggah ke Telegraph Cloud…</span>}
-          <button className="modal-submit-btn" onClick={handleSubmit} disabled={!content.trim() || busy || !turnstileToken}>
+          <button className="modal-submit-btn" onClick={handleSubmit} disabled={!content.trim() || busy || uploadingMedia || !turnstileToken}>
             {busy ? '...' : 'Kirim'}
           </button>
         </div>
