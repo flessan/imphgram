@@ -1,241 +1,191 @@
 import React from 'react';
-import { Sun, Moon } from 'lucide-react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  faHouse, faMagnifyingGlass, faBell, faUser, faHeart, faComment, faRetweet,
+  faArrowUpFromBracket, faBookmark, faTrashCan, faPenToSquare, faThumbtack,
+  faArrowLeft, faPlus, faSun, faMoon, faGear, faShieldHalved, faCircleInfo,
+  faEllipsis, faXmark, faCheck, faFileLines, faPenNib, faBookOpen, faEye,
+  faChartColumn, faClock, faTag, faLocationDot, faArrowRightFromBracket,
+  faTriangleExclamation, faFire, faGlobe, faWandMagicSparkles, faLink,
+  faImage, faFloppyDisk, faExpand, faMinimize, faArrowUpRightFromSquare,
+  faEnvelope, faMusic, faVideo, faFont, faSliders, faCopy, faHashtag,
+  faArrowTrendUp, faAt, faLock, faLockOpen, faStar, faPaperPlane, faList,
+  faTableCellsLarge, faFilter, faPalette, faKeyboard, faDesktop, faMobileScreen,
+  faTabletScreenButton, faLanguage, faMicrophone, faCamera, faDownload,
+  faUpload, faArrowsRotate, faRotateRight, faCircleExclamation, faCircleQuestion,
+  faBars, faClipboard, faBoxArchive, faInbox, faHourglassHalf, faTrophy,
+  faAward, faCircleCheck, faBolt, faUsers, faUserPlus, faUserMinus, faCompass,
+  faRepeat, faQuoteLeft, faSquarePollVertical, faCircleUser, faTableCells,
+  faArrowRight, faChevronDown, faChevronLeft, faChevronRight, faSpinner,
+  faImagePortrait, faCloudArrowUp, faFileImage, faPlay, faPause, faVolumeHigh,
+  faVolumeXmark, faWifi, faBan, faFlag, faRadio, faBellSlash, faHandSparkles,
+  faBrain, faHandHoldingHeart, faHandshake, faFaceLaughBeam, faFaceAngry,
+  faFaceRollingEyes, faMedal, faCrown, faGem, faRocket, faMugHot, faSeedling,
+  faKey, faFingerprint, faHeartCircleCheck, faFaceSmile, faThumbsUp,
+  faCalendar, faArrowUp, faArrowDown, faSort, faCircle, faMinus, faEyeSlash,
+  faCloud, faFeatherPointed, faCircleNotch, faUserShield, faMasksTheater,
+  faFolder, faArrowUpWideShort, faHand, faFaceSurprise, faFaceFrown, faChevronUp, faCode, faBold, faItalic, faHeading, faListUl, faCheckDouble, faFaceSadTear,
+} from '@fortawesome/free-solid-svg-icons';
+import {
+  faHeart as farHeart, faComment as farComment, faBookmark as farBookmark,
+  faBell as farBell, faUser as farUser, faEye as farEye, faImage as farImage,
+  faClock as farClock, faStar as farStar, faCircle as farCircle,
+  faThumbsUp as farThumbsUp, faCompass as farCompass, faSun as farSun,
+  faMoon as farMoon, faPaperPlane as farPaperPlane, faFileLines as farFileLines,
+} from '@fortawesome/free-regular-svg-icons';
+import { faGithub, faInstagram, faTwitter, faYoutube, faSpotify } from '@fortawesome/free-brands-svg-icons';
 
-/* ============================================
-   ICONS — Re-exports from lucide-react
-   All icons use currentColor for theme support
-   ============================================ */
+// One icon system, one optical size. Regular is the resting state; solid is
+// reserved for selected navigation and affirmative states. No icon-font or OS
+// emoji dependencies. Explicitly tree-shaken SVG definitions only.
+const solid = {
+  IconBold: faBold,
+  IconCheckDouble: faCheckDouble,
+  IconChevronUp: faChevronUp,
+  IconCode: faCode,
+  IconFaceSmile: faFaceSmile,
+  IconHeading: faHeading,
+  IconItalic: faItalic,
+  IconListUl: faListUl,
+  IconSeedling: faSeedling,
+  IconHome: faHouse, IconSearch: faMagnifyingGlass, IconBell: faBell,
+  IconNotification: faBell, IconUser: faUser, IconProfile: faUser,
+  IconHeart: faHeart, IconComment: faComment, IconRepost: faRetweet,
+  IconShare: faArrowUpFromBracket, IconBookmark: faBookmark, IconTrash: faTrashCan,
+  IconEdit: faPenToSquare, IconPin: faThumbtack, IconBack: faArrowLeft,
+  IconBack2: faArrowLeft, IconCreate: faPlus, IconSun: faSun, IconMoon: faMoon,
+  IconSettings: faGear, IconShield: faShieldHalved, IconInfo: faCircleInfo,
+  IconMore: faEllipsis, IconClose: faXmark, IconX: faXmark, IconCheck: faCheck,
+  IconPost: faFileLines, IconFileText: faFileLines, IconPenLine: faPenNib,
+  IconBookOpen: faBookOpen, IconEye: faEye, IconBarChart3: faChartColumn,
+  IconClock: faClock, IconTag: faTag, IconMapPin: faLocationDot,
+  IconLogOut: faArrowRightFromBracket, IconAlert: faTriangleExclamation,
+  IconFlame: faFire, IconGlobe: faGlobe, IconSparkles: faWandMagicSparkles,
+  IconLink: faLink, IconImage: faImage, IconSave: faFloppyDisk, IconFocus: faExpand,
+  IconMinimize2: faMinimize, IconExternalLink: faArrowUpRightFromSquare,
+  IconMail: faEnvelope, IconMusic: faMusic, IconVideo: faVideo, IconType: faFont,
+  IconSliders: faSliders, IconCopy: faCopy, IconHash: faHashtag,
+  TrendingUp: faArrowTrendUp, AtSign: faAt, Smile: faFaceSmile, Frown: faFaceFrown,
+  ThumbsUp: faThumbsUp, IconThumbLike: faThumbsUp, Lock: faLock, LockIcon: faLock,
+  Unlock: faLockOpen, Globe2: faGlobe, Star: faStar, StarIcon: faStar,
+  MessageSquare: faComment, Send: faPaperPlane, IconSend: faPaperPlane,
+  List: faList, Grid3X3: faTableCellsLarge, Filter: faFilter, Palette: faPalette,
+  Keyboard: faKeyboard, Monitor: faDesktop, Smartphone: faMobileScreen,
+  PhoneIcon: faMobileScreen, Tablet: faTabletScreenButton, SunMoon: faSun,
+  Languages: faLanguage, Mic: faMicrophone, Camera: faCamera, IconCamera: faCamera,
+  Download: faDownload, IconDownload: faDownload, Upload: faUpload,
+  RefreshCw: faArrowsRotate, IconRefreshCw: faArrowsRotate, RotateCw: faRotateRight,
+  AlertCircle: faCircleExclamation, HelpCircle: faCircleQuestion, Menu: faBars,
+  LayoutGrid: faTableCells, Rows3: faList, Clipboard: faClipboard,
+  Archive: faBoxArchive, Inbox: faInbox, Timer: faHourglassHalf, Trophy: faTrophy,
+  Award: faAward, BadgeCheck: faCircleCheck, Zap: faBolt, Users: faUsers,
+  IconUsers: faUsers, Users2: faUsers, UserPlus: faUserPlus, UserMinus: faUserMinus,
+  Compass: faCompass, IconCompass: faCompass, Repeat: faRepeat, Quote: faQuoteLeft,
+  Vote: faSquarePollVertical, IconVote: faSquarePollVertical, BarChart2: faChartColumn,
+  CircleUserRound: faCircleUser, PanelLeft: faTableCells, PanelLeftClose: faBars,
+  PanelLeftOpen: faBars, ArrowRight: faArrowRight, ChevronDown: faChevronDown,
+  ChevronLeft: faChevronLeft, IconChevronLeft: faChevronLeft,
+  ChevronRight: faChevronRight, IconChevronRight: faChevronRight,
+  Loader2: faCircleNotch, LoaderCircle: faCircleNotch, ImagePlus: faImagePortrait,
+  CloudUpload: faCloudArrowUp, FileImage: faFileImage, Play: faPlay, IconPlay: faPlay,
+  Pause: faPause, Volume2: faVolumeHigh, VolumeX: faVolumeXmark, WifiOff: faWifi,
+  ShieldCheck: faShieldHalved, IconShieldCheck: faShieldHalved,
+  IconShieldCheckPlain: faShieldHalved, ShieldAlert: faTriangleExclamation,
+  Ban: faBan, Flag: faFlag, Hourglass: faHourglassHalf, Radio: faRadio,
+  BellRing: faBell, BellDot: faBell, AtSignIcon: faAt, IconAtSign: faAt,
+  Wand2: faWandMagicSparkles, ExternalLinkIcon: faArrowUpRightFromSquare,
+  PartyPopper: faHandSparkles, Brain: faBrain, HandHeart: faHandHoldingHeart,
+  Handshake: faHandshake, Laugh: faFaceLaughBeam, Angry: faFaceAngry,
+  AngryFace: faFaceAngry, Annoyed: faFaceRollingEyes, Medal: faMedal,
+  Crown: faCrown, Gem: faGem, Rocket: faRocket, Coffee: faMugHot, Sprout: faSeedling,
+  KeyRound: faKey, Fingerprint: faFingerprint, TrashIcon: faTrashCan,
+  PencilIcon: faPenToSquare, HeartHandshake: faHeartCircleCheck,
+  MessagesSquare: faComment, SmilePlus: faFaceSmile, IconDraft: faFileLines,
+  IconCalendar: faCalendar, IconArrowUp: faArrowUp, IconArrowDown: faArrowDown,
+  IconSort: faSort, IconMinus: faMinus, IconEyeSlash: faEyeSlash, IconCloud: faCloud,
+  IconFeather: faFeatherPointed, IconUserShield: faUserShield,
+  IconMask: faMasksTheater, IconFolder: faFolder, IconHand: faHand,
+  IconSurprise: faFaceSurprise,
+};
+const regular = {
+  IconHeart: farHeart, IconComment: farComment, IconBookmark: farBookmark,
+  IconNotification: farBell, IconBell: farBell, IconProfile: farUser, IconUser: farUser,
+  IconEye: farEye, IconImage: farImage, IconClock: farClock, IconStar: farStar,
+  Star: farStar, IconThumbLike: farThumbsUp, ThumbsUp: farThumbsUp,
+  IconCompass: farCompass, IconSun: farSun, IconMoon: farMoon,
+  IconSend: farPaperPlane, IconDraft: farFileLines, IconFileText: farFileLines,
+  IconPost: farFileLines, IconHome: faHouse,
+};
+const brands = { IconGithub: faGithub, IconInstagram: faInstagram, IconTwitter: faTwitter, IconYoutube: faYoutube, IconSpotify: faSpotify };
 
-export {
-  // Navigation
-  House as IconHome,
-  Search as IconSearch,
-  Bell as IconBell,
-  Bell as IconNotification,
-  User as IconUser,
-  User as IconProfile,
-
-  // Post Actions
-  Heart as IconHeart,
-  MessageCircle as IconComment,
-  Repeat2 as IconRepost,
-  Share2 as IconShare,
-  Bookmark as IconBookmark,
-  Trash2 as IconTrash,
-  Pencil as IconEdit,
-  Pin as IconPin,
-
-  // UI Elements
-  ArrowLeft as IconBack,
-  ArrowLeft as IconBack2,
-  Plus as IconCreate,
-  Sun as IconSun,
-  Moon as IconMoon,
-  Settings as IconSettings,
-  Shield as IconShield,
-  Info as IconInfo,
-  MoreHorizontal as IconMore,
-  X as IconClose,
-  X as IconX,
-  Check as IconCheck,
-
-  // Content & Media
-  FileText as IconPost,
-  FileText as IconFileText,
-  PenLine as IconPenLine,
-  BookOpen as IconBookOpen,
-  Eye as IconEye,
-  BarChart3 as IconBarChart3,
-  Clock as IconClock,
-  Tag as IconTag,
-  MapPin as IconMapPin,
-  LogOut as IconLogOut,
-  TriangleAlert as IconAlert,
-  Flame as IconFlame,
-  Globe as IconGlobe,
-  Sparkles as IconSparkles,
-  Link as IconLink,
-  Image as IconImage,
-  Save as IconSave,
-  Maximize2 as IconFocus,
-  Minimize2 as IconMinimize2,
-  ExternalLink as IconExternalLink,
-  Mail as IconMail,
-  Music as IconMusic,
-  Video as IconVideo,
-  Type as IconType,
-  SlidersHorizontal as IconSliders,
-
-  // Extra lucide icons
-  Copy as IconCopy,
-  Hash as IconHash,
-  TrendingUp,
-  AtSign,
-  Smile,
-  Frown,
-  ThumbsUp,
-  Lock,
-  Unlock,
-  Globe2,
-  Star,
-  MessageSquare,
-  Send,
-  List,
-  Grid3X3,
-  Filter,
-  Palette,
-  Keyboard,
-  Monitor,
-  Smartphone,
-  Tablet,
-  SunMoon,
-  Languages,
-  Mic,
-  Camera,
-  Download,
-  Upload,
-  RefreshCw,
-  RotateCw,
-  AlertCircle,
-  HelpCircle,
-  Menu,
-  LayoutGrid,
-  Rows3,
-  Clipboard,
-  Archive,
-  Inbox,
-  Timer,
-  Trophy,
-  Award,
-  BadgeCheck,
-  Zap,
-  Users,
-  UserPlus,
-  UserMinus,
-  Compass,
-  Compass as IconCompass,
-  Repeat,
-  Quote,
-  Vote,
-  BarChart2,
-  CircleUserRound,
-  PanelLeft,
-  PanelLeftClose,
-  PanelLeftOpen,
-  ArrowRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  LoaderCircle,
-  ImagePlus,
-  CloudUpload,
-  FileImage,
-  Play,
-  Pause,
-  Volume2,
-  VolumeX,
-  WifiOff,
-  ShieldCheck,
-  ShieldAlert,
-  Ban,
-  Flag,
-  Hourglass,
-  Radio,
-  BellRing,
-  BellDot,
-  AtSign as AtSignIcon,
-  Wand2,
-  ExternalLink as ExternalLinkIcon,
-  PartyPopper,
-  Brain,
-  HandHeart,
-  Handshake,
-  Laugh,
-  Angry as AngryFace,
-  Annoyed,
-  Medal,
-  Crown,
-  Gem,
-  Rocket,
-  Coffee,
-  Sprout,
-  Lock as LockIcon,
-  KeyRound,
-  Fingerprint,
-  Smartphone as PhoneIcon,
-  Trash as TrashIcon,
-  Pencil as PencilIcon,
-  Star as StarIcon,
-  HeartHandshake,
-  Users2,
-  MessagesSquare,
-  SmilePlus,
-  ThumbsUp as IconThumbLike,
-  AtSign as IconAtSign,
-  Vote as IconVote,
-  FileText as IconDraft,
-  ShieldCheck as IconShieldCheckPlain,
-  ShieldCheck as IconShieldCheck,
-  Send as IconSend,
-  ChevronLeft as IconChevronLeft,
-  ChevronRight as IconChevronRight,
-  Download as IconDownload,
-  Users as IconUsers,
-  Camera as IconCamera,
-  RefreshCw as IconRefreshCw,
-  Calendar as IconCalendar,
-} from 'lucide-react';
-
-/* ---- Composite Icons ---- */
-
-export function IconTheme({ dark, size = 24 }) {
-  return dark ? <Moon size={size} /> : <Sun size={size} />;
+function makeIcon(name, definition, defaultFilled = false) {
+  function Icon({ size = 18, filled = defaultFilled, className = '', title, 'aria-label': ariaLabel, 'aria-hidden': ariaHidden, fixedWidth = true, ...props }) {
+    const selected = filled && regular[name] ? solid[name] : definition;
+    return <FontAwesomeIcon {...props} icon={selected} width={size} height={size} fixedWidth={fixedWidth}
+      className={`ui-icon ${className}`} title={title} aria-label={ariaLabel}
+      aria-hidden={ariaHidden ?? !(title || ariaLabel)} focusable="false" />;
+  }
+  Icon.displayName = name;
+  return Icon;
 }
 
-export function IconGif({ size = 24 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="2" width="20" height="20" rx="3" />
-      <line x1="6" y1="12" x2="10" y2="12" />
-      <line x1="8" y1="10" x2="8" y2="14" />
-      <line x1="15" y1="10" x2="15" y2="14" />
-      <line x1="12" y1="12" x2="18" y2="12" />
-    </svg>
-  );
+const exportsForIcons = {};
+const selectedByDefault = new Set(['IconHome', 'IconNotification', 'IconBell', 'IconProfile', 'IconUser', 'IconCompass']);
+for (const [name, definition] of Object.entries(solid)) {
+  const Icon = makeIcon(name, regular[name] || definition, !regular[name] || selectedByDefault.has(name));
+  exportsForIcons[name] = Icon;
+}
+// Explicit named exports keep the public component API tree-shakeable.
+export const {
+  IconHome, IconSearch, IconBell, IconNotification, IconUser, IconProfile,
+  IconHeart, IconComment, IconRepost, IconShare, IconBookmark, IconTrash,
+  IconEdit, IconPin, IconBack, IconBack2, IconCreate, IconSun, IconMoon,
+  IconSettings, IconShield, IconInfo, IconMore, IconClose, IconX, IconCheck,
+  IconPost, IconFileText, IconPenLine, IconBookOpen, IconEye, IconBarChart3,
+  IconClock, IconTag, IconMapPin, IconLogOut, IconAlert, IconFlame, IconGlobe,
+  IconSparkles, IconLink, IconImage, IconSave, IconFocus, IconMinimize2,
+  IconExternalLink, IconMail, IconMusic, IconVideo, IconType, IconSliders,
+  IconCopy, IconHash, TrendingUp, AtSign, Smile, Frown, ThumbsUp, IconThumbLike,
+  Lock, LockIcon, Unlock, Globe2, Star, StarIcon, MessageSquare, Send, IconSend,
+  List, Grid3X3, Filter, Palette, Keyboard, Monitor, Smartphone, PhoneIcon,
+  Tablet, SunMoon, Languages, Mic, Camera, IconCamera, Download, IconDownload,
+  Upload, RefreshCw, IconRefreshCw, RotateCw, AlertCircle, HelpCircle, Menu,
+  LayoutGrid, Rows3, Clipboard, Archive, Inbox, Timer, Trophy, Award, BadgeCheck,
+  Zap, Users, IconUsers, Users2, UserPlus, UserMinus, Compass, IconCompass,
+  Repeat, Quote, Vote, IconVote, BarChart2, CircleUserRound, PanelLeft,
+  PanelLeftClose, PanelLeftOpen, ArrowRight, ChevronDown, ChevronLeft,
+  IconChevronLeft, ChevronRight, IconChevronRight, Loader2, LoaderCircle,
+  ImagePlus, CloudUpload, FileImage, Play, IconPlay, Pause, Volume2, VolumeX,
+  WifiOff, ShieldCheck, IconShieldCheck, IconShieldCheckPlain, ShieldAlert,
+  Ban, Flag, Hourglass, Radio, BellRing, BellDot, AtSignIcon, IconAtSign,
+  Wand2, ExternalLinkIcon, PartyPopper, Brain, HandHeart, Handshake, Laugh,
+  Angry, AngryFace, Annoyed, Medal, Crown, Gem, Rocket, Coffee, Sprout,
+  KeyRound, Fingerprint, TrashIcon, PencilIcon, HeartHandshake, MessagesSquare,
+  SmilePlus, IconDraft, IconCalendar, IconArrowUp, IconArrowDown, IconSort,
+  IconMinus, IconEyeSlash, IconCloud, IconFeather, IconUserShield, IconMask,
+  IconFolder, IconHand, IconSurprise, IconChevronUp, IconCode, IconBold, IconItalic, IconHeading, IconListUl, IconCheckDouble, IconSeedling, IconFaceSmile,
+} = exportsForIcons;
+export const IconGithub = makeIcon('IconGithub', faGithub, true);
+export const IconInstagram = makeIcon('IconInstagram', faInstagram, true);
+export const IconTwitter = makeIcon('IconTwitter', faTwitter, true);
+export const IconYoutube = makeIcon('IconYoutube', faYoutube, true);
+export const IconSpotify = makeIcon('IconSpotify', faSpotify, true);
+export function IconTheme({ dark, ...props }) { const Icon = dark ? IconMoon : IconSun; return <Icon {...props} />; }
+export function IconGif(props) {
+  return <svg className="ui-icon" width={props.size || 22} height={props.size || 18} viewBox="0 0 24 20" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="1.6"/><text x="12" y="13.8" textAnchor="middle" fontSize="10" fontWeight="800" fontFamily="sans-serif" fill="currentColor">GIF</text></svg>;
 }
 
-export function IconPlay({ size = 24 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="none">
-      <polygon points="5,3 19,12 5,21 5,3" />
-    </svg>
-  );
-}
+// Descriptive aliases share the exact same SVG component.
+export const IconArrowRight = ArrowRight;
+export const IconBan = Ban;
+export const IconChevronDown = ChevronDown;
+export const IconKeyboard = Keyboard;
+export const IconMenu = Menu;
+export const IconPalette = Palette;
+export const IconRocket = Rocket;
+export const IconSmartphone = Smartphone;
+export const IconStar = Star;
+export const IconTrophy = Trophy;
+export const IconBolt = Zap;
 
-export function IconGithub({ size = 24 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-      <path d="M9 18c-4.51 2-5-2-7-2" />
-    </svg>
-  );
-}
-
-export function IconInstagram({ size = 24 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-    </svg>
-  );
-}
-
-export function IconTwitter({ size = 24 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z" />
-    </svg>
-  );
-}
+export const IconLock = Lock;

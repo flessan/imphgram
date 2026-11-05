@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { IconImage } from './Icons.jsx';
 
 /* ============================================
    LAZY IMAGE
@@ -77,7 +78,7 @@ export default function LazyImage({
 
       {status === 'error' && (
         <span className="lazy-image-error" role="img" aria-label={alt || 'Gambar gagal dimuat'}>
-          <span aria-hidden="true">🖼️</span>
+          <span aria-hidden="true"><IconImage size={24}/></span>
         </span>
       )}
     </span>

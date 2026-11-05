@@ -1,4 +1,5 @@
 import React from 'react';
+import { IconFlame, IconTrophy } from './Icons.jsx';
 
 export default function StreakWidget({ streaks }) {
   if (!streaks) return null;
@@ -6,7 +7,7 @@ export default function StreakWidget({ streaks }) {
   if (current === 0 && longest === 0) return null;
 
   const flameCount = Math.min(5, Math.floor(current / 3) + 1);
-  const flames = '🔥'.repeat(flameCount);
+  const flames = '<IconFlame size={17}/>'.repeat(flameCount);
 
   return (
     <div className="streak-row">
@@ -17,7 +18,7 @@ export default function StreakWidget({ streaks }) {
       )}
       {longest > 0 && (
         <span className="streak-badge-secondary" title="Streak terpanjang">
-          🏆 Terpanjang: {longest}h
+          <IconTrophy size={14}/> Terpanjang: {longest}h
         </span>
       )}
     </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { IconAlert, IconArrowDown, IconArrowUp, IconBan, IconCheck, IconChevronLeft, IconChevronRight, IconEye, IconMask, IconRefreshCw, IconSearch, IconShield, IconSort, IconTrash, IconUsers, IconVote } from '../components/Icons.jsx';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 
@@ -234,8 +235,8 @@ export default function ModerationPanel() {
     const allOnPageSelected = paginatedUsers.length > 0 && paginatedUsers.every(u => selectedUsers.has(u.id));
 
     function SortIcon({ field }) {
-        if (sortField !== field) return <span style={{ opacity: 0.4, marginLeft: '4px' }}>↕</span>;
-        return <span style={{ marginLeft: '4px' }}>{sortOrder === 'asc' ? '▲' : '▼'}</span>;
+        if (sortField !== field) return <span style={{ opacity: 0.4, marginLeft: '4px' }}><IconSort size={12}/></span>;
+        return <span style={{ marginLeft: '4px' }}>{sortOrder === 'asc' ? <IconArrowUp size={12}/> : <IconArrowDown size={12}/>}</span>;
     }
 
     if (loading) {
@@ -250,9 +251,9 @@ export default function ModerationPanel() {
                 alignItems: 'center',
                 marginBottom: '24px'
             }}>
-                <h1 style={{ margin: 0, fontSize: '24px' }}>🛡️ Moderation Panel</h1>
+                <h1 style={{ margin: 0, fontSize: '24px' }}><IconShield size={20}/> Moderation Panel</h1>
                 <button onClick={fetchAllData} className="profile-btn" style={{ padding: '8px 16px' }}>
-                    🔄 Refresh
+                    <IconRefreshCw size={15}/> Refresh
                 </button>
             </div>
 
@@ -265,9 +266,9 @@ export default function ModerationPanel() {
                 paddingBottom: '8px'
             }}>
                 {[
-                    { id: 'overview', label: '📊 Overview' },
-                    { id: 'users', label: '👥 All Users' },
-                    { id: 'banned', label: '🚫 Banned' }
+                    { id: 'overview', label: '<IconVote size={16}/> Overview' },
+                    { id: 'users', label: '<IconUsers size={24}/> All Users' },
+                    { id: 'banned', label: '<IconBan size={19}/> Banned' }
                 ].map(tab => (
                     <button
                         key={tab.id}
@@ -316,7 +317,7 @@ export default function ModerationPanel() {
                     <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
                         <input
                             type="text"
-                            placeholder="🔍 Search users..."
+                            placeholder="<IconSearch size={24}/> Search users..."
                             value={searchQuery}
                             onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                             style={{
@@ -359,25 +360,25 @@ export default function ModerationPanel() {
                             flexWrap: 'wrap'
                         }}>
                             <strong style={{ fontSize: '14px' }}>
-                                ✅ {selectedCount} user dipilih
+                                <IconCheck size={16}/> {selectedCount} user dipilih
                             </strong>
                             <button
                                 onClick={() => setBulkModal({ open: true, action: 'ban', confirmText: '', reason: '', role: 'user' })}
                                 style={bulkBtnStyle('var(--color-warning)')}
                             >
-                                🚫 Bulk Ban
+                                <IconBan size={19}/> Bulk Ban
                             </button>
                             <button
                                 onClick={() => setBulkModal({ open: true, action: 'role', confirmText: '', reason: '', role: 'user' })}
                                 style={bulkBtnStyle('var(--color-accent)')}
                             >
-                                🎭 Bulk Change Role
+                                <IconMask size={18}/> Bulk Change Role
                             </button>
                             <button
                                 onClick={() => setBulkModal({ open: true, action: 'delete', confirmText: '', reason: '', role: 'user' })}
                                 style={bulkBtnStyle('var(--color-danger)')}
                             >
-                                🗑️ Bulk Delete
+                                <IconTrash size={16}/> Bulk Delete
                             </button>
                             <button onClick={clearSelection} className="profile-btn" style={{ padding: '6px 12px', fontSize: '12px' }}>
                                 Clear Selection
@@ -458,7 +459,7 @@ export default function ModerationPanel() {
                                                     className="profile-btn"
                                                     style={{ padding: '4px 10px', fontSize: '12px' }}
                                                 >
-                                                    👁️ View
+                                                    <IconEye size={16}/> View
                                                 </button>
                                                 {user.role !== 'dev' && (
                                                     <button
@@ -475,7 +476,7 @@ export default function ModerationPanel() {
                                                             border: 'none', borderRadius: '6px', cursor: 'pointer'
                                                         }}
                                                     >
-                                                        🎭 Role
+                                                        <IconMask size={18}/> Role
                                                     </button>
                                                 )}
                                                 {user.role !== 'dev' && user.role !== 'mod' && (
@@ -493,7 +494,7 @@ export default function ModerationPanel() {
                                                                 border: 'none', borderRadius: '6px', cursor: 'pointer'
                                                             }}
                                                         >
-                                                            🚫 Ban
+                                                            <IconBan size={19}/> Ban
                                                         </button>
                                                         <button
                                                             onClick={() => setDeleteModal({
@@ -508,7 +509,7 @@ export default function ModerationPanel() {
                                                                 border: 'none', borderRadius: '6px', cursor: 'pointer'
                                                             }}
                                                         >
-                                                            🗑️ Delete
+                                                            <IconTrash size={16}/> Delete
                                                         </button>
                                                     </>
                                                 )}
@@ -538,7 +539,7 @@ export default function ModerationPanel() {
                                 disabled={currentPage === 1}
                                 style={pageBtnStyle(currentPage === 1)}
                             >
-                                ◀ Prev
+                                <IconChevronLeft size={12}/> Prev
                             </button>
                             <span style={{ padding: '6px 12px', fontSize: '13px' }}>
                                 Hal {currentPage} / {totalPages}
@@ -548,7 +549,7 @@ export default function ModerationPanel() {
                                 disabled={currentPage === totalPages}
                                 style={pageBtnStyle(currentPage === totalPages)}
                             >
-                                Next ▶
+                                Next <IconChevronRight size={12}/>
                             </button>
                         </div>
                     </div>
@@ -570,12 +571,12 @@ export default function ModerationPanel() {
                                     background: 'var(--color-surface-2)', borderRadius: '8px',
                                     border: '1px solid var(--color-border)', flexWrap: 'wrap'
                                 }}>
-                                    <strong style={{ fontSize: '14px' }}>✅ {selectedCount} user dipilih</strong>
+                                    <strong style={{ fontSize: '14px' }}><IconCheck size={16}/> {selectedCount} user dipilih</strong>
                                     <button
                                         onClick={() => setBulkModal({ open: true, action: 'delete', confirmText: '', reason: '', role: 'user' })}
                                         style={bulkBtnStyle('var(--color-danger)')}
                                     >
-                                        🗑️ Bulk Hard Delete
+                                        <IconTrash size={16}/> Bulk Hard Delete
                                     </button>
                                     <button onClick={clearSelection} className="profile-btn" style={{ padding: '6px 12px', fontSize: '12px' }}>
                                         Clear Selection
@@ -634,7 +635,7 @@ export default function ModerationPanel() {
                                                                 cursor: 'pointer', fontSize: '12px'
                                                             }}
                                                         >
-                                                            ✅ Unban
+                                                            <IconCheck size={16}/> Unban
                                                         </button>
                                                         <button
                                                             onClick={() => setDeleteModal({
@@ -650,7 +651,7 @@ export default function ModerationPanel() {
                                                                 cursor: 'pointer', fontSize: '12px'
                                                             }}
                                                         >
-                                                            🗑️ Hard Delete
+                                                            <IconTrash size={16}/> Hard Delete
                                                         </button>
                                                     </div>
                                                 </td>
@@ -668,7 +669,7 @@ export default function ModerationPanel() {
             {deleteModal.open && (
                 <ModalWrapper>
                     <h2 style={{ color: 'var(--color-danger)', marginBottom: '16px' }}>
-                        ⚠️ Hard Delete User
+                        <IconAlert size={19}/> Hard Delete User
                     </h2>
                     <p style={{ marginBottom: '16px', lineHeight: '1.6' }}>
                         Anda akan menghapus <strong>PERMANEN</strong> user <strong>@{deleteModal.username}</strong> dan SEMUA datanya:
@@ -682,7 +683,7 @@ export default function ModerationPanel() {
                         <li>Semua notifications</li>
                     </ul>
                     <p style={{ marginBottom: '16px', color: 'var(--color-danger)', fontWeight: '600' }}>
-                        ⚠️ Tindakan ini TIDAK BISA di-undo!
+                        <IconAlert size={19}/> Tindakan ini TIDAK BISA di-undo!
                     </p>
                     <div style={{ marginBottom: '16px' }}>
                         <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
@@ -705,7 +706,7 @@ export default function ModerationPanel() {
                             disabled={deleteModal.confirmText !== `DELETE ${deleteModal.username}`}
                             style={dangerBtnStyle(deleteModal.confirmText === `DELETE ${deleteModal.username}`)}
                         >
-                            🗑️ Hapus Permanen
+                            <IconTrash size={16}/> Hapus Permanen
                         </button>
                     </div>
                 </ModalWrapper>
@@ -714,7 +715,7 @@ export default function ModerationPanel() {
             {/* Ban Modal */}
             {banModal.open && (
                 <ModalWrapper>
-                    <h2 style={{ color: 'var(--color-warning)', marginBottom: '16px' }}>🚫 Ban User</h2>
+                    <h2 style={{ color: 'var(--color-warning)', marginBottom: '16px' }}><IconBan size={19}/> Ban User</h2>
                     <p style={{ marginBottom: '16px' }}>
                         Ban user <strong>@{banModal.username}</strong>? User tidak bisa login/membuat post sampai di-unban.
                     </p>
@@ -744,7 +745,7 @@ export default function ModerationPanel() {
                                 fontWeight: '600'
                             }}
                         >
-                            🚫 Ban User
+                            <IconBan size={19}/> Ban User
                         </button>
                     </div>
                 </ModalWrapper>
@@ -753,7 +754,7 @@ export default function ModerationPanel() {
             {/* Role Change Modal */}
             {roleModal.open && (
                 <ModalWrapper>
-                    <h2 style={{ marginBottom: '16px' }}>🎭 Ubah Role User</h2>
+                    <h2 style={{ marginBottom: '16px' }}><IconMask size={18}/> Ubah Role User</h2>
                     <p style={{ marginBottom: '16px' }}>
                         Ubah role <strong>@{roleModal.username}</strong> (current: <strong>{roleModal.currentRole?.toUpperCase()}</strong>)
                     </p>
@@ -780,7 +781,7 @@ export default function ModerationPanel() {
                                 border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600'
                             }}
                         >
-                            🎭 Update Role
+                            <IconMask size={18}/> Update Role
                         </button>
                     </div>
                 </ModalWrapper>
@@ -790,9 +791,9 @@ export default function ModerationPanel() {
             {bulkModal.open && (
                 <ModalWrapper>
                     <h2 style={{ color: bulkModal.action === 'delete' ? 'var(--color-danger)' : bulkModal.action === 'ban' ? 'var(--color-warning)' : 'var(--color-accent)', marginBottom: '16px' }}>
-                        {bulkModal.action === 'delete' && '🗑️ Bulk Hard Delete'}
-                        {bulkModal.action === 'ban' && '🚫 Bulk Ban'}
-                        {bulkModal.action === 'role' && '🎭 Bulk Change Role'}
+                        {bulkModal.action === 'delete' && '<IconTrash size={16}/> Bulk Hard Delete'}
+                        {bulkModal.action === 'ban' && '<IconBan size={19}/> Bulk Ban'}
+                        {bulkModal.action === 'role' && '<IconMask size={18}/> Bulk Change Role'}
                     </h2>
                     <p style={{ marginBottom: '16px' }}>
                         Tindakan ini akan mempengaruhi <strong>{selectedCount} user</strong> terpilih.
@@ -833,7 +834,7 @@ export default function ModerationPanel() {
                                 <li>Akun secara permanen dihapus</li>
                             </ul>
                             <p style={{ marginBottom: '16px', color: 'var(--color-danger)', fontWeight: '600' }}>
-                                ⚠️ Tindakan ini TIDAK BISA di-undo!
+                                <IconAlert size={19}/> Tindakan ini TIDAK BISA di-undo!
                             </p>
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
@@ -866,9 +867,9 @@ export default function ModerationPanel() {
                                 bulkModal.action === 'ban' ? 'var(--color-warning)' : bulkModal.action === 'role' ? 'var(--color-accent)' : 'var(--color-danger)'
                             )}
                         >
-                            {bulkModal.action === 'delete' && '🗑️ Hapus Permanen'}
-                            {bulkModal.action === 'ban' && '🚫 Ban Sekarang'}
-                            {bulkModal.action === 'role' && '🎭 Update Role'}
+                            {bulkModal.action === 'delete' && '<IconTrash size={16}/> Hapus Permanen'}
+                            {bulkModal.action === 'ban' && '<IconBan size={19}/> Ban Sekarang'}
+                            {bulkModal.action === 'role' && '<IconMask size={18}/> Update Role'}
                         </button>
                     </div>
                 </ModalWrapper>

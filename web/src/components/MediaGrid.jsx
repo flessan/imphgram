@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { mediaGridClass, isGifUrl, isImageUrl } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
-import { IconClose, IconChevronLeft, IconChevronRight, IconDownload, IconGif, IconPlay } from './Icons.jsx';
+import { IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconGif, IconPlay } from './Icons.jsx';
 
 /* ============================================
    MEDIA GRID
@@ -92,6 +93,7 @@ export default function MediaGrid({ media = [], postId }) {
 
   useEffect(() => {
     if (openIndex < 0) return undefined;
+    const previousFocus = document.activeElement;
     closeRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -113,6 +115,7 @@ export default function MediaGrid({ media = [], postId }) {
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
   }, [openIndex, close, step]);
 
@@ -134,7 +137,7 @@ export default function MediaGrid({ media = [], postId }) {
         ))}
       </div>
 
-      {active && (
+      {active && createPortal(
         <div
           className="media-lightbox"
           role="dialog"
@@ -180,7 +183,8 @@ export default function MediaGrid({ media = [], postId }) {
             {active.width && active.height ? <span>{active.width}×{active.height}</span> : null}
             <a href={active.url} target="_blank" rel="noopener noreferrer">Buka di tab baru</a>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

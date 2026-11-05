@@ -8,15 +8,14 @@ import MediaGrid from './MediaGrid.jsx';
 import PollCard from './PollCard.jsx';
 import ReactionDetails from './ReactionDetails.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
-import { reactionLabel } from './Reactions.jsx';
+import { reactionLabel, ReactionGlyph } from './Reactions.jsx';
 import { relativeTime, readingMinutes, compactNumber } from '../utils/format.js';
 import { stripImages } from '../utils/media.js';
-import * as Icons from 'lucide-react';
-import {
-  IconComment, IconRepost, IconShare, IconTrash, IconBookmark, IconEdit,
-  IconPin, IconExternalLink, IconLink, IconMore, IconEye, IconShield,
-} from './Icons.jsx';
-import { ReactionPicker, CORE_REACTIONS, EXTRA_REACTIONS } from './Reactions.jsx';
+import { IconBookmark, IconComment, IconCreate, IconEdit, IconExternalLink, IconEye, IconLink, IconMore, IconPin, IconRepost, IconShare, IconShield, IconTrash, IconThumbLike, IconChevronDown, IconCheck } from './Icons.jsx';
+import { ReactionPicker, ReactionSummary } from './Reactions.jsx';
+import Modal from './Modal.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
+import useMenu from '../hooks/useMenu.js';
 
 const FALLBACK_AUTHOR = { id: 'unknown', username: 'unknown', displayName: 'Unknown User', avatarUrl: '', bio: '', role: null };
 const CORE_REACTION_IDS = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'];
@@ -155,6 +154,10 @@ export default function PostCard({
   const [showReactors, setShowReactors] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [editedContent, setEditedContent] = useState(null);
+  const [editedFlag, setEditedFlag] = useState(false);
   const [quoteContent, setQuoteContent] = useState('');
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -168,7 +171,11 @@ export default function PostCard({
 
   const mine = user && safeAuthor.id !== 'unknown' && String(safeAuthor.id) === String(user.id);
   const canModerate = user && (user.role === 'mod' || user.role === 'dev');
-  const interactDisabled = !user || busy;
+  const interactDisabled = busy;
+  const displayContent = editedContent ?? post?.content ?? '';
+  const closeMenu = useCallback(() => setShowMenu(false), []);
+  useMenu(menuRef, showMenu, closeMenu);
+  useEffect(() => { setEditedContent(null); setEditedFlag(false); }, [post?.id, post?.content]);
 
   useEffect(() => {
     setReactions(post?.reactions || []);
@@ -181,14 +188,7 @@ export default function PostCard({
     setSensitiveRevealed(!post?.isSensitive);
   }, [post?.id, post?.reactions, post?.userReaction, post?.reactionCount]);
 
-  useEffect(() => {
-    if (!showMenu) return undefined;
-    const handler = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) setShowMenu(false);
-    };
-    document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
-  }, [showMenu]);
+
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -365,8 +365,8 @@ export default function PostCard({
     try {
       const response = await api.patch(`/posts/${post.id}`, { content: editContent });
       if (response.data?.post) {
-        post.content = response.data.post.content;
-        post.isEdited = true;
+        setEditedContent(response.data.post.content);
+      setEditedFlag(true);
         onUpdated?.(response.data.post);
       }
       setShowEditModal(false);
@@ -390,7 +390,7 @@ export default function PostCard({
 
   async function nativeShare() {
     const url = `${window.location.origin}/p/${post.id}`;
-    const text = stripImages(post.content || '').slice(0, 120) || 'Lihat postingan di Anonimbuz';
+    const text = stripImages(displayContent || '').slice(0, 120) || 'Lihat postingan di Anonimbuz';
     if (navigator.share) {
       try {
         await navigator.share({ title: 'Anonimbuz', text, url });
@@ -455,7 +455,7 @@ export default function PostCard({
       )}
 
       <header className="post-header">
-        <Link to={`/u/${safeAuthor.username}`} className="post-avatar-link" onClick={(event) => event.stopPropagation()}>
+        <Link to={`/u/${safeAuthor.username}`} className="post-avatar-link" aria-label={`Profil ${safeAuthor.displayName || safeAuthor.username}`} onClick={(event) => event.stopPropagation()}>
           <Avatar user={safeAuthor} size={variant === 'detail' ? 46 : 40} />
         </Link>
 
@@ -470,12 +470,12 @@ export default function PostCard({
             <Link to={`/p/${post.id}`} className="post-time" onClick={(event) => event.stopPropagation()} title={new Date(post.createdAt).toLocaleString('id-ID')}>
               {relativeTime(post.createdAt)}
             </Link>
-            {post.isEdited && <span className="post-edited-flag">diedit</span>}
+            {(post.isEdited || editedFlag) && <span className="post-edited-flag">diedit</span>}
           </div>
           <div className="post-meta-line">
             {safeAuthor.bio && variant !== 'detail' ? null : null}
             {post.isAnonymous && <span className="post-anon-flag">Anonim</span>}
-            {readingMinutes(post.content) && <span className="post-reading-flag">{readingMinutes(post.content)} mnt baca</span>}
+            {readingMinutes(displayContent) && <span className="post-reading-flag">{readingMinutes(displayContent)} mnt baca</span>}
             {post.viewCount > 0 && (
               <span className="post-views" title={`${post.viewCount} kali dilihat`}>
                 <IconEye size={12} /> {compactNumber(post.viewCount)}
@@ -509,7 +509,7 @@ export default function PostCard({
               </button>
               {mine && (
                 <>
-                  <button type="button" role="menuitem" className="menu-item" onClick={() => { setEditContent(post.content); setShowEditModal(true); setShowMenu(false); }}>
+                  <button type="button" role="menuitem" className="menu-item" onClick={() => { setEditContent(displayContent); setShowEditModal(true); setShowMenu(false); }}>
                     <IconEdit size={16} /> Edit
                   </button>
                   <button type="button" role="menuitem" className="menu-item" onClick={() => { togglePin(); setShowMenu(false); }}>
@@ -539,7 +539,7 @@ export default function PostCard({
         </div>
       ) : (
         <>
-          {post.content && <PostContent content={post.content} />}
+          {post.content && <PostContent content={displayContent} />}
           {post.media?.length > 0 && (
             <div onClick={(event) => event.stopPropagation()}>
               <MediaGrid media={post.media} postId={post.id} />
@@ -548,7 +548,7 @@ export default function PostCard({
           {!post.media?.length && post.embedUrl && <EmbedPreview url={post.embedUrl} />}
           {!post.embedUrl && !post.media?.length && (
             <div onClick={(event) => event.stopPropagation()}>
-              <LinkPreview url={extractFirstUrl(post.content)} />
+              <LinkPreview url={extractFirstUrl(displayContent)} />
             </div>
           )}
           <PollCard poll={post.poll || poll} busy={busy} canVote={!!user} onVote={handleVote} />
@@ -590,15 +590,15 @@ export default function PostCard({
             }}
             onMouseLeave={() => { clearTimeout(hoverTimeout.current); }}
             onFocus={() => setShowReactionPicker(true)}
-            disabled={!user || busy}
+            disabled={busy}
             aria-haspopup="menu"
             aria-expanded={showReactionPicker}
             aria-label={`${reactionButtonLabel}. ${reactionCount} reaksi`}
           >
             {userReaction ? (
-              <RainbowReaction emoji={userReaction} />
+              <ReactionGlyph reaction={userReaction} size={19}/>
             ) : (
-              <IconThumbLike />
+              <IconThumbLike size={18}/>
             )}
             <span className="post-action-count">{reactionCount > 0 ? compactNumber(reactionCount) : 'Suka'}</span>
           </button>
@@ -606,12 +606,12 @@ export default function PostCard({
           <button
             type="button"
             className="post-action-plus"
-            onClick={() => setShowReactionPicker((value) => !value)}
+            onClick={() => { if (!user) { navigate('/login'); return; } setShowReactionPicker((value) => !value); }}
             aria-label="Pilih jenis reaksi"
             title="Pilih jenis reaksi"
-            disabled={!user || busy}
+            disabled={busy}
           >
-            ＋
+            <IconCreate size={14}/>
           </button>
 
           <ReactionPicker
@@ -643,7 +643,7 @@ export default function PostCard({
           onClick={toggleBookmark}
           disabled={!user || busy}
           aria-pressed={isBookmarked}
-          aria-label={isBookmarked ? 'Hapus dari bookmark' : 'Simpan ke bookmark'}
+          aria-label={isBookmarked ? 'Tersimpan, hapus dari bookmark' : 'Simpan ke bookmark'}
         >
           <IconBookmark size={18} filled={isBookmarked} />
           <span className="post-action-count hide-sm">{isBookmarked ? 'Tersimpan' : 'Simpan'}</span>
@@ -666,7 +666,7 @@ export default function PostCard({
               title={`${reaction.label || reactionLabel(reaction.emoji)} · ${reaction.count}`}
               aria-label={`${reaction.label || reactionLabel(reaction.emoji)}: ${reaction.count}`}
             >
-              <ReactionChipGlyph emoji={reaction.emoji} />
+              <ReactionGlyph reaction={reaction.emoji} size={17}/>
               <span>{reaction.count}</span>
             </button>
           ))}
@@ -688,109 +688,14 @@ export default function PostCard({
         onSelect={(emoji) => { setShowReactors(false); react(emoji); }}
       />
 
-      {showQuoteModal && (
-        <div className="modal-backdrop" onClick={(event) => { event.stopPropagation(); if (event.target === event.currentTarget) setShowQuoteModal(false); }}>
-          <div className="modal-surface" role="dialog" aria-modal="true" aria-label="Kutip postingan">
-            <header className="modal-head">
-              <button type="button" className="btn-text" onClick={() => setShowQuoteModal(false)}>Batal</button>
-              <h2>Kutip postingan</h2>
-              <button type="button" className="btn-filled small" onClick={handleQuoteSubmit} disabled={!quoteContent.trim() || quoteBusy}>
-                {quoteBusy ? 'Mengirim…' : 'Kirim'}
-              </button>
-            </header>
-            <div className="modal-body">
-              <textarea
-                className="composer-textarea"
-                placeholder="Tambahkan komentar Anda…"
-                value={quoteContent}
-                onChange={(event) => setQuoteContent(event.target.value)}
-                maxLength={2000}
-                rows={4}
-                autoFocus
-              />
-              <div className="quoted-post static">
-                <span className="quoted-post-head">
-                  <Avatar user={safeAuthor} size={20} />
-                  <span className="quoted-post-name">{safeAuthor.displayName || safeAuthor.username}</span>
-                </span>
-                <span className="quoted-post-body">{stripImages(post.content).slice(0, 220)}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showEditModal && (
-        <div className="modal-backdrop" onClick={(event) => { event.stopPropagation(); if (event.target === event.currentTarget) setShowEditModal(false); }}>
-          <div className="modal-surface" role="dialog" aria-modal="true" aria-label="Edit postingan">
-            <header className="modal-head">
-              <button type="button" className="btn-text" onClick={() => setShowEditModal(false)}>Batal</button>
-              <h2>Edit postingan</h2>
-              <button type="button" className="btn-filled small" onClick={saveEdit} disabled={!editContent.trim() || editBusy}>
-                {editBusy ? 'Menyimpan…' : 'Simpan'}
-              </button>
-            </header>
-            <div className="modal-body">
-              <textarea
-                className="composer-textarea"
-                value={editContent}
-                onChange={(event) => setEditContent(event.target.value)}
-                maxLength={2000}
-                rows={6}
-                autoFocus
-              />
-              <div className="composer-counter">{editContent.length}/2000</div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal open={showQuoteModal} onClose={() => setShowQuoteModal(false)} busy={quoteBusy} title="Kutip postingan" description="Tambahkan sudut pandang Anda." footer={<><button type="button" className="btn-text" onClick={() => setShowQuoteModal(false)} disabled={quoteBusy}>Batal</button><button type="button" className="btn-filled" onClick={handleQuoteSubmit} disabled={!quoteContent.trim() || quoteBusy}>{quoteBusy ? <span className="spinner"/> : null}{quoteBusy ? 'Mengirim…' : 'Kirim kutipan'}</button></>}>
+        <div className="modal-body"><textarea data-autofocus className="modal-textarea" aria-label="Komentar kutipan" placeholder="Tambahkan komentar Anda…" value={quoteContent} onChange={(event) => setQuoteContent(event.target.value)} maxLength={2000} rows={4} disabled={quoteBusy}/><div className="composer-meta"><span>Kutipan tetap menautkan tulisan asli.</span><span>{quoteContent.length}/2000</span></div><div className="quoted-post static"><span className="quoted-post-head"><Avatar user={safeAuthor} size={20}/><span className="quoted-post-name">{safeAuthor.displayName || safeAuthor.username}</span></span><span className="quoted-post-body">{stripImages(displayContent).slice(0, 220)}</span></div></div>
+      </Modal>
+      <Modal open={showEditModal} onClose={() => setShowEditModal(false)} busy={editBusy} title="Edit postingan" description="Perbarui tulisan tanpa kehilangan percakapan." footer={<><button type="button" className="btn-text" onClick={() => setShowEditModal(false)} disabled={editBusy}>Batal</button><button type="button" className="btn-filled" onClick={saveEdit} disabled={!editContent.trim() || editBusy}>{editBusy ? <span className="spinner"/> : null}{editBusy ? 'Menyimpan…' : 'Simpan perubahan'}</button></>}>
+        <div className="modal-body"><textarea data-autofocus className="modal-textarea" aria-label="Isi postingan yang diedit" value={editContent} onChange={(event) => setEditContent(event.target.value)} maxLength={2000} rows={7} disabled={editBusy}/><div className="composer-meta"><span>Media yang sudah diunggah tetap tersedia.</span><span>{editContent.length}/2000</span></div></div>
+      </Modal>
+      <ConfirmDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} onConfirm={async () => { setDeleteBusy(true); await handleDelete(); setDeleteBusy(false); setDeleteOpen(false); }} busy={deleteBusy} title="Hapus postingan ini?" description="Postingan beserta media unggahannya akan dihapus. Tindakan ini tidak bisa dibatalkan." confirmLabel="Hapus postingan" danger/>
     </article>
   );
 }
 
-/* ---- Small inline glyphs (shared catalog keeps colours in one place) ---- */
-const CORE_ICON_MAP = {
-  like: Icons.ThumbsUp,
-  love: Icons.Heart,
-  care: Icons.HeartHandshake,
-  haha: Icons.Laugh,
-  wow: Icons.Smile,
-  sad: Icons.Frown,
-  angry: Icons.Angry,
-};
-
-const LOCAL_META = Object.fromEntries(
-  [...CORE_REACTIONS, ...EXTRA_REACTIONS].map((reaction) => [
-    reaction.id,
-    { id: reaction.id, emoji: reaction.emoji, color: reaction.color },
-  ]),
-);
-
-function resolveLocal(value) {
-  if (!value) return LOCAL_META.like;
-  if (LOCAL_META[value]) return LOCAL_META[value];
-  return Object.values(LOCAL_META).find((meta) => meta.emoji === value) || { id: value, emoji: value, color: 'var(--md-primary)' };
-}
-
-function IconThumbLike() {
-  const Icon = Icons.ThumbsUp;
-  return <Icon size={18} strokeWidth={2.2} />;
-}
-
-function RainbowReaction({ emoji }) {
-  const meta = resolveLocal(emoji);
-  const IconComponent = CORE_ICON_MAP[meta.id];
-  if (IconComponent) {
-    return <IconComponent size={18} strokeWidth={2.4} style={{ color: meta.color }} />;
-  }
-  return <span className="noto-emoji-glyph" style={{ fontSize: 17 }}>{meta.emoji}</span>;
-}
-
-function ReactionChipGlyph({ emoji }) {
-  const meta = resolveLocal(emoji);
-  const IconComponent = CORE_ICON_MAP[meta.id];
-  if (IconComponent) {
-    return <IconComponent size={14} strokeWidth={2.4} style={{ color: meta.color }} />;
-  }
-  return <span className="noto-emoji-glyph" style={{ fontSize: 13 }}>{meta.emoji}</span>;
-}

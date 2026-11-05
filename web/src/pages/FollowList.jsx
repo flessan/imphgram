@@ -1,5 +1,6 @@
 // web/src/pages/FollowList.jsx
 import React, { useState, useEffect } from 'react';
+import { IconUsers } from '../components/Icons.jsx';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
@@ -103,7 +104,7 @@ export default function FollowList({ type }) {
                 <FollowSkeleton />
             ) : users.length === 0 ? (
                 <div className="empty-state">
-                    <div className="empty-state-icon">👥</div>
+                    <div className="empty-state-icon"><IconUsers size={24}/></div>
                     <h3 className="empty-state-title">Belum Ada Pengguna</h3>
                     <p className="empty-state-text">
                         {type === 'followers' 

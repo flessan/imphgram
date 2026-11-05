@@ -6,8 +6,8 @@ import MediaGrid from './MediaGrid.jsx';
 import { ReactionPicker, ReactionGlyph, reactionLabel } from './Reactions.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
 import { relativeTime, compactNumber } from '../utils/format.js';
-import { IconComment, IconTrash, IconShield, IconMore, IconThumbLike } from './Icons.jsx';
-import * as Icons from 'lucide-react';
+import { IconChevronRight, IconComment, IconMore, IconShield, IconThumbLike, IconTrash } from './Icons.jsx';
+import * as AllIcons from './Icons.jsx';
 
 /* ============================================
    COMMENT ITEM
@@ -204,7 +204,7 @@ export default function CommentItem({
                   aria-label="Pilih jenis reaksi"
                   title="Pilih jenis reaksi"
                 >
-                  <Icons.SmilePlus size={14} />
+                  <AllIcons.SmilePlus size={14} />
                 </button>
                 <ReactionPicker
                   open={pickerOpen}
@@ -239,7 +239,7 @@ export default function CommentItem({
 
         {replies.length > 0 && (
           <button type="button" className="thread-toggle-btn" onClick={() => onToggleReplies?.(comment.id)} aria-expanded={expanded}>
-            <span className="thread-chevron" style={{ transform: expanded ? 'rotate(90deg)' : 'none' }} aria-hidden="true">▶</span>
+            <span className="thread-chevron" style={{ transform: expanded ? 'rotate(90deg)' : 'none' }} aria-hidden="true"><IconChevronRight size={12}/></span>
             {expanded ? `Sembunyikan ${replies.length} balasan` : `Lihat ${replies.length} balasan`}
           </button>
         )}

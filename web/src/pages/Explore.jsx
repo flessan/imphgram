@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import PostCard from '../components/PostCard.jsx';
 import BadgeRole from '../components/BadgeRole.jsx';
-import { IconSearch } from '../components/Icons.jsx';
+import { IconFileText, IconFlame, IconSearch, IconTag, IconUsers } from '../components/Icons.jsx';
 
 /* ---- Skeletons ---- */
 function PostSkeleton() {
@@ -180,10 +180,10 @@ export default function Explore() {
   }, [bottomRef.current, hasMore, loading, loadingMore, page, activeTab, query, sortBy, searchPosts]);
 
   const tabs = [
-    { id: 'posts', label: '📝 Post' },
-    { id: 'trending', label: '🔥 Trending' },
-    { id: 'accounts', label: '👥 Akun' },
-    { id: 'tags', label: '🏷️ Tag' },
+    { id: 'posts', label: '<IconFileText size={18}/> Post' },
+    { id: 'trending', label: '<IconFlame size={17}/> Trending' },
+    { id: 'accounts', label: '<IconUsers size={24}/> Akun' },
+    { id: 'tags', label: '<IconTag size={18}/> Tag' },
   ];
 
   return (
@@ -233,7 +233,7 @@ export default function Explore() {
 
           {!query.trim() && !loading && (
             <div className="empty-state">
-              <div className="empty-state-icon">🔍</div>
+              <div className="empty-state-icon"><IconSearch size={24}/></div>
               <h3 className="empty-state-title">Cari Tulisan</h3>
               <p className="empty-state-text">Ketik kata kunci untuk mencari postingan berdasarkan konten, pengguna, atau tag.</p>
             </div>
@@ -243,7 +243,7 @@ export default function Explore() {
 
           {!loading && query.trim() && posts.length === 0 && (
             <div className="empty-state">
-              <div className="empty-state-icon">🔍</div>
+              <div className="empty-state-icon"><IconSearch size={24}/></div>
               <h3 className="empty-state-title">Tidak Ditemukan</h3>
               <p className="empty-state-text">Tidak ada postingan yang cocok. Coba kata kunci lain.</p>
             </div>
@@ -262,7 +262,7 @@ export default function Explore() {
         <div>
           {trendingPosts.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">🔥</div>
+              <div className="empty-state-icon"><IconFlame size={17}/></div>
               <h3 className="empty-state-title">Belum Ada Trending</h3>
               <p className="empty-state-text">Postingan populer 7 hari terakhir akan muncul di sini.</p>
             </div>
@@ -280,7 +280,7 @@ export default function Explore() {
           {loading ? <AccountSkeleton /> : (
             accounts.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon">👥</div>
+                <div className="empty-state-icon"><IconUsers size={24}/></div>
                 <h3 className="empty-state-title">Tidak Ditemukan</h3>
                 <p className="empty-state-text">{query ? `Tidak ada akun yang cocok dengan "${query}".` : 'Ketik nama untuk mencari.'}</p>
               </div>
@@ -303,7 +303,7 @@ export default function Explore() {
           ) : (
             tags.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon">🏷️</div>
+                <div className="empty-state-icon"><IconTag size={18}/></div>
                 <h3 className="empty-state-title">Tidak Ditemukan</h3>
                 <p className="empty-state-text">{query ? `Tidak ada tag yang cocok.` : 'Ketik untuk mencari tag.'}</p>
               </div>

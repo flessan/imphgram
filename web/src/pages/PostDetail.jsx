@@ -4,7 +4,7 @@ import api from '../api';
 import { useAuth } from '../auth.jsx';
 import PostCard from '../components/PostCard.jsx';
 import CommentsSection from '../components/CommentsSection.jsx';
-import { IconBack } from '../components/Icons.jsx';
+import { IconAlert, IconBack, IconSearch } from '../components/Icons.jsx';
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -50,7 +50,7 @@ export default function PostDetail() {
   if (error) {
     return (
       <div className="empty-state" role="alert">
-        <div className="empty-state-icon" aria-hidden="true">{error === 'not_found' ? '🔍' : '⚠️'}</div>
+        <div className="empty-state-icon" aria-hidden="true">{error === 'not_found' ? '<IconSearch size={24}/>' : '<IconAlert size={19}/>'}</div>
         <h3 className="empty-state-title">{error === 'not_found' ? 'Postingan tidak ditemukan' : 'Gagal memuat postingan'}</h3>
         <p className="empty-state-text">{error === 'not_found' ? 'Postingan mungkin sudah dihapus penulisnya.' : error}</p>
         <Link to="/" className="btn-filled">Kembali ke Beranda</Link>

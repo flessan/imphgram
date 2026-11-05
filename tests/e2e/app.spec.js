@@ -1,0 +1,86 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+async function login(page) {
+  await page.addInitScript(() => localStorage.setItem('anonimbuz_onboarded', 'true'));
+  await page.route('https://telestorage.pages.dev/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#edbf76"/><text x="400" y="310" text-anchor="middle" font-family="sans-serif" font-size="32" fill="#282219">Media uji</text></svg>' }));
+  await page.goto('/login');
+  await page.getByLabel('Username').fill('ana');
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('tab', { name: 'Untuk kamu' })).toBeVisible();
+}
+
+test('login reaches the feed and renders real API posts without emoji icons', async ({ page }) => {
+  await login(page);
+  await expect(page.getByText('Halo dunia! Ini postingan pertama.')).toBeVisible();
+  const emojiIcons = await page.locator('button, a, [role="tab"]').evaluateAll((nodes) => nodes.filter((node) => /[\u{1F300}-\u{1FAFF}]/u.test(node.textContent || '') && !node.closest('.post-content')).length);
+  expect(emojiIcons).toBe(0);
+  expect(await page.locator('svg.ui-icon').count()).toBeGreaterThan(5);
+});
+
+test('reaction picker uses custom artwork and updates the reaction count', async ({ page }) => {
+  await login(page);
+  const card = page.locator('.post-card').first();
+  await card.getByRole('button', { name: /Pilih jenis reaksi/ }).click();
+  const picker = page.getByRole('menu', { name: 'Pilih reaksi' });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('svg').first()).toBeVisible();
+  const before = await card.locator('.post-action-count').first().textContent();
+  await picker.getByRole('menuitem', { name: /Suka/ }).click();
+  await expect(picker).toBeHidden();
+  await expect(card.locator('.post-action-count').first()).not.toHaveText(before || '');
+});
+
+test('composer restores a local draft and keeps destructive discard behind a dialog', async ({ page }) => {
+  await login(page);
+  await page.getByRole('button', { name: 'Tulis postingan', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: /Tulis postingan/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Isi postingan').fill('Draft uji yang harus tetap aman.');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Tulis postingan', exact: true }).first().click();
+  await expect(dialog.getByLabel('Isi postingan')).toHaveValue('Draft uji yang harus tetap aman.');
+  await dialog.getByRole('button', { name: 'Buang draft' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Buang draft ini?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Buang draft' }).click();
+  await expect(dialog.getByLabel('Isi postingan')).toHaveValue('');
+});
+
+test('settings deep links and keyboard tabs stay in sync', async ({ page }) => {
+  await login(page);
+  await page.goto('/settings?tab=privacy');
+  const privacy = page.getByRole('tab', { name: 'Privasi' });
+  await expect(privacy).toHaveAttribute('aria-selected', 'true');
+  await privacy.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Tampilan' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/tab=appearance/);
+});
+
+test('mobile navigation and composer remain reachable without horizontal overflow', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'mobile-only navigation');
+  await login(page);
+  await expect(page.locator('.bottom-nav')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.locator('.bottom-nav-compose').click();
+  await expect(page.getByRole('dialog', { name: /Tulis postingan/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.bottom-nav').getByRole('link', { name: /Jelajah/ }).click();
+  await expect(page).toHaveURL(/explore/);
+});
+
+test('core surfaces have no serious accessibility violations', async ({ page }) => {
+  for (const path of ['/login', '/', '/settings?tab=appearance']) {
+    if (path !== '/login') await login(page);
+    await page.goto(path);
+    await page.waitForTimeout(350);
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter((v) => ['serious', 'critical'].includes(v.impact));
+    expect(serious, JSON.stringify(serious.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.html) })), null, 2)).toEqual([]);
+  }
+});

@@ -3,7 +3,7 @@ import api from '../api';
 import CommentItem from './CommentItem.jsx';
 import { insertImageMarkdown, MAX_FILES_PER_POST, DEFAULT_MAX_BYTES } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
-import { IconImage, IconSend, IconComment } from './Icons.jsx';
+import { IconComment, IconImage, IconSend } from './Icons.jsx';
 
 /* ============================================
    COMMENTS SECTION
@@ -311,7 +311,7 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
         </div>
       ) : topLevel.length === 0 ? (
         <div className="empty-state small">
-          <div className="empty-state-icon" aria-hidden="true">💬</div>
+          <div className="empty-state-icon" aria-hidden="true"><IconComment size={24}/></div>
           <h3 className="empty-state-title">Belum ada komentar</h3>
           <p className="empty-state-text">Jadilah yang pertama membuka percakapan.</p>
         </div>

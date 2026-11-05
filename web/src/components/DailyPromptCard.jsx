@@ -1,50 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api';
-
-/**
- * DailyPromptCard — Shows today's writing prompt with a "Write" CTA
- */
+import { IconSparkles, IconArrowRight, IconFeather } from './Icons.jsx';
 export default function DailyPromptCard() {
   const [prompt, setPrompt] = useState(null);
-
-  useEffect(() => {
-    api.get('/prompts/today')
-      .then(r => setPrompt(r.data.prompt))
-      .catch(() => {});
-  }, []);
-
+  useEffect(() => { let active = true; api.get('/prompts/today').then((response) => { if (active) setPrompt(response.data.prompt); }).catch(() => {}); return () => { active = false; }; }, []);
   if (!prompt) return null;
-
-  const categoryColors = {
-    general: 'var(--md-primary-container)',
-    creative: 'var(--md-tertiary-container)',
-    reflective: 'var(--md-secondary-container)',
-    fun: '#FFF3E0',
-  };
-
-  return (
-    <div style={{
-      margin: '0 16px 0',
-      padding: '14px 18px',
-      background: categoryColors[prompt.category] || 'var(--md-primary-container)',
-      borderRadius: 'var(--md-shape-corner-lg)',
-      color: 'var(--md-on-primary-container)',
-      cursor: 'pointer'
-    }} onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1, opacity: 0.7 }}>
-          ✨ Prompt Hari Ini
-        </div>
-        <div style={{ fontSize: 11, opacity: 0.7 }}>
-          {prompt.category}
-        </div>
-      </div>
-      <div style={{ fontSize: 15, fontWeight: 500, marginTop: 6, lineHeight: 1.5 }}>
-        {prompt.text}
-      </div>
-      <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, opacity: 0.8 }}>
-        ✍️ Tulis sekarang →
-      </div>
-    </div>
-  );
+  return <section className="daily-prompt" aria-label="Prompt hari ini"><div className="daily-prompt-head"><span className="daily-prompt-label"><IconSparkles size={12}/>Pemantik cerita</span><span className="daily-prompt-category">{prompt.category}</span></div><p>{prompt.text}</p><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal', { detail: { initialContent: '' } }))}><IconFeather size={12}/>Tulis tanggapan <IconArrowRight size={12}/></button></section>;
 }
