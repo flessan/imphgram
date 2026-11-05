@@ -306,13 +306,31 @@ export default function PostCard({ post, onDeleted }) {
                   {userReaction ? <ReactionIconByName name={userReaction} size={16} /> : <IconHeart filled={liked} size={18} />}
                   <span>{likes.length + reactions.reduce((acc, r) => acc + (r.count || 0), 0)}</span>
                 </button>
+                <button
+                  type="button"
+                  className="reaction-picker-trigger"
+                  onClick={() => setShowReactionPopover((open) => !open)}
+                  onMouseEnter={() => setShowReactionPopover(true)}
+                  aria-label="Pilih reaksi"
+                  aria-expanded={showReactionPopover}
+                  title="Pilih reaksi"
+                  disabled={!user || busy}
+                >
+                  +
+                </button>
                 {showReactionPopover && (
                   <div className="reaction-popover" onMouseEnter={() => setShowReactionPopover(true)} onMouseLeave={() => setShowReactionPopover(false)}>
-                    {REACTIONS.map(r => (
-                      <button key={r.emoji} className="reaction-emoji-btn"
-                        onClick={() => toggleReaction(r.emoji)} title={r.label}
-                        style={{ background: userReaction === r.emoji ? r.color + '22' : 'transparent', borderRadius: 8 }}>
-                        <r.Icon size={userReaction === r.emoji ? 44 : 36} />
+                    {REACTIONS.map((reaction) => (
+                      <button
+                        key={reaction.emoji}
+                        type="button"
+                        className={`reaction-emoji-btn ${userReaction === reaction.emoji ? 'selected' : ''}`}
+                        onClick={() => toggleReaction(reaction.emoji)}
+                        title={reaction.label}
+                        aria-label={reaction.label}
+                        style={{ background: userReaction === reaction.emoji ? `${reaction.color}22` : 'transparent', borderRadius: 10 }}
+                      >
+                        <ReactionIconByName name={reaction.emoji} size={userReaction === reaction.emoji ? 30 : 26} />
                       </button>
                     ))}
                   </div>
