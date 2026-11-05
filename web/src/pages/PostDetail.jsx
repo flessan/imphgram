@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import PostCard from '../components/PostCard.jsx';
 import BadgeRole from '../components/BadgeRole.jsx';
-import GifPicker from '../components/GifPicker.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
 
 function CommentAvatar({ user, size = 32 }) {
@@ -32,9 +31,10 @@ export default function PostDetail() {
   const [replyBusy, setReplyBusy] = useState(false);
   const [expandedThreads, setExpandedThreads] = useState({});
 
-  // GIF
-  const [showGifPicker, setShowGifPicker] = useState(false);
-  const [gifTarget, setGifTarget] = useState('main');
+  // Attach media to comments and threaded replies through Telegraph Cloud.
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const mediaInputRef = useRef(null);
+  const mediaTargetRef = useRef('main');
 
   // Moderate
   const [modCommentId, setModCommentId] = useState(null);
@@ -108,11 +108,48 @@ export default function PostDetail() {
     } catch (e) { alert(e.response?.data?.error || 'Gagal moderasi'); }
   }
 
-  function handleGifSelect(gifUrl) {
-    const md = `![GIF](${gifUrl})`;
-    if (gifTarget === 'main') setContent(prev => prev + (prev ? '\n' : '') + md);
-    else setReplyContent(prev => prev + (prev ? '\n' : '') + md);
-    setShowGifPicker(false);
+  async function handleMediaFiles(event) {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length || uploadingMedia) return;
+    if (files.length > 4) {
+      alert('Maksimal 4 gambar dalam satu komentar atau balasan.');
+      return;
+    }
+
+    const target = mediaTargetRef.current;
+    setUploadingMedia(true);
+    try {
+      for (const file of files) {
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error(`${file.name}: ukuran maksimal 5 MB.`);
+        }
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await api.post('/media/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60000,
+        });
+        const mediaUrl = response.data?.media?.url;
+        if (!mediaUrl) throw new Error('Telegraph Cloud tidak mengembalikan URL media.');
+        const alt = (file.name || 'gambar').replace(/[\[\]\\]/g, '').slice(0, 80);
+        const markdown = `![${alt}](${mediaUrl})`;
+        const append = (current) => current.trim()
+          ? `${current.trimEnd()}\n${markdown}`
+          : markdown;
+        if (target === 'main') setContent(append);
+        else setReplyContent(append);
+      }
+    } catch (error) {
+      alert(error.response?.data?.error || error.message || 'Gagal mengunggah media.');
+    } finally {
+      setUploadingMedia(false);
+    }
+  }
+
+  function openMediaPicker(target) {
+    mediaTargetRef.current = target;
+    mediaInputRef.current?.click();
   }
 
   if (loading) return <div className="center"><div className="ptr-spinner" style={{ width: 24, height: 24 }} /></div>;
@@ -124,6 +161,15 @@ export default function PostDetail() {
   return (
     <div style={{ paddingBottom: 32 }}>
       <PostCard post={post} onDeleted={() => setPost(null)} />
+      <input
+        ref={mediaInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+        multiple
+        onChange={handleMediaFiles}
+        style={{ display: 'none' }}
+        aria-label="Pilih gambar untuk komentar atau balasan"
+      />
 
       {/* Comments section */}
       <div className="comments-section-title">💬 Komentar ({commentCount})</div>
@@ -134,7 +180,9 @@ export default function PostDetail() {
             value={content} onChange={e => setContent(e.target.value)} maxLength={1000} disabled={busy} />
           <div className="comment-input-actions">
             <button type="button" className="comment-action-link" style={{ marginRight: 'auto' }}
-              onClick={() => { setGifTarget('main'); setShowGifPicker(true); }}>GIF</button>
+              onClick={() => openMediaPicker('main')} disabled={uploadingMedia}>
+              {uploadingMedia && mediaTargetRef.current === 'main' ? 'Mengunggah…' : 'Foto / GIF'}
+            </button>
             <span className="muted" style={{ fontSize: 12 }}>{content.length}/1000</span>
             <button className="profile-btn primary" type="submit" disabled={!content.trim() || busy}>Kirim</button>
           </div>
@@ -217,7 +265,9 @@ export default function PostDetail() {
                       maxLength={1000} disabled={replyBusy} style={{ minHeight: 52, fontSize: 13 }} />
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
                       <button type="button" className="comment-action-link"
-                        onClick={() => { setGifTarget(comment.id); setShowGifPicker(true); }}>GIF</button>
+                        onClick={() => openMediaPicker(comment.id)} disabled={uploadingMedia}>
+                        Foto / GIF
+                      </button>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                         <span className="muted" style={{ fontSize: 11 }}>{replyContent.length}/1000</span>
                         <button className="profile-btn primary" style={{ fontSize: 12, padding: '4px 12px' }}
@@ -262,7 +312,6 @@ export default function PostDetail() {
         </div>
       )}
 
-      {showGifPicker && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />}
     </div>
   );
 }
