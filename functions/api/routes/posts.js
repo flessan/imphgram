@@ -205,7 +205,9 @@ postsApp.post('/', authRequired, async (c) => {
 
   await syncInlineMedia(prisma, { userId, postId: post.id, content, env: c.env });
   await applyStreak(prisma, userId);
-  await notifyMentions(prisma, { content, senderId: userId, postId: post.id });
+  if (!isAnonymous) {
+    await notifyMentions(prisma, { content, senderId: userId, postId: post.id });
+  }
 
   const fresh = await prisma.post.findUnique({ where: { id: post.id }, include: postInclude(userId) });
   return c.json({ post: serializePost(fresh || post, userId) }, 201);
