@@ -60,7 +60,7 @@ export default function PostDetail() {
 
   async function submitComment(e) {
     e.preventDefault();
-    if (!content.trim() || busy) return;
+    if (!content.trim() || busy || uploadingMedia) return;
     setBusy(true);
     try {
       const r = await api.post(`/posts/${id}/comments`, { content });
@@ -72,7 +72,7 @@ export default function PostDetail() {
   }
 
   async function submitReply(parentId) {
-    if (!replyContent.trim() || replyBusy) return;
+    if (!replyContent.trim() || replyBusy || uploadingMedia) return;
     setReplyBusy(true);
     try {
       const parent = comments.find(c => c.id === parentId);
@@ -184,7 +184,7 @@ export default function PostDetail() {
               {uploadingMedia && mediaTargetRef.current === 'main' ? 'Mengunggah…' : 'Foto / GIF'}
             </button>
             <span className="muted" style={{ fontSize: 12 }}>{content.length}/1000</span>
-            <button className="profile-btn primary" type="submit" disabled={!content.trim() || busy}>Kirim</button>
+            <button className="profile-btn primary" type="submit" disabled={!content.trim() || busy || uploadingMedia}>Kirim</button>
           </div>
         </form>
       )}
@@ -271,7 +271,7 @@ export default function PostDetail() {
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                         <span className="muted" style={{ fontSize: 11 }}>{replyContent.length}/1000</span>
                         <button className="profile-btn primary" style={{ fontSize: 12, padding: '4px 12px' }}
-                          onClick={() => submitReply(comment.id)} disabled={!replyContent.trim() || replyBusy}>
+                          onClick={() => submitReply(comment.id)} disabled={!replyContent.trim() || replyBusy || uploadingMedia}>
                           Kirim
                         </button>
                       </div>
