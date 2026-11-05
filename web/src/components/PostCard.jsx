@@ -168,12 +168,28 @@ export default function PostCard({ post, onDeleted }) {
 
   async function toggleLike() {
     if (!user || busy) return;
-    navigator.vibrate?.(10); setBusy(true);
+    navigator.vibrate?.(10);
+
+    // New interactions share the same one-reaction-per-user model. Legacy
+    // Like relation rows are still removable and remain visible until cleared.
+    if (userReaction) {
+      await toggleReaction(userReaction);
+      return;
+    }
+    if (!liked) {
+      await toggleReaction('like');
+      return;
+    }
+
+    setBusy(true);
     try {
-      if (liked) { await api.delete(`/posts/${post.id}/like`); setLikes(prev => prev.filter(id => String(id) !== String(user.id))); }
-      else { await api.post(`/posts/${post.id}/like`); setLikes(prev => [...prev, user.id]); navigator.vibrate?.([10, 30, 10]); }
-    } catch (e) { console.error(e); }
-    finally { setBusy(false); }
+      await api.delete(`/posts/${post.id}/like`);
+      setLikes(prev => prev.filter(id => String(id) !== String(user.id)));
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function toggleReaction(emoji) {
@@ -297,22 +313,43 @@ export default function PostCard({ post, onDeleted }) {
             )}
 
             <div className="post-actions" onClick={e => e.stopPropagation()}>
-              <div className="dropdown-wrap" ref={reactionRef}>
+              <div
+                className="dropdown-wrap"
+                ref={reactionRef}
+                onMouseLeave={() => setShowReactionPopover(false)}
+              >
                 <button className={`post-action-btn ${liked || userReaction ? 'like-btn active' : 'like-btn'}`}
                   onClick={toggleLike}
                   onMouseEnter={() => setShowReactionPopover(true)}
-                  onMouseLeave={() => setTimeout(() => setShowReactionPopover(false), 300)}
                   disabled={!user || busy}>
                   {userReaction ? <ReactionIconByName name={userReaction} size={16} /> : <IconHeart filled={liked} size={18} />}
                   <span>{likes.length + reactions.reduce((acc, r) => acc + (r.count || 0), 0)}</span>
                 </button>
+                <button
+                  type="button"
+                  className="reaction-picker-trigger"
+                  onClick={() => setShowReactionPopover((open) => !open)}
+                  onMouseEnter={() => setShowReactionPopover(true)}
+                  aria-label="Pilih reaksi"
+                  aria-expanded={showReactionPopover}
+                  title="Pilih reaksi"
+                  disabled={!user || busy}
+                >
+                  +
+                </button>
                 {showReactionPopover && (
                   <div className="reaction-popover" onMouseEnter={() => setShowReactionPopover(true)} onMouseLeave={() => setShowReactionPopover(false)}>
-                    {REACTIONS.map(r => (
-                      <button key={r.emoji} className="reaction-emoji-btn"
-                        onClick={() => toggleReaction(r.emoji)} title={r.label}
-                        style={{ background: userReaction === r.emoji ? r.color + '22' : 'transparent', borderRadius: 8 }}>
-                        <r.Icon size={userReaction === r.emoji ? 44 : 36} />
+                    {REACTIONS.map((reaction) => (
+                      <button
+                        key={reaction.emoji}
+                        type="button"
+                        className={`reaction-emoji-btn ${userReaction === reaction.emoji ? 'selected' : ''}`}
+                        onClick={() => toggleReaction(reaction.emoji)}
+                        title={reaction.label}
+                        aria-label={reaction.label}
+                        style={{ background: userReaction === reaction.emoji ? `${reaction.color}22` : 'transparent', borderRadius: 10 }}
+                      >
+                        <ReactionIconByName name={reaction.emoji} size={userReaction === reaction.emoji ? 30 : 26} />
                       </button>
                     ))}
                   </div>

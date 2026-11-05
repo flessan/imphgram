@@ -1,6 +1,7 @@
 // functions/api/routes/users.js
 import { Hono } from 'hono';
 import { authRequired, authOptional } from '../middleware/auth.js';
+import { uploadTelegraphMedia, deleteTelegraphMedia } from '../services/telegraphStorage.js';
 
 const usersApp = new Hono();
 
@@ -36,80 +37,6 @@ function userToPublicJSON(user, currentUserId = null) {
     }
 
     return result;
-}
-
-// Helper untuk upload ke Cloudinary
-async function uploadToCloudinary(file, folder, env) {
-    const cloudName = env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = env.CLOUDINARY_API_KEY;
-    const apiSecret = env.CLOUDINARY_API_SECRET;
-
-    if (!cloudName || !apiKey || !apiSecret) {
-        throw new Error('Konfigurasi Cloudinary tidak lengkap');
-    }
-
-    const timestamp = Math.round(new Date().getTime() / 1000);
-    const signatureStr = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
-
-    const encoder = new TextEncoder();
-    const data = encoder.encode(signatureStr);
-    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const signature = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', folder);
-    formData.append('timestamp', String(timestamp));
-    formData.append('api_key', apiKey);
-    formData.append('signature', signature);
-
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-        method: 'POST',
-        body: formData
-    });
-
-    if (!res.ok) {
-        const errObj = await res.json();
-        throw new Error(errObj.error?.message || 'Gagal mengunggah ke Cloudinary');
-    }
-
-    const resData = await res.json();
-    return { secure_url: resData.secure_url, public_id: resData.public_id };
-}
-
-async function destroyCloudinaryAsset(publicId, env) {
-    if (!publicId) return;
-
-    const cloudName = env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = env.CLOUDINARY_API_KEY;
-    const apiSecret = env.CLOUDINARY_API_SECRET;
-
-    if (!cloudName || !apiKey || !apiSecret) return;
-
-    const timestamp = Math.round(new Date().getTime() / 1000);
-    const signatureStr = `public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
-
-    const encoder = new TextEncoder();
-    const data = encoder.encode(signatureStr);
-    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const signature = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-
-    const formData = new FormData();
-    formData.append('public_id', publicId);
-    formData.append('timestamp', String(timestamp));
-    formData.append('api_key', apiKey);
-    formData.append('signature', signature);
-
-    try {
-        await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/destroy`, {
-            method: 'POST',
-            body: formData
-        });
-    } catch (e) {
-        console.error('Cloudinary destroy failed:', e);
-    }
 }
 
 // GET /users/search - Cari user
@@ -400,7 +327,7 @@ usersApp.patch('/me', authRequired, async (c) => {
     return c.json({ user: userToPublicJSON(user) });
 });
 
-// POST /users/me/avatar - Upload avatar
+// POST /users/me/avatar - Upload avatar via Telegraph Cloud
 usersApp.post('/me/avatar', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
@@ -408,34 +335,30 @@ usersApp.post('/me/avatar', authRequired, async (c) => {
     const file = body['file'];
 
     if (!file) return c.json({ error: 'File tidak ditemukan' }, 400);
-
-    // Validasi ukuran file (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-        return c.json({ error: 'Ukuran file maksimal 5MB' }, 400);
-    }
+    if (file.size > 5 * 1024 * 1024) return c.json({ error: 'Ukuran file maksimal 5MB' }, 413);
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    const oldPublicId = user.avatarPublicId;
+    if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
 
     try {
-        const result = await uploadToCloudinary(file, 'anomia/avatars', c.env);
+        const media = await uploadTelegraphMedia(c.env, file, `profiles/${userId}/avatar`);
         const updated = await prisma.user.update({
             where: { id: userId },
-            data: { avatarUrl: result.secure_url, avatarPublicId: result.public_id },
-            include: {
-                _count: { select: { followers: true, following: true } }
-            }
+            data: { avatarUrl: media.url, avatarPublicId: media.key },
+            include: { _count: { select: { followers: true, following: true } } }
         });
 
-        if (oldPublicId) await destroyCloudinaryAsset(oldPublicId, c.env);
-
+        if (user.avatarPublicId && user.avatarPublicId !== media.key) {
+            await deleteTelegraphMedia(c.env, user.avatarPublicId).catch(() => false);
+        }
         return c.json({ user: userToPublicJSON(updated) });
-    } catch (e) {
-        return c.json({ error: e.message || 'Upload gagal' }, 400);
+    } catch (error) {
+        const code = error?.code || 'avatar_upload_failed';
+        return c.json({ error: code }, Number.isInteger(error?.status) ? error.status : 502);
     }
 });
 
-// POST /users/me/banner - Upload banner
+// POST /users/me/banner - Upload banner via Telegraph Cloud
 usersApp.post('/me/banner', authRequired, async (c) => {
     const prisma = c.get('prisma');
     const userId = c.get('userId');
@@ -443,33 +366,28 @@ usersApp.post('/me/banner', authRequired, async (c) => {
     const file = body['file'];
 
     if (!file) return c.json({ error: 'File tidak ditemukan' }, 400);
-
-    if (file.size > 5 * 1024 * 1024) {
-        return c.json({ error: 'Ukuran file maksimal 5MB' }, 400);
-    }
+    if (file.size > 5 * 1024 * 1024) return c.json({ error: 'Ukuran file maksimal 5MB' }, 413);
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    const oldPublicId = user.bannerPublicId;
+    if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
 
     try {
-        const result = await uploadToCloudinary(file, 'anomia/banners', c.env);
+        const media = await uploadTelegraphMedia(c.env, file, `profiles/${userId}/banner`);
         const updated = await prisma.user.update({
             where: { id: userId },
-            data: { bannerUrl: result.secure_url, bannerPublicId: result.public_id },
-            include: {
-                _count: { select: { followers: true, following: true } }
-            }
+            data: { bannerUrl: media.url, bannerPublicId: media.key },
+            include: { _count: { select: { followers: true, following: true } } }
         });
 
-        if (oldPublicId) await destroyCloudinaryAsset(oldPublicId, c.env);
-
+        if (user.bannerPublicId && user.bannerPublicId !== media.key) {
+            await deleteTelegraphMedia(c.env, user.bannerPublicId).catch(() => false);
+        }
         return c.json({ user: userToPublicJSON(updated) });
-    } catch (e) {
-        return c.json({ error: e.message || 'Upload gagal' }, 400);
+    } catch (error) {
+        const code = error?.code || 'banner_upload_failed';
+        return c.json({ error: code }, Number.isInteger(error?.status) ? error.status : 502);
     }
 });
-
-// functions/api/routes/users.js
 
 usersApp.post('/:username/follow', authRequired, async (c) => {
     const prisma = c.get('prisma');
@@ -666,9 +584,10 @@ usersApp.delete('/me', authRequired, async (c) => {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
 
-        // Hapus aset dari Cloudinary jika ada
-        if (user.avatarPublicId) await destroyCloudinaryAsset(user.avatarPublicId, c.env);
-        if (user.bannerPublicId) await destroyCloudinaryAsset(user.bannerPublicId, c.env);
+        // Remove Telegraph Cloud assets when the account is deleted.
+        // The helper intentionally ignores legacy Cloudinary public IDs.
+        if (user.avatarPublicId) await deleteTelegraphMedia(c.env, user.avatarPublicId).catch(() => false);
+        if (user.bannerPublicId) await deleteTelegraphMedia(c.env, user.bannerPublicId).catch(() => false);
 
         // Hapus user dari database (akan cascade ke semua relasi)
         await prisma.user.delete({ where: { id: userId } });

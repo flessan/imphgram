@@ -290,6 +290,7 @@ export default function App() {
             </button>
           </div>
 
+          <div className="sidebar-group-label">COMMUNITY</div>
           <Link to="/" className={`sidebar-link ${location.pathname === '/' ? 'active' : ''}`}>
             <IconHome filled={location.pathname === '/'} />
             <span>Beranda</span>
@@ -307,6 +308,7 @@ export default function App() {
 
           {user && (
             <>
+              <div className="sidebar-group-label">YOUR SPACE</div>
               <Link to="/notifications" className={`sidebar-link ${location.pathname === '/notifications' ? 'active' : ''}`} style={{ position: 'relative' }}>
                 <IconNotification filled={location.pathname === '/notifications'} />
                 <span>Notifikasi</span>
@@ -332,6 +334,7 @@ export default function App() {
                 <span>Profil</span>
               </Link>
 
+              <div className="sidebar-group-label">PREFERENCES</div>
               <Link to="/settings" className={`sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}>
                 <IconSettings />
                 <span>Pengaturan</span>

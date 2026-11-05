@@ -91,20 +91,35 @@ export function ReactionAngry({ size = 40 }) {
   );
 }
 
-// Reaction map
+// Facebook-inspired core reactions plus Unicode reactions rendered through
+// the operating system's Noto Color Emoji stack where available.
 export const REACTIONS = [
-  { emoji: 'like',    label: 'Like',    Icon: ReactionLike,  color: '#2078F4' },
-  { emoji: 'love',    label: 'Love',    Icon: ReactionLove,  color: '#F33D56' },
-  { emoji: 'care',    label: 'Care',    Icon: ReactionCare,  color: '#F7B928' },
-  { emoji: 'haha',    label: 'Haha',    Icon: ReactionHaha,  color: '#F7B928' },
-  { emoji: 'wow',     label: 'Wow',     Icon: ReactionWow,   color: '#F7B928' },
-  { emoji: 'sad',     label: 'Sad',     Icon: ReactionSad,   color: '#F7B928' },
-  { emoji: 'angry',   label: 'Angry',   Icon: ReactionAngry, color: '#E6492D' },
+  { emoji: 'like', label: 'Like', Icon: ReactionLike, color: '#2078F4' },
+  { emoji: 'love', label: 'Love', Icon: ReactionLove, color: '#F33D56' },
+  { emoji: 'care', label: 'Care', Icon: ReactionCare, color: '#F7B928' },
+  { emoji: 'haha', label: 'Haha', Icon: ReactionHaha, color: '#F7B928' },
+  { emoji: 'wow', label: 'Wow', Icon: ReactionWow, color: '#F7B928' },
+  { emoji: 'sad', label: 'Sad', Icon: ReactionSad, color: '#F7B928' },
+  { emoji: 'angry', label: 'Angry', Icon: ReactionAngry, color: '#E6492D' },
+  { emoji: '🎉', label: 'Celebrate', color: '#E7A23B' },
+  { emoji: '🫶', label: 'Support', color: '#E77A9B' },
+  { emoji: '👏', label: 'Applause', color: '#D9A34C' },
+  { emoji: '🔥', label: 'Fire', color: '#E46C38' },
+  { emoji: '🤔', label: 'Thinking', color: '#D9A34C' },
+  { emoji: '🤯', label: 'Mind blown', color: '#9A78D0' },
+  { emoji: '⭐', label: 'Star', color: '#D9A34C' },
+  { emoji: '🥳', label: 'Party', color: '#D68AB2' },
 ];
 
 export function ReactionIconByName({ name, size = 18 }) {
-  const r = REACTIONS.find(x => x.emoji === name);
-  if (!r) return <span style={{ fontSize: size }}>{name}</span>;
-  const I = r.Icon;
-  return <I size={size + 6} />;
+  const reaction = REACTIONS.find((item) => item.emoji === name);
+  if (!reaction?.Icon) {
+    return (
+      <span className="noto-emoji-glyph" role="img" aria-label={reaction?.label || 'Emoji'} style={{ fontSize: size + 4 }}>
+        {reaction?.emoji || name}
+      </span>
+    );
+  }
+  const Icon = reaction.Icon;
+  return <Icon size={size + 6} />;
 }
