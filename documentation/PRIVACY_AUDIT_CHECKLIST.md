@@ -4,7 +4,8 @@
 - [x] Users can download a full JSON copy of all their data (GDPR Right to Access).
 - [x] Account deletion is absolute and cascades across all relations (GDPR Right to Erasure).
 - [ ] No third-party trackers or unnecessary analytics libraries installed.
-- [ ] Cloudinary images/banners are deleted when a user is deleted (avoiding orphaned files).
+- [x] New Telegraph Cloud avatar/banner objects are tombstoned when the owning user is deleted.
+- [ ] Pre-migration Cloudinary objects and Telegram-retained historical object bytes still need a separate retention/erasure process; Telegraph Cloud object DELETE is a logical tombstone, not a physical-erasure guarantee.
 
 ## 2. Authentication & Authorization
 - [x] JWT tokens are signed securely and only passed over HTTPS/secured contexts.
