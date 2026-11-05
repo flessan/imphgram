@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
-import GifPicker from './GifPicker.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
 import useFormTimer from '../hooks/useFormTimer';
 import { getFingerprint } from '../utils/fingerprint';
@@ -42,7 +41,8 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
-  const [showGifPicker, setShowGifPicker] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const mediaInputRef = useRef(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [focusMode, setFocusMode] = useState(false); // ⭐ Focus mode: fullscreen distraction-free
@@ -165,9 +165,45 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
     }, 0);
   }
 
-  function handleGifSelect(gifUrl) {
-    insertText(`![GIF](${gifUrl})\n`);
-    setShowGifPicker(false);
+  async function handleMediaFiles(event) {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length || uploadingMedia) return;
+
+    if (files.length > 4) {
+      setErr('Maksimal 4 gambar dalam satu postingan.');
+      return;
+    }
+
+    setUploadingMedia(true);
+    setErr('');
+    try {
+      for (const file of files) {
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error(`${file.name}: ukuran maksimal 5 MB.`);
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await api.post('/media/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60000,
+        });
+        const mediaUrl = response.data?.media?.url;
+        if (!mediaUrl) throw new Error('Telegraph Cloud tidak mengembalikan URL media.');
+
+        const alt = (file.name || 'gambar').replace(/[\[\]\\]/g, '').slice(0, 80);
+        const markdown = `![${alt}](${mediaUrl})`;
+        setContent((current) => current.trim()
+          ? `${current.trimEnd()}\n\n${markdown}`
+          : markdown);
+      }
+      setPreviewMode(false);
+    } catch (error) {
+      setErr(error.response?.data?.error || error.message || 'Gagal mengunggah media.');
+    } finally {
+      setUploadingMedia(false);
+    }
   }
 
   function handleAddTag(e) {
@@ -194,6 +230,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
         <div className="modal-header">
           <button className="modal-close-btn" onClick={onClose} disabled={busy}>Batal</button>
           <span className="modal-header-title">Tulis Postingan</span>
+          {uploadingMedia && <span className="composer-upload-status">Mengunggah ke Telegraph Cloud…</span>}
           <button className="modal-submit-btn" onClick={handleSubmit} disabled={!content.trim() || busy || !turnstileToken}>
             {busy ? '...' : 'Kirim'}
           </button>
@@ -234,8 +271,24 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
             <button type="button" className="composer-toolbar-btn" onClick={() => insertText('[', '](url)')}
               disabled={previewMode}>🔗</button>
             <div className="composer-toolbar-divider" />
-            <button type="button" className="composer-toolbar-btn" onClick={() => setShowGifPicker(true)}
-              style={{ color: 'var(--md-primary)' }} disabled={previewMode}>GIF</button>
+            <input
+              ref={mediaInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+              multiple
+              onChange={handleMediaFiles}
+              style={{ display: 'none' }}
+              aria-label="Pilih gambar"
+            />
+            <button
+              type="button"
+              className={`composer-toolbar-btn ${uploadingMedia ? 'uploading' : ''}`}
+              onClick={() => mediaInputRef.current?.click()}
+              style={{ color: 'var(--md-primary)' }}
+              disabled={previewMode || busy || uploadingMedia}
+            >
+              {uploadingMedia ? 'Mengunggah…' : 'Foto / GIF'}
+            </button>
             <div className="composer-toolbar-divider" />
             <button type="button" className="composer-toolbar-btn"
               onClick={() => setShowPollForm(!showPollForm)}
@@ -378,7 +431,6 @@ export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
         </div>
       </div>
 
-      {showGifPicker && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />}
 
       {/* ⭐ Focus Mode — distraction-free fullscreen writing */}
       {focusMode && (
