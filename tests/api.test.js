@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestApp, tokenFor, makeEnv, seedStore } from './helpers/api.js';
+import { notificationToJSON } from '../functions/api/lib/notificationSerializer.js';
 
 let ctx;
 
@@ -54,11 +55,56 @@ describe('post payloads', () => {
     expect(response.body.post.author.username).toBe('anonim');
     expect(response.body.post.author.displayName).toBe('Siluet Malam');
     expect(response.body.post.author.avatarUrl).toBe('');
+    expect(response.body.post.role).toBeNull();
   });
 
   it('returns 404 for missing posts', async () => {
     const response = await ctx.get('/posts/nope');
     expect(response.status).toBe(404);
+  });
+});
+
+describe('anonymous privacy', () => {
+  it('does not expose anonymous authors in the stories rail', async () => {
+    for (const post of ctx.prisma._store.post.filter((item) => item.authorId === 'u_budi')) {
+      post.isAnonymous = true;
+    }
+
+    const response = await ctx.get('/feed/stories');
+    expect(response.status).toBe(200);
+    expect(response.body.stories.some((story) => story.username === 'budi')).toBe(false);
+  });
+
+  it('does not send mention notifications from anonymous posts', async () => {
+    const response = await ctx.post('/posts', {
+      token: await as('u_budi'),
+      body: {
+        content: 'Jangan ungkap identitasku @ana',
+        isAnonymous: true,
+        turnstileToken: 'test-token',
+      },
+    });
+
+    expect(response.status).toBe(201);
+    expect(ctx.prisma._store.notification.filter((item) => item.type === 'MENTION')).toHaveLength(0);
+  });
+
+  it('redacts senders from older notifications that point to anonymous posts', () => {
+    const payload = notificationToJSON({
+      id: 'n_anon',
+      type: 'MENTION',
+      isRead: false,
+      createdAt: new Date(),
+      sender: { id: 'u_budi', username: 'budi', displayName: 'Budi', avatarUrl: 'https://example.test/avatar.png' },
+      post: { id: 'p_anon', isAnonymous: true, content: 'Rahasia...' },
+      comment: null,
+      meta: null,
+    });
+
+    expect(payload.sender).toBeNull();
+    expect(payload.senderUsername).toBeNull();
+    expect(payload.senderAvatar).toBeNull();
+    expect(payload.isBroadcast).toBe(true);
   });
 });
 
@@ -349,6 +395,25 @@ describe('media validation', () => {
 });
 
 describe('privacy and blocks', () => {
+  it('includes legacy Cloudinary media from posts and comments in migration preview', async () => {
+    ctx.prisma._store.post.find((item) => item.id === 'p_hello').content =
+      'Post image ![old](https://res.cloudinary.com/demo/image/upload/post-old.jpg)';
+    const comment = ctx.prisma._store.comment.find((item) => item.id === 'c_one');
+    comment.authorId = 'u_ana';
+    comment.content = 'Comment image ![old](https://res.cloudinary.com/demo/image/upload/comment-old.jpg)';
+
+    const response = await ctx.post('/media/migrate', {
+      token: await as('u_ana'),
+      body: { dryRun: true },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.inlinePostAssets).toBe(1);
+    expect(response.body.inlineCommentAssets).toBe(1);
+    expect(response.body.plan.some((item) => item.type === 'inline-post')).toBe(true);
+    expect(response.body.plan.some((item) => item.type === 'inline-comment')).toBe(true);
+  });
+
   it('stops follows and reactions across a block', async () => {
     await ctx.post('/blocks/users/budi/block', { token: await as('u_ana') });
 
