@@ -297,11 +297,14 @@ export default function PostCard({ post, onDeleted }) {
             )}
 
             <div className="post-actions" onClick={e => e.stopPropagation()}>
-              <div className="dropdown-wrap" ref={reactionRef}>
+              <div
+                className="dropdown-wrap"
+                ref={reactionRef}
+                onMouseLeave={() => setShowReactionPopover(false)}
+              >
                 <button className={`post-action-btn ${liked || userReaction ? 'like-btn active' : 'like-btn'}`}
                   onClick={toggleLike}
                   onMouseEnter={() => setShowReactionPopover(true)}
-                  onMouseLeave={() => setTimeout(() => setShowReactionPopover(false), 300)}
                   disabled={!user || busy}>
                   {userReaction ? <ReactionIconByName name={userReaction} size={16} /> : <IconHeart filled={liked} size={18} />}
                   <span>{likes.length + reactions.reduce((acc, r) => acc + (r.count || 0), 0)}</span>
