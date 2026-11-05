@@ -187,13 +187,13 @@ mediaApp.post("/migrate", authRequired, async (c) => {
     if (rewriteContent) {
       const [posts, comments] = await Promise.all([
         prisma.post.findMany({
-          where: { authorId: userId },
+          where: { authorId: userId, content: { contains: 'cloudinary.com', mode: 'insensitive' } },
           select: { id: true, content: true, deletedAt: true },
           take: 500,
           orderBy: { createdAt: "asc" },
         }),
         prisma.comment.findMany({
-          where: { authorId: userId },
+          where: { authorId: userId, content: { contains: 'cloudinary.com', mode: 'insensitive' } },
           select: { id: true, postId: true, content: true, deletedAt: true },
           take: 500,
           orderBy: { createdAt: "asc" },
