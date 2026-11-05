@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import BadgeRole from './BadgeRole.jsx';
-import LinkPreview, { extractFirstUrl } from './LinkPreview.jsx';
+import EmbedRenderer from './EmbedRenderer.jsx';
+import { classifyUrl, parseEmbeds } from '../utils/embedParser.js';
 import MediaGrid from './MediaGrid.jsx';
 import PollCard from './PollCard.jsx';
 import ReactionDetails from './ReactionDetails.jsx';
@@ -60,76 +61,6 @@ function PostContent({ content }) {
   );
 }
 
-function getEmbedDetails(url) {
-  if (!url) return null;
-  const cleanedUrl = url.trim();
-  if (!/^https?:\/\//i.test(cleanedUrl)) return null;
-  const ytRegex = /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/i;
-  const ytMatch = cleanedUrl.match(ytRegex);
-  if (ytMatch) return { type: 'youtube', embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}` };
-  const spMatch = cleanedUrl.match(/open\.spotify\.com\/(track|playlist|album|artist)\/([a-zA-Z0-9]+)/i);
-  if (spMatch) return { type: 'spotify', embedUrl: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}` };
-  if (/\.(jpeg|jpg|gif|png|webp|avif)(\?.*)?$/i.test(cleanedUrl)) return { type: 'image', url: cleanedUrl };
-  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(cleanedUrl)) return { type: 'video', url: cleanedUrl };
-  if (/\.(mp3|wav|ogg)(\?.*)?$/i.test(cleanedUrl)) return { type: 'audio', url: cleanedUrl };
-  return { type: 'link', url: cleanedUrl };
-}
-
-function EmbedPreview({ url }) {
-  const embed = getEmbedDetails(url);
-  if (!embed) return null;
-  try {
-    switch (embed.type) {
-      case 'youtube':
-        return (
-          <div className="embed-container youtube-embed" onClick={(event) => event.stopPropagation()}>
-            <iframe src={embed.embedUrl} title="YouTube" frameBorder="0" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
-          </div>
-        );
-      case 'spotify':
-        return (
-          <div className="embed-container spotify-embed" onClick={(event) => event.stopPropagation()}>
-            <iframe src={embed.embedUrl} width="100%" height="152" frameBorder="0" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" />
-          </div>
-        );
-      case 'image':
-        return (
-          <div className="embed-container image-embed" onClick={(event) => event.stopPropagation()}>
-            <img src={embed.url} alt="" loading="lazy" />
-          </div>
-        );
-      case 'video':
-        return (
-          <div className="embed-container video-embed" onClick={(event) => event.stopPropagation()}>
-            <video src={embed.url} controls preload="metadata" />
-          </div>
-        );
-      case 'audio':
-        return (
-          <div className="embed-container audio-embed" onClick={(event) => event.stopPropagation()}>
-            <audio src={embed.url} controls />
-          </div>
-        );
-      case 'link': {
-        const domain = new URL(embed.url).hostname;
-        return (
-          <a href={embed.url} target="_blank" rel="noopener noreferrer" className="embed-link-card" onClick={(event) => event.stopPropagation()}>
-            <IconLink size={18} />
-            <div className="embed-link-info">
-              <span className="embed-link-title">{embed.url}</span>
-              <span className="embed-link-domain">{domain}</span>
-            </div>
-          </a>
-        );
-      }
-      default:
-        return null;
-    }
-  } catch {
-    return null;
-  }
-}
-
 export default function PostCard({
   post,
   onDeleted,
@@ -175,6 +106,17 @@ export default function PostCard({
   const canModerate = user && (user.role === 'mod' || user.role === 'dev');
   const interactDisabled = busy;
   const displayContent = editedContent ?? post?.content ?? '';
+  const attachedMediaUrls = new Set((post?.media || []).map((item) => item?.url).filter(Boolean));
+  const embedCandidates = [
+    ...(post?.embedUrl ? [classifyUrl(post.embedUrl)] : []),
+    ...parseEmbeds(displayContent),
+  ].filter(Boolean);
+  const seenEmbedUrls = new Set();
+  const postEmbed = embedCandidates.find((embed) => {
+    if (attachedMediaUrls.has(embed.url) || seenEmbedUrls.has(embed.url)) return false;
+    seenEmbedUrls.add(embed.url);
+    return true;
+  }) || null;
   const closeMenu = useCallback(() => setShowMenu(false), []);
   useMenu(menuRef, showMenu, closeMenu);
   useEffect(() => { setEditedContent(null); setEditedFlag(false); }, [post?.id, post?.content]);
@@ -548,12 +490,7 @@ export default function PostCard({
               <MediaGrid media={post.media} postId={post.id} />
             </div>
           )}
-          {!post.media?.length && post.embedUrl && <EmbedPreview url={post.embedUrl} />}
-          {!post.embedUrl && !post.media?.length && (
-            <div onClick={(event) => event.stopPropagation()}>
-              <LinkPreview url={extractFirstUrl(displayContent)} />
-            </div>
-          )}
+          {postEmbed && <EmbedRenderer embed={postEmbed} />}
           <PollCard poll={post.poll || poll} busy={busy} canVote={!!user} onVote={handleVote} />
         </>
       )}
