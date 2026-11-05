@@ -86,10 +86,10 @@ function getDomain(url) {
     }
 }
 
-function safeThumbnail(value) {
+function safeThumbnail(value, baseUrl) {
     if (!value) return null;
     try {
-        const parsed = new URL(value);
+        const parsed = new URL(value, baseUrl);
         return parsed.protocol === 'https:' ? parsed.href : null;
     } catch {
         return null;
@@ -117,7 +117,7 @@ function RichLinkPreview({ url }) {
                     title: data.title || fallback.title,
                     description: data.description || '',
                     domain: data.domain || fallback.domain,
-                    thumbnail: safeThumbnail(data.thumbnail),
+                    thumbnail: safeThumbnail(data.thumbnail, url),
                 });
             })
             .catch(() => {
