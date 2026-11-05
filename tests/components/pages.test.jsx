@@ -85,6 +85,35 @@ const responses = {
   '/tags/popular': { tags: [{ id: 't1', name: 'Fun', slug: 'fun', usageCount: 4 }] },
   '/feed/trending': { posts: [post] },
   '/users/suggested': { users: [] },
+  '/bookmarks': {
+    posts: [post],
+    hasMore: false,
+    totalCount: 1,
+  },
+  '/drafts': {
+    drafts: [{
+      id: 'd1',
+      content: 'Draft tersimpan',
+      preview: 'Draft tersimpan',
+      wordCount: 2,
+      tags: ['fun'],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }],
+  },
+  '/blocks': {
+    blockedUsers: [{ id: 'u_budi', username: 'budi', displayName: 'Budi', avatarUrl: '', blockedAt: new Date().toISOString() }],
+    totalCount: 1,
+    hasMore: false,
+  },
+  '/tags': { tags: [{ id: 't1', name: 'Fun', slug: 'fun', usageCount: 4, category: 'general' }] },
+  '/tags/fun': { tag: { id: 't1', name: 'Fun', slug: 'fun', usageCount: 4 }, posts: [post], hasMore: false, totalCount: 1 },
+  '/feed/search': { posts: [post], total: 1, hasMore: false },
+  '/users/search': { users: [otherUser] },
+  '/users/moderators': { moderators: [{ id: 'u_mod', username: 'moderator', displayName: 'Mod', role: 'mod', createdAt: new Date().toISOString() }] },
+  '/users/moderation-logs': { logs: [{ id: 'l1', action: 'delete_post', actor: { username: 'moderator' }, subject: { username: 'budi' }, targetPreview: 'spam', createdAt: new Date().toISOString(), reason: 'spam' }] },
+  '/users/ana/followers': { followers: [otherUser], totalCount: 1, hasMore: false },
+  '/users/ana/following': { following: [otherUser], totalCount: 1, hasMore: false },
 };
 
 vi.mock('../../web/src/api.js', () => ({
@@ -104,6 +133,13 @@ const PostDetail = (await import('../../web/src/pages/PostDetail.jsx')).default;
 const Notifications = (await import('../../web/src/pages/Notifications.jsx')).default;
 const Profile = (await import('../../web/src/pages/Profile.jsx')).default;
 const Settings = (await import('../../web/src/pages/Settings.jsx')).default;
+const Explore = (await import('../../web/src/pages/Explore.jsx')).default;
+const Bookmarks = (await import('../../web/src/pages/Bookmarks.jsx')).default;
+const Drafts = (await import('../../web/src/pages/Drafts.jsx')).default;
+const BlockedUsers = (await import('../../web/src/pages/BlockedUsers.jsx')).default;
+const TagPage = (await import('../../web/src/pages/TagPage.jsx')).default;
+const AdminPanel = (await import('../../web/src/pages/AdminPanel.jsx')).default;
+const FollowList = (await import('../../web/src/pages/FollowList.jsx')).default;
 
 const presets = [{ name: 'Purple', dark: '#D0BCFF', light: '#6750A4' }];
 
@@ -182,5 +218,43 @@ describe('Settings page', () => {
     expect(screen.getByRole('tab', { name: 'Profil' })).toBeTruthy();
     expect(screen.getByText('Gambar profil')).toBeTruthy();
     expect(screen.getByText('Informasi profil')).toBeTruthy();
+  });
+});
+
+describe('remaining routes render without crashing', () => {
+  it('Explore renders its tabs and search prompt', async () => {
+    renderRoute('/explore', <Explore />);
+    await waitFor(() => expect(document.querySelectorAll('.explore-tab').length).toBeGreaterThan(0));
+    expect(screen.getByText(/Cari Tulisan/)).toBeTruthy();
+  });
+
+  it('Bookmarks lists saved posts', async () => {
+    renderRoute('/bookmarks', <Bookmarks />);
+    await waitFor(() => expect(screen.getByText(/Halo dunia/)).toBeTruthy());
+  });
+
+  it('Drafts lists saved drafts', async () => {
+    renderRoute('/drafts', <Drafts />);
+    await waitFor(() => expect(screen.getByText(/Draft tersimpan/)).toBeTruthy());
+  });
+
+  it('BlockedUsers lists blocked members', async () => {
+    renderRoute('/settings/blocked', <BlockedUsers />);
+    await waitFor(() => expect(screen.getByText('@budi')).toBeTruthy());
+  });
+
+  it('TagPage renders the tag and its posts', async () => {
+    renderRoute('/tag/:slug', <TagPage />, '/tag/fun');
+    await waitFor(() => expect(document.body.textContent).toMatch(/Fun|fun/i));
+  });
+
+  it('AdminPanel renders moderators for developers', async () => {
+    renderRoute('/admin', <AdminPanel />);
+    await waitFor(() => expect(screen.getAllByText(/@moderator/).length).toBeGreaterThan(0));
+  });
+
+  it('FollowList renders followers', async () => {
+    renderRoute('/u/:username/followers', <FollowList type="followers" />, '/u/ana/followers');
+    await waitFor(() => expect(screen.getByText('@budi')).toBeTruthy());
   });
 });
