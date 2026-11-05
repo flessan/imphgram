@@ -584,9 +584,10 @@ usersApp.delete('/me', authRequired, async (c) => {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
 
-        // Hapus aset dari Cloudinary jika ada
-        if (user.avatarPublicId) await destroyCloudinaryAsset(user.avatarPublicId, c.env);
-        if (user.bannerPublicId) await destroyCloudinaryAsset(user.bannerPublicId, c.env);
+        // Remove Telegraph Cloud assets when the account is deleted.
+        // The helper intentionally ignores legacy Cloudinary public IDs.
+        if (user.avatarPublicId) await deleteTelegraphMedia(c.env, user.avatarPublicId);
+        if (user.bannerPublicId) await deleteTelegraphMedia(c.env, user.bannerPublicId);
 
         // Hapus user dari database (akan cascade ke semua relasi)
         await prisma.user.delete({ where: { id: userId } });
