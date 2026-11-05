@@ -261,6 +261,47 @@ export async function deleteTelegraphMedia(env, key) {
  * endpoint) and re-upload it to Telegraph. Size-capped so a hostile or huge
  * remote file cannot exhaust the worker.
  */
+async function readBoundedResponse(response, limit) {
+  const reader = response.body?.getReader?.();
+  if (!reader) {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > limit) throw mediaError("file_too_large", 413);
+    return buffer;
+  }
+
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel();
+        throw mediaError("file_too_large", 413);
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    try { await reader.cancel(); } catch { /* already closed */ }
+    throw error;
+  }
+
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output.buffer;
+}
+
+/**
+ * Download a remote asset (used only by the explicit Cloudinary migration
+ * endpoint) and re-upload it to Telegraph. Only Cloudinary delivery hosts are
+ * accepted, redirects are re-validated, and response bytes are capped before
+ * they are fully buffered.
+ */
 export async function mirrorRemoteMedia(env, sourceUrl, prefix, options = {}) {
   if (!isTelegraphConfigured(env)) throw mediaError("telegraph_not_configured", 503);
 
@@ -270,39 +311,52 @@ export async function mirrorRemoteMedia(env, sourceUrl, prefix, options = {}) {
   } catch {
     throw mediaError("invalid_source_url", 400);
   }
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1"))) {
-    throw mediaError("invalid_source_url", 400);
-  }
-  // SSRF guard: never fetch private address space or local hostnames.
-  const host = url.hostname.toLowerCase();
-  if (
-    host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "::1" ||
-    /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host.endsWith(".local") || host.endsWith(".internal")
-  ) {
-    throw mediaError("invalid_source_url", 400);
-  }
+
+  const isCloudinaryHost = (hostname) => {
+    const normalized = String(hostname || "").toLowerCase();
+    return normalized === "res.cloudinary.com" || normalized === "cloudinary.com";
+  };
+  const isAllowedUrl = (candidate) =>
+    candidate.protocol === "https:" &&
+    isCloudinaryHost(candidate.hostname) &&
+    !candidate.port &&
+    !candidate.username &&
+    !candidate.password;
+
+  if (!isAllowedUrl(url)) throw mediaError("invalid_source_url", 400);
 
   const limit = mediaLimitForKind(options.kind);
   let response;
+  let currentUrl = url;
+
   try {
-    response = await fetch(url.toString(), {
-      method: "GET",
-      headers: { Accept: "image/*" },
-      redirect: "follow",
-    });
-  } catch {
+    for (let hop = 0; hop <= 3; hop += 1) {
+      if (!isAllowedUrl(currentUrl)) throw mediaError("invalid_source_url", 400);
+
+      response = await fetch(currentUrl.toString(), {
+        method: "GET",
+        headers: { Accept: "image/*" },
+        redirect: "manual",
+      });
+
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location || hop === 3) throw mediaError("source_unavailable", 502);
+      currentUrl = new URL(location, currentUrl);
+    }
+  } catch (error) {
+    if (error?.code) throw error;
     throw mediaError("source_unreachable", 502);
   }
 
-  if (!response.ok) throw mediaError("source_unavailable", 502);
+  if (!response?.ok) throw mediaError("source_unavailable", 502);
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) throw mediaError("file_too_large", 413);
 
-  const buffer = await response.arrayBuffer();
-  if (buffer.byteLength > limit) throw mediaError("file_too_large", 413);
-
-  const blob = new File([buffer], options.name || "migrated", { type: response.headers.get("content-type") || "" });
+  const buffer = await readBoundedResponse(response, limit);
+  const blob = new File([buffer], options.name || "migrated", {
+    type: response.headers.get("content-type") || "",
+  });
   return uploadTelegraphMedia(env, blob, prefix, options);
 }
 
