@@ -133,6 +133,43 @@ describe('PollCard', () => {
     expect(onVote).toHaveBeenCalledWith('b');
   });
 
+  it('updates results from the API votesCount response after a successful vote', async () => {
+    const initial = {
+      ...poll,
+      totalVotes: 0,
+      options: [
+        { id: 'a', text: 'Kopi', votesCount: 0 },
+        { id: 'b', text: 'Teh', votesCount: 0 },
+      ],
+      userVoteOptionId: null,
+      hasVoted: false,
+    };
+
+    function VotingPoll() {
+      const [current, setCurrent] = React.useState(initial);
+      async function vote(optionId) {
+        setCurrent((previous) => ({
+          ...previous,
+          totalVotes: previous.totalVotes + 1,
+          hasVoted: true,
+          userVoteOptionId: optionId,
+          options: previous.options.map((option) => ({
+            ...option,
+            votesCount: option.votesCount + (option.id === optionId ? 1 : 0),
+          })),
+        }));
+      }
+      return <PollCard poll={current} canVote onVote={vote} />;
+    }
+
+    render(<VotingPoll />);
+    fireEvent.click(screen.getByRole('radio', { name: /Teh/ }));
+
+    expect(await screen.findByText('100%')).toBeTruthy();
+    expect(screen.getByText('1 suara')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
   it('does not vote when signed out', () => {
     const onVote = vi.fn();
     render(<PollCard poll={poll} canVote={false} onVote={onVote} />);
