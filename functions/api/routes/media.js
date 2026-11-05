@@ -168,43 +168,96 @@ mediaApp.post("/migrate", authRequired, async (c) => {
       prisma.mediaAsset.findMany({
         where: { userId, provider: "CLOUDINARY" },
         orderBy: { createdAt: "asc" },
-        take: 20,
+        take: 100,
         select: { id: true, url: true, kind: true, storageKey: true, meta: true },
       }),
     ]);
 
     if (!user) return c.json({ error: "user_not_found" }, 404);
 
-    const plan = [];
-
-    // Profile media: stored directly on the user row (and mirrored in the
-    // registry when the asset row exists).
+    // Profile media lives on the User row. Reuse its registry record when
+    // the SQL backfill has already created one, rather than duplicating it.
     const profileCandidates = [
       { kind: "avatar", url: user.avatarUrl, publicId: user.avatarPublicId, field: "avatarUrl", keyField: "avatarPublicId", prefix: `profiles/${userId}/avatar` },
       { kind: "banner", url: user.bannerUrl, publicId: user.bannerPublicId, field: "bannerUrl", keyField: "bannerPublicId", prefix: `profiles/${userId}/banner` },
     ].filter((candidate) => candidate.url && classifyMediaUrl(candidate.url, c.env) === "CLOUDINARY");
 
+    let inlinePosts = [];
+    let inlineComments = [];
+    if (rewriteContent) {
+      const [posts, comments] = await Promise.all([
+        prisma.post.findMany({
+          where: { authorId: userId },
+          select: { id: true, content: true, deletedAt: true },
+          take: 500,
+          orderBy: { createdAt: "asc" },
+        }),
+        prisma.comment.findMany({
+          where: { authorId: userId },
+          select: { id: true, postId: true, content: true, deletedAt: true },
+          take: 500,
+          orderBy: { createdAt: "asc" },
+        }),
+      ]);
+
+      inlinePosts = posts.filter((post) => !post.deletedAt && extractInlineImages(post.content)
+        .some((image) => classifyMediaUrl(image.url, c.env) === "CLOUDINARY"));
+      inlineComments = comments.filter((comment) => !comment.deletedAt && extractInlineImages(comment.content)
+        .some((image) => classifyMediaUrl(image.url, c.env) === "CLOUDINARY"));
+    }
+
+    const planByUrl = new Map();
+    const addPlan = (item) => {
+      if (item.url && !planByUrl.has(item.url)) planByUrl.set(item.url, item);
+    };
+
     for (const candidate of profileCandidates) {
-      plan.push({ type: "profile", ...candidate });
+      const linkedAsset = legacyAssets.find((asset) => asset.url === candidate.url);
+      addPlan({
+        type: "profile",
+        ...candidate,
+        assetId: linkedAsset?.id || null,
+        meta: linkedAsset?.meta || null,
+      });
     }
 
     for (const asset of legacyAssets) {
-      if (plan.some((item) => item.url === asset.url)) continue;
-      plan.push({ type: "asset", ...asset, prefix: `posts/${userId}/media` });
+      addPlan({ type: "asset", ...asset, prefix: `posts/${userId}/media` });
     }
 
-    // Inline Cloudinary images inside the member's own posts.
-    let inlinePosts = [];
-    if (rewriteContent) {
-      const posts = await prisma.post.findMany({
-        where: { authorId: userId, deletedAt: null },
-        select: { id: true, content: true },
-        take: 20,
-        orderBy: { createdAt: "desc" },
-      });
-      inlinePosts = posts.filter((post) => extractInlineImages(post.content)
-        .some((image) => classifyMediaUrl(image.url, c.env) === "CLOUDINARY"));
+    // Old posts/comments were not all represented in MediaAsset yet. Discover
+    // their Cloudinary URLs directly so this action migrates actual content.
+    const inlinePostUrls = new Set();
+    for (const post of inlinePosts) {
+      for (const image of extractInlineImages(post.content)) {
+        if (classifyMediaUrl(image.url, c.env) !== "CLOUDINARY") continue;
+        inlinePostUrls.add(image.url);
+        addPlan({
+          type: "inline-post",
+          kind: isGifUrl(image.url) ? "GIF" : "POST",
+          url: image.url,
+          postId: post.id,
+          prefix: `posts/${userId}/media`,
+        });
+      }
     }
+
+    const inlineCommentUrls = new Set();
+    for (const comment of inlineComments) {
+      for (const image of extractInlineImages(comment.content)) {
+        if (classifyMediaUrl(image.url, c.env) !== "CLOUDINARY") continue;
+        inlineCommentUrls.add(image.url);
+        addPlan({
+          type: "inline-comment",
+          kind: isGifUrl(image.url) ? "GIF" : "COMMENT",
+          url: image.url,
+          postId: comment.postId,
+          prefix: `posts/${userId}/media`,
+        });
+      }
+    }
+
+    const plan = [...planByUrl.values()];
 
     if (dryRun) {
       return c.json({
@@ -213,6 +266,12 @@ mediaApp.post("/migrate", authRequired, async (c) => {
         profileAssets: profileCandidates.length,
         registryAssets: legacyAssets.length,
         postsWithInlineMedia: inlinePosts.length,
+        commentsWithInlineMedia: inlineComments.length,
+        inlinePostAssets: inlinePostUrls.size,
+        inlineCommentAssets: inlineCommentUrls.size,
+        pendingCount: plan.length,
+        batchLimit: 40,
+        hasMore: plan.length > 40,
         plan: plan.map((item) => ({ type: item.type, kind: item.kind, url: item.url })),
       });
     }
@@ -224,25 +283,27 @@ mediaApp.post("/migrate", authRequired, async (c) => {
     const migrated = [];
     const failed = [];
     let rewrittenPosts = 0;
-    let remaining = 40; // bound the work done in a single request
+    let rewrittenComments = 0;
+    let remaining = 40; // bounded batch; the button can be used again for remaining items
 
     const urlMap = new Map();
 
     const migrateOne = async (item) => {
       if (remaining <= 0) throw Object.assign(new Error("batch_limit"), { code: "batch_limit", status: 429 });
       remaining -= 1;
-      const media = await mirrorRemoteMedia(c.env, item.url, item.prefix, {
-        kind: item.kind === "avatar" ? "avatar" : item.kind === "banner" ? "banner" : "media",
-        name: item.publicId || undefined,
+      return mirrorRemoteMedia(c.env, item.url, item.prefix, {
+        kind: item.kind === "avatar" || item.kind === "AVATAR"
+          ? "avatar"
+          : item.kind === "banner" || item.kind === "BANNER"
+            ? "banner"
+            : "media",
+        name: item.publicId || item.storageKey || undefined,
       });
-      urlMap.set(item.url, media.url);
-      return media;
     };
 
     for (const item of plan) {
       try {
         const media = await migrateOne(item);
-        migrated.push({ from: item.url, to: media.url, kind: item.kind });
 
         if (item.type === "profile") {
           await prisma.user.update({
@@ -251,55 +312,75 @@ mediaApp.post("/migrate", authRequired, async (c) => {
           });
         }
 
-        await prisma.mediaAsset.create({
-          data: {
-            userId,
-            provider: "TELEGRAPH",
-            kind: item.kind === "avatar" ? "AVATAR" : item.kind === "banner" ? "BANNER" : item.kind === "GIF" ? "GIF" : "POST",
-            storageKey: media.key,
-            url: media.url,
-            contentType: media.contentType,
-            byteSize: media.size,
-            width: media.width,
-            height: media.height,
-            postId: item.postId || null,
-            meta: { migratedFrom: item.url, legacyPublicId: item.publicId || item.storageKey || null },
+        const mediaKind = item.kind === "avatar" || item.kind === "AVATAR"
+          ? "AVATAR"
+          : item.kind === "banner" || item.kind === "BANNER"
+            ? "BANNER"
+            : item.type === "inline-comment" || item.kind === "COMMENT"
+              ? "COMMENT"
+              : item.kind === "GIF" || isGifUrl(item.url)
+                ? "GIF"
+                : "POST";
+        const assetData = {
+          userId,
+          provider: "TELEGRAPH",
+          kind: mediaKind,
+          storageKey: media.key,
+          url: media.url,
+          contentType: media.contentType,
+          byteSize: media.size,
+          width: media.width,
+          height: media.height,
+          postId: item.postId || null,
+          meta: {
+            ...(item.meta && typeof item.meta === "object" && !Array.isArray(item.meta) ? item.meta : {}),
+            migratedFrom: item.url,
+            legacyPublicId: item.publicId || item.storageKey || null,
           },
-        }).catch(() => null);
+        };
 
-        if (item.type === "asset") {
+        const existingAssetId = item.id || item.assetId;
+        if (existingAssetId) {
           await prisma.mediaAsset.update({
-            where: { id: item.id },
-            data: {
-              provider: "TELEGRAPH",
-              storageKey: media.key,
-              url: media.url,
-              contentType: media.contentType,
-              byteSize: media.size,
-              meta: { ...(item.meta || {}), migratedFrom: item.url },
-            },
-          }).catch(() => null);
+            where: { id: existingAssetId },
+            data: assetData,
+          });
+        } else {
+          await prisma.mediaAsset.create({ data: assetData });
         }
+
+        urlMap.set(item.url, media.url);
+        migrated.push({ from: item.url, to: media.url, kind: mediaKind });
       } catch (error) {
         if (error?.code === "batch_limit") break;
         failed.push({ url: item.url, reason: error?.code || "migration_failed" });
       }
     }
 
-    // Rewrite inline markdown images inside the member's posts. Only exact
-    // matched URLs are replaced; every other byte of the content is preserved.
+    // Replace only URLs that were copied successfully. Preserve all other text
+    // and metadata, and don't mark a user's content as manually edited.
     if (rewriteContent && urlMap.size) {
       for (const post of inlinePosts) {
-        let content = post.content;
-        for (const [from, to] of urlMap.entries()) {
-          content = content.split(from).join(to);
-        }
-        if (content !== post.content) {
+        let nextContent = post.content;
+        for (const [from, to] of urlMap.entries()) nextContent = nextContent.split(from).join(to);
+        if (nextContent !== post.content) {
           await prisma.post.update({
             where: { id: post.id },
-            data: { content, isEdited: true, updatedAt: new Date() },
-          }).catch(() => null);
+            data: { content: nextContent, updatedAt: new Date() },
+          });
           rewrittenPosts += 1;
+        }
+      }
+
+      for (const comment of inlineComments) {
+        let nextContent = comment.content;
+        for (const [from, to] of urlMap.entries()) nextContent = nextContent.split(from).join(to);
+        if (nextContent !== comment.content) {
+          await prisma.comment.update({
+            where: { id: comment.id },
+            data: { content: nextContent, updatedAt: new Date() },
+          });
+          rewrittenComments += 1;
         }
       }
     }
@@ -309,9 +390,13 @@ mediaApp.post("/migrate", authRequired, async (c) => {
       migratedCount: migrated.length,
       failedCount: failed.length,
       rewrittenPosts,
+      rewrittenComments,
+      remainingCount: Math.max(0, plan.length - migrated.length),
+      hasMore: plan.length > migrated.length,
       failed,
       migrated,
     });
+
   } catch (error) {
     console.error("[media] migration failed:", error?.message || error);
     return errorResponse(c, Object.assign(error, { code: error?.code || "migration_failed", status: error?.status || 502 }));
