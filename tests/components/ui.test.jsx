@@ -32,6 +32,7 @@ vi.mock('../../web/src/api.js', () => {
 const api = (await import('../../web/src/api.js')).default;
 const Reactions = await import('../../web/src/components/Reactions.jsx');
 const PollCard = (await import('../../web/src/components/PollCard.jsx')).default;
+const PostCard = (await import('../../web/src/components/PostCard.jsx')).default;
 const MediaGrid = (await import('../../web/src/components/MediaGrid.jsx')).default;
 const CommentItem = (await import('../../web/src/components/CommentItem.jsx')).default;
 
@@ -180,6 +181,56 @@ describe('PollCard', () => {
   it('renders nothing without options', () => {
     const { container } = render(<PollCard poll={null} />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+
+describe('PostCard poll synchronization', () => {
+  it('renders the latest poll payload returned by the vote API', async () => {
+    const initialPoll = {
+      id: 'poll-post-1',
+      question: 'Kopi atau teh?',
+      totalVotes: 0,
+      hasVoted: false,
+      userVoteOptionId: null,
+      options: [
+        { id: 'a', text: 'Kopi', votesCount: 0 },
+        { id: 'b', text: 'Teh', votesCount: 0 },
+      ],
+    };
+    const updatedPoll = {
+      ...initialPoll,
+      totalVotes: 1,
+      hasVoted: true,
+      userVoteOptionId: 'b',
+      options: [
+        { id: 'a', text: 'Kopi', votesCount: 0, percentage: 0 },
+        { id: 'b', text: 'Teh', votesCount: 1, percentage: 100 },
+      ],
+    };
+    api.post.mockResolvedValueOnce({ data: { poll: updatedPoll } });
+
+    render(withRouter(
+      <PostCard
+        post={{
+          id: 'post-1',
+          content: 'Uji polling',
+          createdAt: new Date().toISOString(),
+          author: { id: 'u_author', username: 'author', displayName: 'Author', avatarUrl: '' },
+          reactions: [],
+          reactionCount: 0,
+          commentsCount: 0,
+          media: [],
+          poll: initialPoll,
+        }}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole('radio', { name: /Teh/ }));
+
+    expect(await screen.findByText('100%')).toBeTruthy();
+    expect(screen.getByText('1 suara')).toBeTruthy();
+    expect(api.post).toHaveBeenCalledWith('/posts/post-1/poll/vote', { optionId: 'b' });
   });
 });
 
