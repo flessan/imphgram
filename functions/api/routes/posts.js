@@ -7,6 +7,11 @@ import { deviceFingerprintCheck } from '../middleware/deviceFingerprintCheck.js'
 
 const postsApp = new Hono();
 
+const ALLOWED_REACTION_IDS = new Set([
+    'like', 'love', 'care', 'haha', 'wow', 'sad', 'angry',
+    '🎉', '🫶', '👏', '🔥', '🤔', '🤯', '⭐', '🥳'
+]);
+
 // Pseudonyms untuk post anonim
 const ANONYMOUS_PSEUDONYMS = [
     'Pena Misterius', 'Siluet Malam', 'Penjelajah Sunyi', 'Gema Angin', 'Bayang Senja',
@@ -875,8 +880,8 @@ postsApp.post('/:id/react', authRequired, async (c) => {
     const postId = c.req.param('id');
     const { emoji } = await c.req.json().catch(() => ({}));
 
-    if (!emoji || !emoji.trim()) {
-        return c.json({ error: 'Emoji reaksi diperlukan' }, 400);
+    if (typeof emoji !== 'string' || !ALLOWED_REACTION_IDS.has(emoji.trim())) {
+        return c.json({ error: 'Jenis reaksi tidak didukung' }, 400);
     }
 
     try {
