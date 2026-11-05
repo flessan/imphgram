@@ -35,7 +35,7 @@ export default function PollCard({ poll, busy = false, canVote = true, onVote })
 
   if (!poll || !Array.isArray(poll.options) || poll.options.length === 0) return null;
 
-  const totalVotes = poll.totalVotes ?? poll.options.reduce((sum, option) => sum + (option.votes || option.voteCount || 0), 0);
+  const totalVotes = poll.totalVotes ?? poll.options.reduce((sum, option) => sum + Math.max(0, Number(option.votes ?? option.voteCount ?? option.votesCount ?? 0) || 0), 0);
   const hasVoted = Boolean(poll.userVoteOptionId || poll.hasVoted);
   const showResults = hasVoted || closed || poll.showResults;
   const remaining = timeLeft(poll.endsAt, now);
