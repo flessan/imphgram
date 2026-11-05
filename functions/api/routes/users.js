@@ -586,8 +586,8 @@ usersApp.delete('/me', authRequired, async (c) => {
 
         // Remove Telegraph Cloud assets when the account is deleted.
         // The helper intentionally ignores legacy Cloudinary public IDs.
-        if (user.avatarPublicId) await deleteTelegraphMedia(c.env, user.avatarPublicId);
-        if (user.bannerPublicId) await deleteTelegraphMedia(c.env, user.bannerPublicId);
+        if (user.avatarPublicId) await deleteTelegraphMedia(c.env, user.avatarPublicId).catch(() => false);
+        if (user.bannerPublicId) await deleteTelegraphMedia(c.env, user.bannerPublicId).catch(() => false);
 
         // Hapus user dari database (akan cascade ke semua relasi)
         await prisma.user.delete({ where: { id: userId } });
