@@ -27,7 +27,7 @@ export function classifyUrl(url) {
                 type,
                 url,
                 id: match[match.length - 1], // ID terakhir biasanya yang paling spesifik
-                metadata: {}
+                metadata: type === 'spotify' ? { type: match[1] } : {}
             };
         }
     }
@@ -80,6 +80,9 @@ export function getEmbedUrl(embed) {
 
         case 'spotify':
             return `https://open.spotify.com/embed/${embed.metadata.type || 'track'}/${embed.id}`;
+
+        case 'soundcloud':
+            return `https://w.soundcloud.com/player/?url=${encodeURIComponent(embed.url)}&auto_play=false&visual=true`;
 
         case 'twitter':
             return null; // Twitter butuh special handling dengan oEmbed
