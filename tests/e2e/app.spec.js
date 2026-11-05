@@ -60,6 +60,10 @@ test('settings deep links and keyboard tabs stay in sync', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Tampilan' })).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/tab=appearance/);
+
+  await page.goto('/settings?tab=media');
+  await expect(page.locator('.migration-panel')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Mulai migrasi/ })).toHaveCount(0);
 });
 
 test('mobile navigation and composer remain reachable without horizontal overflow', async ({ page, isMobile }) => {
@@ -125,4 +129,19 @@ test('profile follower/following counts match their lists', async ({ page }) => 
   await expect(page).toHaveURL(/\/u\/ana\/following/);
   await expect(page.locator('.empty-state')).toBeVisible();
   await expect(page.locator('.follow-list-item')).toHaveCount(0);
+});
+
+test('mobile surfaces stay within the viewport at 390px and 320px', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'mobile-only viewport audit');
+  await login(page);
+  const routes = ['/', '/explore', '/trending', '/tags', '/notifications', '/bookmarks', '/drafts', '/u/ana', '/u/ana/followers', '/u/ana/following', '/p/p_hello', '/settings?tab=profile', '/settings?tab=media', '/settings?tab=privacy', '/settings?tab=appearance', '/settings?tab=account', '/about'];
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of routes) {
+      await page.goto(path);
+      await page.waitForTimeout(300);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path} @ ${width}px`).toBeLessThanOrEqual(1);
+    }
+  }
 });

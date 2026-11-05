@@ -293,7 +293,7 @@ input, textarea, select {
   margin: 0 auto;
   padding-top: 64px;
   padding-bottom: 80px;
-  gap: 0;
+  gap:2px;
 }
 
 .container {
@@ -533,7 +533,7 @@ input, textarea, select {
 .feed-list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap:2px;
   background: var(--md-outline-variant);
 }
 
@@ -3886,27 +3886,6 @@ input:focus, textarea:focus, select:focus {
   transition: width 400ms var(--md-motion-easing-decelerate);
 }
 .usage-caption { margin: 0 0 16px; font-size: 12.5px; color: var(--md-on-surface-variant); }
-
-.migration-panel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--md-surface-container);
-  border: 1px dashed var(--md-outline-variant);
-}
-.migration-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.migration-plan {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-  font-size: 12.5px;
-  color: var(--md-on-surface-variant);
-}
 
 .media-gallery {
   display: grid;

@@ -73,8 +73,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [galleryError, setGalleryError] = useState('');
   const [usage, setUsage] = useState(null);
-  const [migrating, setMigrating] = useState(false);
-  const [migrationPlan, setMigrationPlan] = useState(null);
 
   const [prefs, setPrefs] = useState(() => {
     try {
@@ -173,29 +171,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
       setErr(error.response?.data?.error || 'Gagal menghapus gambar.');
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function runMigration(dryRun) {
-    setMigrating(true);
-    setErr('');
-    try {
-      const response = await api.post('/media/migrate', { dryRun, rewriteContent: true });
-      if (dryRun) {
-        setMigrationPlan(response.data);
-        const count = response.data.pendingCount ?? (response.data.profileAssets + response.data.registryAssets);
-        flash(`Pratinjau: ${count} aset Cloudinary siap dipindahkan.`);
-      } else {
-        setMigrationPlan(null);
-        const count = response.data.migrated?.length || 0;
-        const remaining = response.data.remainingCount || 0;
-        flash(`${count} aset dipindahkan ke Telegraph Cloud.${response.data.hasMore ? ` Masih ada sekitar ${remaining} aset; jalankan migrasi lagi untuk batch berikutnya.` : ' Migrasi selesai.'}`);
-        loadMedia();
-      }
-    } catch (error) {
-      setErr(error.response?.data?.message || error.response?.data?.error || 'Migrasi gagal dijalankan.');
-    } finally {
-      setMigrating(false);
     }
   }
 
@@ -330,32 +305,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
               <p className="muted">Menghitung penggunaan…</p>
             )}
 
-            <div className="migration-panel">
-              <div>
-                <h3 className="settings-subtitle">Migrasi media Cloudinary</h3>
-                <p className="field-hint">
-                  Pindahkan gambar lama ke Telegraph Cloud. URL lama tetap berfungsi, jadi konten lama tidak pernah rusak.
-                </p>
-              </div>
-              <div className="migration-actions">
-                <button type="button" className="btn-outlined small" onClick={() => runMigration(true)} disabled={migrating}>
-                  {migrating ? 'Memeriksa…' : 'Pratinjau'}
-                </button>
-                <button type="button" className="btn-filled small" onClick={() => runMigration(false)} disabled={migrating}>
-                  Mulai migrasi
-                </button>
-              </div>
-            </div>
-
-            {migrationPlan && (
-              <div className="migration-plan">
-                <span>{migrationPlan.profileAssets} aset profil</span>
-                <span>{migrationPlan.registryAssets} aset registry</span>
-                <span>{migrationPlan.postsWithInlineMedia} postingan dengan media inline</span>
-                <span>{migrationPlan.commentsWithInlineMedia || 0} komentar/balasan dengan media</span>
-                <strong>{migrationPlan.pendingCount || 0} total aset menunggu</strong>
-              </div>
-            )}
           </section>
 
           <section className="card settings-card">
