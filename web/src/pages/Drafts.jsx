@@ -26,8 +26,10 @@ export default function Drafts() {
   }
 
   function openInComposer(draft) {
+    // The shell passes `detail.initialContent` to ComposerModal. Using `content`
+    // silently opened an empty composer.
     window.dispatchEvent(new CustomEvent('open-composer-modal', {
-      detail: { initialContent: draft.content }
+      detail: { initialContent: draft.content || draft.preview || '' }
     }));
     // Also remove from server drafts since user is now editing
     api.delete(`/drafts/${draft.id}`).catch(() => {});

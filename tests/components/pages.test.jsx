@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 const currentUser = {
@@ -228,14 +228,31 @@ describe('remaining routes render without crashing', () => {
     expect(screen.getByText(/Cari Tulisan/)).toBeTruthy();
   });
 
+  it('Explore honours ?tab= deep links used by the sidebar', async () => {
+    renderRoute('/explore', <Explore />, '/explore?tab=trending');
+    await waitFor(() => expect(screen.getByText(/Halo dunia/)).toBeTruthy());
+    const trendingTab = [...document.querySelectorAll('.explore-tab')].find((tab) => tab.textContent.includes('Trending'));
+    expect(trendingTab.className).toContain('active');
+  });
+
   it('Bookmarks lists saved posts', async () => {
     renderRoute('/bookmarks', <Bookmarks />);
     await waitFor(() => expect(screen.getByText(/Halo dunia/)).toBeTruthy());
   });
 
-  it('Drafts lists saved drafts', async () => {
+  it('Drafts lists saved drafts and reopens them in the composer', async () => {
+    const events = [];
+    const listener = (event) => events.push(event.detail);
+    window.addEventListener('open-composer-modal', listener);
+
     renderRoute('/drafts', <Drafts />);
     await waitFor(() => expect(screen.getByText(/Draft tersimpan/)).toBeTruthy());
+
+    fireEvent.click(screen.getByText(/Draft tersimpan/));
+    expect(events).toHaveLength(1);
+    expect(events[0].initialContent).toBe('Draft tersimpan');
+
+    window.removeEventListener('open-composer-modal', listener);
   });
 
   it('BlockedUsers lists blocked members', async () => {
