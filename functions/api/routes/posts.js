@@ -7,6 +7,38 @@ import { deviceFingerprintCheck } from '../middleware/deviceFingerprintCheck.js'
 
 const postsApp = new Hono();
 
+function containsExternalInlineMedia(content, env) {
+    const value = String(content || '');
+    const base = String(env?.TELEGRAPH_CLOUD_BASE_URL || '').trim();
+    let trustedOrigin = null;
+
+    try {
+        trustedOrigin = base ? new URL(base).origin : null;
+    } catch {
+        return true;
+    }
+
+    const candidates = [];
+    const markdownImage = /!\\[[^\\]]*\\]\\((https?:\\/\\/[^)\\s]+)(?:\\s+["'][^"']*["'])?\\)/gi;
+    const htmlImage = /<(?:img|video|source)\\b[^>]*\\bsrc\\s*=\\s*["'](https?:\\/\\/[^"']+)["']/gi;
+    let match;
+
+    while ((match = markdownImage.exec(value))) candidates.push(match[1]);
+    while ((match = htmlImage.exec(value))) candidates.push(match[1]);
+
+    if (!candidates.length) return false;
+    if (!trustedOrigin) return true;
+
+    return candidates.some((candidate) => {
+        try {
+            const url = new URL(candidate);
+            return url.origin !== trustedOrigin || !url.pathname.startsWith('/p/');
+        } catch {
+            return true;
+        }
+    });
+}
+
 const ALLOWED_REACTION_IDS = new Set([
     'like', 'love', 'care', 'haha', 'wow', 'sad', 'angry',
     '🎉', '🫶', '👏', '🔥', '🤔', '🤯', '⭐', '🥳'
@@ -250,6 +282,9 @@ postsApp.post('/', authRequired, async (c) => {
     }
     if (content.length > 2000) {
         return c.json({ error: 'Konten maksimal 2000 karakter' }, 400);
+    }
+    if (containsExternalInlineMedia(content, c.env)) {
+        return c.json({ error: 'Gambar postingan harus diunggah melalui Telegraph Cloud.' }, 400);
     }
 
     // Validasi embedUrl
@@ -744,6 +779,14 @@ postsApp.patch('/:id', authRequired, async (c) => {
 
         if (content.length > 2000) {
             return c.json({ error: 'Konten maksimal 2000 karakter' }, 400);
+        }
+        // Keep legacy external images readable/editable, but do not introduce
+        // new non-Telegraph inline media through the edit endpoint.
+        if (
+            containsExternalInlineMedia(content, c.env) &&
+            !containsExternalInlineMedia(post.content, c.env)
+        ) {
+            return c.json({ error: 'Gambar postingan baru harus diunggah melalui Telegraph Cloud.' }, 400);
         }
 
         const updatedPost = await prisma.post.update({
