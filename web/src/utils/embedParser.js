@@ -133,7 +133,7 @@ export function getEmbedUrl(embed) {
  */
 export function isDirectImage(url) {
     if (!url) return false;
-    return /\.(jpeg|jpg|gif|png|webp|svg)(?:\?.*)?$/i.test(url);
+    return /\.(avif|jpeg|jpg|gif|png|webp|svg)(?:\?.*)?$/i.test(url);
 }
 
 /**
@@ -143,5 +143,5 @@ export function isDirectImage(url) {
  */
 export function isDirectVideo(url) {
     if (!url) return false;
-    return /\.(mp4|webm|mov|ogg)(?:\?.*)?$/i.test(url);
+    return /\.(mp4|webm|mov|m4v)(?:\?.*)?$/i.test(url);
 }
