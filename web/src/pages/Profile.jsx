@@ -8,9 +8,7 @@ import AvatarStack from '../components/AvatarStack.jsx';
 import LazyImage from '../components/LazyImage.jsx';
 import MediaGrid from '../components/MediaGrid.jsx';
 import { compactNumber, relativeTime } from '../utils/format.js';
-import {
-  IconBack, IconLink, IconMore, IconShield, IconUsers, IconCalendar, IconDownload,
-} from '../components/Icons.jsx';
+import { IconBack, IconBookOpen, IconCalendar, IconDownload, IconFeather, IconFileText, IconFlame, IconImage, IconLink, IconMore, IconShield, IconTrophy, IconUser, IconUsers } from '../components/Icons.jsx';
 
 /* ============================================
    PROFILE
@@ -157,7 +155,7 @@ export default function Profile() {
   if (error || !profile) {
     return (
       <div className="empty-state" role="alert" style={{ marginTop: 32 }}>
-        <div className="empty-state-icon" aria-hidden="true">😕</div>
+        <div className="empty-state-icon" aria-hidden="true"><IconUser size={26}/></div>
         <h3 className="empty-state-title">{error === 'not_found' ? 'Profil tidak ditemukan' : 'Gagal memuat profil'}</h3>
         <p className="empty-state-text">
           {error === 'not_found' ? `@${username} tidak tersedia atau sudah dihapus.` : error}
@@ -243,7 +241,7 @@ export default function Profile() {
             {profile.displayName || profile.username}
             {profile.role && <BadgeRole role={profile.role} />}
             {profile.streaks?.current > 0 && (
-              <span className="streak-badge" title={`Streak ${profile.streaks.current} hari`}>🔥 {profile.streaks.current}</span>
+              <span className="streak-badge" title={`Streak ${profile.streaks.current} hari`}><IconFlame size={17}/> {profile.streaks.current}</span>
             )}
           </h1>
           <p className="profile-handle">@{profile.username}</p>
@@ -258,19 +256,19 @@ export default function Profile() {
                 <IconCalendar size={13} /> Bergabung {new Date(profile.createdAt).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
               </span>
             )}
-            <Link to={`/u/${profile.username}/followers`} className="profile-meta-item">
+            <Link to={`/u/${profile.username}/followers`} className="profile-meta-item" aria-label={`${followersCount} pengikut`}>
               <IconUsers size={13} /> <strong>{compactNumber(followersCount)}</strong> pengikut
             </Link>
-            <Link to={`/u/${profile.username}/following`} className="profile-meta-item">
+            <Link to={`/u/${profile.username}/following`} className="profile-meta-item" aria-label={`${profile.followingCount || 0} mengikuti`}>
               <strong>{compactNumber(profile.followingCount || 0)}</strong> mengikuti
             </Link>
           </div>
 
           <div className="profile-stat-chips">
-            <span className="streak-badge-secondary">📝 {stats.posts} post</span>
-            <span className="streak-badge-secondary">📖 {stats.words.toLocaleString('id-ID')} kata</span>
-            <span className="streak-badge-secondary">📅 {stats.uniqueDays} hari aktif</span>
-            {profile.streaks?.longest > 0 && <span className="streak-badge-secondary">🏆 {profile.streaks.longest} hari</span>}
+            <span className="streak-badge-secondary"><IconFileText size={12}/> {stats.posts} post</span>
+            <span className="streak-badge-secondary"><IconBookOpen size={14}/> {stats.words.toLocaleString('id-ID')} kata</span>
+            <span className="streak-badge-secondary"><IconCalendar size={14}/> {stats.uniqueDays} hari aktif</span>
+            {profile.streaks?.longest > 0 && <span className="streak-badge-secondary"><IconTrophy size={14}/> {profile.streaks.longest} hari</span>}
           </div>
 
           <AvatarStack username={profile.username} />
@@ -297,7 +295,7 @@ export default function Profile() {
       {activeTab === 'posts' && (
         posts.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">✍️</div>
+            <div className="empty-state-icon" aria-hidden="true"><IconFeather size={22}/></div>
             <h3 className="empty-state-title">Belum ada postingan</h3>
             <p className="empty-state-text">
               {isOwner ? 'Bagikan tulisan pertama Anda dan mulai membangun komunitas.' : `${profile.displayName || profile.username} belum membuat postingan.`}
@@ -320,7 +318,7 @@ export default function Profile() {
       {activeTab === 'media' && (
         mediaPosts.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">🖼️</div>
+            <div className="empty-state-icon" aria-hidden="true"><IconImage size={24}/></div>
             <h3 className="empty-state-title">Belum ada media</h3>
             <p className="empty-state-text">Postingan dengan gambar, GIF atau embed akan muncul di sini.</p>
           </div>

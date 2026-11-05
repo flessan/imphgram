@@ -1,29 +1,9 @@
-// components/BackToTop.jsx
-import React, { useState, useEffect } from 'react';
-
+import React, { useEffect, useState } from 'react';
+import { IconArrowUp } from './Icons.jsx';
+import { scrollBehavior } from './Modal.jsx';
 export default function BackToTop() {
   const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 400);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
+  useEffect(() => { const onScroll = () => setVisible(window.scrollY > 500); onScroll(); window.addEventListener('scroll', onScroll, { passive: true }); return () => window.removeEventListener('scroll', onScroll); }, []);
   if (!visible) return null;
-
-  return (
-    <button
-      className="back-to-top-btn"
-      onClick={scrollToTop}
-      title="Kembali ke atas"
-      aria-label="Kembali ke atas"
-    >
-      ↑
-    </button>
-  );
+  return <button type="button" className="back-to-top-btn" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })} title="Kembali ke atas" aria-label="Kembali ke atas"><IconArrowUp size={16}/></button>;
 }

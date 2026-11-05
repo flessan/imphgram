@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { listEnter } from '../utils/motion.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
@@ -7,7 +8,7 @@ import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
 import DailyPromptCard from '../components/DailyPromptCard.jsx';
 import StoriesContainer from '../components/StoriesContainer.jsx';
-import { IconRefreshCw, IconSparkles, IconClock, IconUsers } from '../components/Icons.jsx';
+import { IconClock, IconFileText, IconHeart, IconRefreshCw, IconSparkles, IconUsers } from '../components/Icons.jsx';
 
 /* ============================================
    FEED
@@ -46,6 +47,7 @@ export default function Feed() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialTab = TABS.some((tab) => tab.id === searchParams.get('tab')) ? searchParams.get('tab') : 'for_you';
+  const feedListRef = useRef(null);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -157,6 +159,8 @@ export default function Feed() {
     setRefreshing(false);
   }
 
+  useEffect(() => { if (!loading && posts.length) listEnter(feedListRef.current); }, [loading, activeTab]);
+
   const activeConfig = TABS.find((tab) => tab.id === activeTab) || TABS[0];
   const showFollowingHint = activeConfig.requiresAuth && !user;
 
@@ -213,14 +217,14 @@ export default function Feed() {
         <FeedSkeleton />
       ) : showFollowingHint ? (
         <div className="empty-state">
-          <div className="empty-state-icon" aria-hidden="true">👥</div>
+          <div className="empty-state-icon" aria-hidden="true"><IconUsers size={24}/></div>
           <h3 className="empty-state-title">Masuk untuk melihat feed mengikuti</h3>
           <p className="empty-state-text">Ikuti penulis favorit Anda dan lihat tulisan mereka di satu tempat.</p>
           <Link to="/login" className="btn-filled">Masuk</Link>
         </div>
       ) : posts.length === 0 && !feedError ? (
         <div className="empty-state">
-          <div className="empty-state-icon" aria-hidden="true">{activeTab === 'following' ? '🫂' : '📝'}</div>
+          <div className="empty-state-icon" aria-hidden="true">{activeTab === 'following' ? <IconHeart size={24}/> : <IconFileText size={18}/>}</div>
           <h3 className="empty-state-title">
             {activeTab === 'following' ? 'Feed mengikuti masih kosong' : 'Belum ada postingan'}
           </h3>
@@ -238,7 +242,7 @@ export default function Feed() {
             )}
         </div>
       ) : (
-        <div className="feed-list">
+        <div className="feed-list" ref={feedListRef}>
           {posts.map((post) => (
             <PostCard key={post.id} post={post} onDeleted={(id) => setPosts((prev) => prev.filter((item) => item.id !== id))} />
           ))}

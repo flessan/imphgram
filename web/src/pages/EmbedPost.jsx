@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { IconAlert } from '../components/Icons.jsx';
 import { useParams } from 'react-router-dom';
 import api from '../api';
 import { parsePostContent } from '../utils/markdownParser.js';
-import anonLogo from '../assets/images/anon.svg';
+import BrandMark from '../components/BrandMark.jsx';
 
 export default function EmbedPost() {
   const { id } = useParams();
@@ -36,7 +37,7 @@ export default function EmbedPost() {
   if (error || !post) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '150px', padding: '16px', background: 'var(--color-bg)', color: 'var(--color-danger)', border: '1px solid var(--color-border)', borderRadius: '12px', textAlign: 'center', fontSize: '14px', fontFamily: 'sans-serif' }}>
-        ⚠️ {error || 'Gagal memuat postingan.'}
+        <IconAlert size={19}/> {error || 'Gagal memuat postingan.'}
       </div>
     );
   }
@@ -94,7 +95,7 @@ export default function EmbedPost() {
 
         {/* Brand Logo / Watermark */}
         <a href={`${window.location.origin}/p/${post.id}`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none', color: 'inherit' }}>
-          <img src={anonLogo} alt="Anonimbuz" style={{ width: '18px', height: '18px' }} />
+          <BrandMark size={18}/>
           <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)' }}>Anonimbuz</span>
         </a>
       </div>

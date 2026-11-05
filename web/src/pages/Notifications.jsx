@@ -4,10 +4,7 @@ import api from '../api';
 import { useAuth } from '../auth.jsx';
 import { ReactionGlyph, resolveReaction } from '../components/Reactions.jsx';
 import { groupNotificationsByDay, relativeTime, fullTimestamp, truncate } from '../utils/format.js';
-import {
-  IconHeart, IconComment, IconUser, IconRepost, IconBell, IconAtSign, IconVote,
-  IconShield, IconTrash, IconCheck, IconSparkles,
-} from '../components/Icons.jsx';
+import { IconAtSign, IconBell, IconCheck, IconComment, IconHeart, IconNotification, IconRepost, IconShield, IconSparkles, IconTrash, IconUser, IconVote } from '../components/Icons.jsx';
 
 /* ============================================
    NOTIFICATIONS
@@ -271,7 +268,7 @@ export default function Notifications() {
         </div>
       ) : visible.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon" aria-hidden="true">🔔</div>
+          <div className="empty-state-icon" aria-hidden="true"><IconNotification size={24}/></div>
           <h3 className="empty-state-title">
             {filter === 'all' ? 'Belum ada notifikasi' : 'Tidak ada notifikasi pada filter ini'}
           </h3>

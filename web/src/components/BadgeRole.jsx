@@ -1,18 +1,9 @@
 import React from 'react';
-
-const BADGE_CONFIG = {
-  dev: { label: 'Developer', className: 'badge-role dev', icon: '🛠️' },
-  mod: { label: 'Moderator', className: 'badge-role mod', icon: '🛡️' },
-};
-
+import { IconFeather, IconShield } from './Icons.jsx';
+const BADGE_CONFIG = { dev: { label: 'Developer', icon: IconFeather }, mod: { label: 'Moderator', icon: IconShield } };
 export default function BadgeRole({ role }) {
   const config = BADGE_CONFIG[role];
   if (!config) return null;
-
-  return (
-    <span className={config.className} title={config.label}>
-      <span className="badge-icon">{config.icon}</span>
-      <span className="badge-label">{config.label}</span>
-    </span>
-  );
+  const Icon = config.icon;
+  return <span className={`badge-role ${role}`} title={config.label}><Icon size={10}/><span className="badge-label">{config.label}</span></span>;
 }

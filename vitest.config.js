@@ -8,9 +8,7 @@ const rootModule = (name) => fileURLToPath(new URL(`./node_modules/${name}`, imp
 
 export default defineConfig({
   resolve: {
-    // One React instance across the workspace: the app lives in web/ while the
-    // tests run from the root, and two copies would break hooks.
-    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom', 'lucide-react'],
+    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom', '@fortawesome/react-fontawesome'],
     alias: {
       'react/jsx-runtime': rootModule('react/jsx-runtime'),
       'react/jsx-dev-runtime': rootModule('react/jsx-dev-runtime'),
@@ -20,7 +18,11 @@ export default defineConfig({
       'react-dom': rootModule('react-dom'),
       'react-router-dom': rootModule('react-router-dom'),
       'react-router': rootModule('react-router'),
-      'lucide-react': rootModule('lucide-react'),
+      '@fortawesome/react-fontawesome': rootModule('@fortawesome/react-fontawesome'),
+      '@fortawesome/fontawesome-svg-core': rootModule('@fortawesome/fontawesome-svg-core'),
+      '@fortawesome/free-solid-svg-icons': rootModule('@fortawesome/free-solid-svg-icons'),
+      '@fortawesome/free-regular-svg-icons': rootModule('@fortawesome/free-regular-svg-icons'),
+      '@fortawesome/free-brands-svg-icons': rootModule('@fortawesome/free-brands-svg-icons'),
     },
   },
   esbuild: {
@@ -39,7 +41,7 @@ export default defineConfig({
     reporters: ['default'],
     server: {
       deps: {
-        inline: ['lucide-react'],
+        inline: ['@fortawesome/react-fontawesome', '@fortawesome/fontawesome-svg-core', '@fortawesome/free-solid-svg-icons', '@fortawesome/free-regular-svg-icons', '@fortawesome/free-brands-svg-icons'],
       },
     },
   },

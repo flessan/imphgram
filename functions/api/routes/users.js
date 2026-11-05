@@ -52,6 +52,19 @@ const PROFILE_INCLUDE = {
     followers: { select: { followerId: true } }
 };
 
+// Follow lists only include _count, so userToPublicJSON cannot infer whether the
+// viewer already follows each listed user. Resolve that in one extra query.
+async function attachFollowingFlags(prisma, currentUserId, users) {
+    if (!currentUserId || !users.length) return users;
+    const ids = users.map((user) => user.id);
+    const edges = await prisma.follow.findMany({
+        where: { followerId: currentUserId, followingId: { in: ids } },
+        select: { followingId: true }
+    });
+    const followingIds = new Set(edges.map((edge) => edge.followingId));
+    return users.map((user) => ({ ...user, isFollowing: followingIds.has(user.id) }));
+}
+
 // GET /users/search - Cari user
 
 const UPLOAD_MESSAGES = {
@@ -679,8 +692,10 @@ usersApp.get('/:username/followers', authOptional, async (c) => {
         where: { followingId: user.id }
     });
 
+    const followerUsers = await attachFollowingFlags(prisma, currentUserId, followers.map(f => userToPublicJSON(f.follower)));
+
     return c.json({
-        followers: followers.map(f => userToPublicJSON(f.follower)),
+        followers: followerUsers,
         totalCount,
         page,
         hasMore: followers.length === limit
@@ -717,8 +732,10 @@ usersApp.get('/:username/following', authOptional, async (c) => {
         where: { followerId: user.id }
     });
 
+    const followingUsers = await attachFollowingFlags(prisma, currentUserId, following.map(f => userToPublicJSON(f.following)));
+
     return c.json({
-        following: following.map(f => userToPublicJSON(f.following)),
+        following: followingUsers,
         totalCount,
         page,
         hasMore: following.length === limit

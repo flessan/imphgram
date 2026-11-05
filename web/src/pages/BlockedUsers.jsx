@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { IconBan } from '../components/Icons.jsx';
 import { Link } from 'react-router-dom';
 import api from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -59,7 +60,7 @@ export default function BlockedUsers() {
     return (
         <div className="blocked-users-container" style={{ maxWidth: '600px', margin: '0 auto', padding: '20px' }}>
             <div style={{ marginBottom: '24px' }}>
-                <h2 style={{ margin: '0 0 8px 0' }}>🚫 Blocked Users</h2>
+                <h2 style={{ margin: '0 0 8px 0' }}><IconBan size={19}/> Blocked Users</h2>
                 <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
                     {totalCount} user yang di-block
                 </p>

@@ -79,9 +79,13 @@ model User {
   comments   Comment[] @relation("UserComments")
   likedPosts Post[]    @relation("UserLikes")
 
-  // Follow system
-  followers Follow[] @relation("Followers")
-  following Follow[] @relation("Following")
+  // Follow system. `followers` = people following this user (incoming edges,
+  // Follow.followingId = this user). `following` = people this user follows
+  // (outgoing edges, Follow.followerId = this user). The relation names below
+  // are paired so the Prisma client matches that direction; swapping them
+  // silently swaps every follower/following count in the API.
+  followers Follow[] @relation("UserFollowers")
+  following Follow[] @relation("UserFollowing")
 
   reposts       Repost[]
   sentNotif     Notification[] @relation("Sender")
@@ -113,8 +117,10 @@ model Follow {
   followingId String
   createdAt   DateTime @default(now())
 
-  follower  User @relation("Followers", fields: [followerId], references: [id], onDelete: Cascade)
-  following User @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+  // The follower is the source of an outgoing edge, so it backs User.following.
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  // The followed user is the target of an incoming edge, so it backs User.followers.
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
 
   @@unique([followerId, followingId])
   @@index([followerId])

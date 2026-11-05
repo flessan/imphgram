@@ -521,3 +521,34 @@ describe('media capabilities without configuration', () => {
     expect(response.body.configured).toBe(false);
   });
 });
+
+describe('follow graph', () => {
+  it('keeps follower/following counts and lists pointing at the right people', async () => {
+    await ctx.post('/users/ana/follow', { token: await as('u_budi') });
+    await ctx.post('/users/ana/follow', { token: await as('u_mod') });
+    await ctx.post('/users/moderator/follow', { token: await as('u_budi') });
+
+    const ana = await ctx.get('/users/ana', { token: await as('u_budi') });
+    expect(ana.status).toBe(200);
+    expect(ana.body.user.followersCount).toBe(2);
+    expect(ana.body.user.followingCount).toBe(0);
+    expect(ana.body.user.isFollowing).toBe(true);
+
+    const budi = await ctx.get('/users/budi');
+    expect(budi.body.user.followersCount).toBe(0);
+    expect(budi.body.user.followingCount).toBe(2);
+
+    const followers = await ctx.get('/users/ana/followers', { token: await as('u_budi') });
+    expect(followers.body.totalCount).toBe(2);
+    expect(followers.body.followers.map((u) => u.username).sort()).toEqual(['budi', 'moderator']);
+    expect(followers.body.followers.find((u) => u.username === 'moderator').isFollowing).toBe(true);
+
+    const following = await ctx.get('/users/ana/following');
+    expect(following.body.totalCount).toBe(0);
+    expect(following.body.following).toEqual([]);
+
+    const budiFollowing = await ctx.get('/users/budi/following');
+    expect(budiFollowing.body.totalCount).toBe(2);
+    expect(budiFollowing.body.following.map((u) => u.username).sort()).toEqual(['ana', 'moderator']);
+  });
+});

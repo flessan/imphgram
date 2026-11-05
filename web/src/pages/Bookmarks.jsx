@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { IconBookmark } from '../components/Icons.jsx';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
@@ -73,7 +74,7 @@ export default function Bookmarks() {
     return (
         <div className="bookmarks-container" style={{ maxWidth: '600px', margin: '0 auto', padding: '20px' }}>
             <div style={{ marginBottom: '24px' }}>
-                <h2 style={{ margin: '0 0 8px 0' }}>📚 Bookmarks</h2>
+                <h2 style={{ margin: '0 0 8px 0' }}><IconBookmark size={22}/> Bookmarks</h2>
                 <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
                     {totalCount} post yang disimpan
                 </p>
@@ -89,7 +90,7 @@ export default function Bookmarks() {
                 <BookmarkSkeleton />
             ) : posts.length === 0 ? (
                 <div className="empty-state">
-                    <div className="empty-state-icon">🔖</div>
+                    <div className="empty-state-icon"><IconBookmark size={24}/></div>
                     <h3 className="empty-state-title">Belum Ada Bookmark</h3>
                     <p className="empty-state-text">
                         Postingan yang Anda bookmark akan disimpan di sini agar mudah dibaca kembali.

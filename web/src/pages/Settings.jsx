@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Tabs, Tab } from '../components/UI.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import LazyImage from '../components/LazyImage.jsx';
@@ -7,7 +9,7 @@ import { downloadJson, ACCEPT_ATTRIBUTE, DEFAULT_MAX_BYTES } from '../utils/medi
 import { formatBytes, relativeTime } from '../utils/format.js';
 import {
   IconBack, IconCamera, IconImage, IconDownload, IconTrash, IconRefreshCw,
-  IconCheck, IconClose, IconShield, IconCopy, IconSun, IconMoon,
+  IconCheck, IconClose, IconShield, IconCopy, IconSettings, IconSun, IconMoon, IconPalette, IconKeyboard,
 } from '../components/Icons.jsx';
 
 /* ============================================
@@ -50,24 +52,27 @@ function Toggle({ checked, onChange, label, description }) {
   );
 }
 
-export default function Settings({ theme, toggleTheme, accentIndex, setAccent, presets, onOpenShortcuts }) {
+export default function Settings({ theme, themeMode, setThemeMode, accentIndex, setAccent, presets, onOpenShortcuts, onOpenPlayground }) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
-
-  const [tab, setTab] = useState('profile');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = TABS.some((entry) => entry.id === searchParams.get('tab')) ? searchParams.get('tab') : 'profile';
+  const [tab, setTabState] = useState(initialTab);
+  function setTab(next) { setTabState(next); setSearchParams(next === 'profile' ? {} : { tab: next }, { replace: true }); }
+  useEffect(() => { const next = TABS.some((entry) => entry.id === searchParams.get('tab')) ? searchParams.get('tab') : 'profile'; setTabState(next); }, [searchParams]);
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState(null);
 
   const [gallery, setGallery] = useState([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [galleryError, setGalleryError] = useState('');
   const [usage, setUsage] = useState(null);
-  const [migrating, setMigrating] = useState(false);
-  const [migrationPlan, setMigrationPlan] = useState(null);
 
   const [prefs, setPrefs] = useState(() => {
     try {
@@ -157,7 +162,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
   }
 
   async function removeImage(kind) {
-    if (!window.confirm(kind === 'avatar' ? 'Hapus avatar?' : 'Hapus banner?')) return;
     setBusy(true);
     try {
       const response = await api.delete(`/users/me/${kind}`);
@@ -167,29 +171,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
       setErr(error.response?.data?.error || 'Gagal menghapus gambar.');
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function runMigration(dryRun) {
-    setMigrating(true);
-    setErr('');
-    try {
-      const response = await api.post('/media/migrate', { dryRun, rewriteContent: true });
-      if (dryRun) {
-        setMigrationPlan(response.data);
-        const count = response.data.pendingCount ?? (response.data.profileAssets + response.data.registryAssets);
-        flash(`Pratinjau: ${count} aset Cloudinary siap dipindahkan.`);
-      } else {
-        setMigrationPlan(null);
-        const count = response.data.migrated?.length || 0;
-        const remaining = response.data.remainingCount || 0;
-        flash(`${count} aset dipindahkan ke Telegraph Cloud.${response.data.hasMore ? ` Masih ada sekitar ${remaining} aset; jalankan migrasi lagi untuk batch berikutnya.` : ' Migrasi selesai.'}`);
-        loadMedia();
-      }
-    } catch (error) {
-      setErr(error.response?.data?.message || error.response?.data?.error || 'Migrasi gagal dijalankan.');
-    } finally {
-      setMigrating(false);
     }
   }
 
@@ -210,14 +191,14 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
   }
 
   async function handleDeleteAccount() {
-    if (!deleteConfirm) { setDeleteConfirm(true); return; }
+    setDeleting(true);
     try {
       await api.delete('/users/me');
       logout();
       navigate('/login', { replace: true });
     } catch {
-      setErr('Gagal menghapus akun.');
-    }
+      setErr('Gagal menghapus akun.'); setDeleteConfirm(false);
+    } finally { setDeleting(false); }
   }
 
   if (!user) return null;
@@ -232,20 +213,9 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
         <Link to={`/u/${user.username}`} className="btn-text">Lihat profil</Link>
       </header>
 
-      <div className="settings-tabs" role="tablist" aria-label="Bagian pengaturan">
-        {TABS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === entry.id}
-            className={`chip ${tab === entry.id ? 'is-active' : ''}`}
-            onClick={() => setTab(entry.id)}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
+      <Tabs className="settings-tabs" label="Bagian pengaturan" value={tab} onChange={setTab}>
+        {TABS.map((entry) => <Tab key={entry.id} value={entry.id} label={entry.label} id={`settings-tab-${entry.id}`} aria-controls={`settings-panel-${entry.id}`}/>)}
+      </Tabs>
 
       {(msg || err) && (
         <div className={`inline-alert ${err ? 'error' : 'success'}`} role={err ? 'alert' : 'status'} aria-live="polite">
@@ -254,7 +224,7 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
       )}
 
       {tab === 'profile' && (
-        <>
+        <div role="tabpanel" id="settings-panel-profile" aria-labelledby="settings-tab-profile">
           <section className="card settings-card">
             <h2 className="settings-card-title">Gambar profil</h2>
 
@@ -269,7 +239,7 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
                   <IconImage size={15} /> Ganti banner
                 </button>
                 {user.bannerUrl && (
-                  <button type="button" className="btn-text small" onClick={() => removeImage('banner')} disabled={busy}>Hapus</button>
+                  <button type="button" className="btn-text small" onClick={() => setRemoveTarget('banner')} disabled={busy}>Hapus</button>
                 )}
               </div>
               <input ref={bannerRef} type="file" accept={ACCEPT_ATTRIBUTE} onChange={(event) => uploadImage('banner', event)} hidden />
@@ -288,7 +258,7 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
                   <IconCamera size={15} /> Unggah avatar
                 </button>
                 {user.avatarUrl && (
-                  <button type="button" className="btn-text small" onClick={() => removeImage('avatar')} disabled={busy}>Hapus avatar</button>
+                  <button type="button" className="btn-text small" onClick={() => setRemoveTarget('avatar')} disabled={busy}>Hapus avatar</button>
                 )}
                 <p className="field-hint">JPG, PNG, WEBP, GIF atau AVIF — maks {formatBytes(DEFAULT_MAX_BYTES.avatar)}.</p>
               </div>
@@ -308,11 +278,11 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
               <button type="submit" className="btn-filled" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</button>
             </form>
           </section>
-        </>
+        </div>
       )}
 
       {tab === 'media' && (
-        <>
+        <div role="tabpanel" id="settings-panel-media" aria-labelledby="settings-tab-media">
           <section className="card settings-card">
             <div className="settings-card-head">
               <h2 className="settings-card-title">Penyimpanan</h2>
@@ -335,32 +305,6 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
               <p className="muted">Menghitung penggunaan…</p>
             )}
 
-            <div className="migration-panel">
-              <div>
-                <h3 className="settings-subtitle">Migrasi media Cloudinary</h3>
-                <p className="field-hint">
-                  Pindahkan gambar lama ke Telegraph Cloud. URL lama tetap berfungsi, jadi konten lama tidak pernah rusak.
-                </p>
-              </div>
-              <div className="migration-actions">
-                <button type="button" className="btn-outlined small" onClick={() => runMigration(true)} disabled={migrating}>
-                  {migrating ? 'Memeriksa…' : 'Pratinjau'}
-                </button>
-                <button type="button" className="btn-filled small" onClick={() => runMigration(false)} disabled={migrating}>
-                  Mulai migrasi
-                </button>
-              </div>
-            </div>
-
-            {migrationPlan && (
-              <div className="migration-plan">
-                <span>{migrationPlan.profileAssets} aset profil</span>
-                <span>{migrationPlan.registryAssets} aset registry</span>
-                <span>{migrationPlan.postsWithInlineMedia} postingan dengan media inline</span>
-                <span>{migrationPlan.commentsWithInlineMedia || 0} komentar/balasan dengan media</span>
-                <strong>{migrationPlan.pendingCount || 0} total aset menunggu</strong>
-              </div>
-            )}
           </section>
 
           <section className="card settings-card">
@@ -399,10 +343,11 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
 
       {tab === 'privacy' && (
+        <div role="tabpanel" id="settings-panel-privacy" aria-labelledby="settings-tab-privacy">
         <section className="card settings-card">
           <h2 className="settings-card-title">Privasi & keamanan</h2>
           <p className="field-hint">
@@ -443,17 +388,23 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
             </button>
           </div>
         </section>
+        </div>
       )}
 
       {tab === 'appearance' && (
+        <div role="tabpanel" id="settings-panel-appearance" aria-labelledby="settings-tab-appearance">
         <section className="card settings-card">
           <h2 className="settings-card-title">Tampilan</h2>
 
-          <div className="setting-row">
+          <div className="setting-row column">
             <span className="setting-row-label">Tema</span>
-            <button type="button" className="btn-tonal" onClick={toggleTheme}>
-              {theme === 'dark' ? <><IconMoon size={16} /> Gelap</> : <><IconSun size={16} /> Terang</>}
-            </button>
+            <div className="theme-mode-row" role="radiogroup" aria-label="Tema">
+              {[{ id: 'light', label: 'Terang', Icon: IconSun }, { id: 'dark', label: 'Gelap', Icon: IconMoon }, { id: 'system', label: 'Sistem', Icon: IconSettings }].map(({ id, label, Icon }) => (
+                <button key={id} type="button" role="radio" aria-checked={themeMode === id} className={`chip ${themeMode === id ? 'active' : ''}`} onClick={() => setThemeMode(id)}>
+                  <Icon size={14} /> {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="setting-row column">
@@ -476,14 +427,16 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
             </div>
           </div>
 
-          <button type="button" className="btn-outlined" onClick={onOpenShortcuts} style={{ width: '100%' }}>
-            Pintasan keyboard
-          </button>
+          <div className="settings-links">
+            <button type="button" className="btn-outlined" onClick={onOpenPlayground}><IconPalette size={16}/> Playground tampilan</button>
+            <button type="button" className="btn-outlined" onClick={onOpenShortcuts}><IconKeyboard size={16}/> Pintasan keyboard</button>
+          </div>
         </section>
+        </div>
       )}
 
       {tab === 'account' && (
-        <>
+        <div role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account">
           <section className="card settings-card">
             <h2 className="settings-card-title">Akun</h2>
             <div className="setting-row">
@@ -505,22 +458,13 @@ export default function Settings({ theme, toggleTheme, accentIndex, setAccent, p
 
           <section className="card settings-card danger-card">
             <h2 className="settings-card-title danger">Zona berbahaya</h2>
-            <p className="field-hint">
-              {deleteConfirm
-                ? 'Menghapus akun bersifat permanen. Semua postingan, komentar dan media akan hilang.'
-                : 'Hapus akun Anda secara permanen beserta seluruh kontennya.'}
-            </p>
-            <button type="button" className="btn-outlined danger" onClick={handleDeleteAccount}>
-              <IconTrash size={16} /> {deleteConfirm ? 'Konfirmasi: hapus akun saya' : 'Hapus akun'}
-            </button>
-            {deleteConfirm && (
-              <button type="button" className="btn-text" onClick={() => setDeleteConfirm(false)}>
-                <IconClose size={14} /> Batal
-              </button>
-            )}
+            <p className="field-hint">Hapus akun Anda secara permanen beserta seluruh postingan, komentar, dan media.</p>
+            <button type="button" className="btn-outlined danger" onClick={() => setDeleteConfirm(true)}><IconTrash size={16}/> Hapus akun</button>
           </section>
-        </>
+        </div>
       )}
+      <ConfirmDialog open={deleteConfirm} onClose={() => setDeleteConfirm(false)} onConfirm={handleDeleteAccount} busy={deleting} title="Hapus akun permanen?" description="Semua postingan, komentar, dan media Anda akan hilang. Tindakan ini tidak bisa dibatalkan." confirmLabel="Hapus akun saya" danger/>
+      <ConfirmDialog open={Boolean(removeTarget)} onClose={() => setRemoveTarget(null)} onConfirm={async () => { const kind = removeTarget; setRemoveTarget(null); await removeImage(kind); }} busy={busy} title={removeTarget === 'avatar' ? 'Hapus avatar?' : 'Hapus banner?'} description="Gambar akan dihapus dari profil Anda. Anda bisa mengunggah yang baru kapan saja." confirmLabel="Hapus gambar" danger/>
     </div>
   );
 }

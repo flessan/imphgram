@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { IconBan, IconCheck, IconComment, IconFeather, IconFileText, IconHeart, IconKeyboard, IconLink, IconPalette, IconRocket, IconShield, IconSmartphone, IconVote } from '../components/Icons.jsx';
 import { Link } from 'react-router-dom';
-import anonLogo from '../assets/images/anon.svg';
+import BrandMark from '../components/BrandMark.jsx';
 
 export default function About() {
   const [activeTab, setActiveTab] = useState('features');
@@ -30,7 +31,7 @@ export default function About() {
           marginBottom: 20,
           boxShadow: 'var(--md-elevation-2)',
         }}>
-          <img src={anonLogo} alt="Anonimbuz Logo" style={{ width: 48, height: 48 }} />
+          <BrandMark size={48}/>
         </div>
         <h1 style={{
           fontSize: 28,
@@ -112,14 +113,14 @@ export default function About() {
         {activeTab === 'features' && (
           <div style={{ display: 'grid', gap: 12 }}>
             {[
-              { icon: '📝', title: 'Postingan Teks (2000 Karakter)', desc: 'Tulis dengan format Markdown lengkap - tebal, miring, kode, tautan, mentions, dan hashtags.' },
-              { icon: '🔗', title: 'Super Embed System', desc: 'Sematkan YouTube, Spotify, TikTok, Instagram, dan gambar langsung hanya dengan menempel tautan.' },
-              { icon: '🛡️', title: 'Mode Anonim', desc: 'Posting dengan nama samaran acak. Identitas aslimu tetap aman dan terjaga.' },
-              { icon: '📊', title: 'Poling & Reaksi Emoji', desc: 'Buat jajak pendapat hingga 4 pilihan. Berikan reaksi emoji pada postingan favorit.' },
-              { icon: '💬', title: 'Komentar Bersarang', desc: 'Diskusi interaktif dengan thread bersarang. Simpan ke bookmark untuk dibaca lagi.' },
-              { icon: '🎨', title: 'Tema Kustom Material 3', desc: '6 pilihan warna aksen, mode gelap/terang otomatis, dan desain yang ramah di semua device.' },
-              { icon: '📱', title: 'Native App Experience', desc: 'PWA dengan install prompt, haptic feedback, dan animasi fluida seperti aplikasi Android.' },
-              { icon: '🚫', title: 'Sistem Blokir & Moderasi', desc: 'Kontrol lini masa dengan blokir pengguna. Tim moderasi aktif menjaga keamanan komunitas.' },
+              { icon: <IconFileText size={18}/>, title: 'Postingan Teks (2000 Karakter)', desc: 'Tulis dengan format Markdown lengkap - tebal, miring, kode, tautan, mentions, dan hashtags.' },
+              { icon: <IconLink size={16}/>, title: 'Super Embed System', desc: 'Sematkan YouTube, Spotify, TikTok, Instagram, dan gambar langsung hanya dengan menempel tautan.' },
+              { icon: <IconShield size={20}/>, title: 'Mode Anonim', desc: 'Posting dengan nama samaran acak. Identitas aslimu tetap aman dan terjaga.' },
+              { icon: <IconVote size={16}/>, title: 'Poling & Reaksi Emoji', desc: 'Buat jajak pendapat hingga 4 pilihan. Berikan reaksi emoji pada postingan favorit.' },
+              { icon: <IconComment size={24}/>, title: 'Komentar Bersarang', desc: 'Diskusi interaktif dengan thread bersarang. Simpan ke bookmark untuk dibaca lagi.' },
+              { icon: <IconPalette size={18}/>, title: 'Tema Kustom Material 3', desc: '6 pilihan warna aksen, mode gelap/terang otomatis, dan desain yang ramah di semua device.' },
+              { icon: <IconSmartphone size={22}/>, title: 'Native App Experience', desc: 'PWA dengan install prompt, haptic feedback, dan animasi fluida seperti aplikasi Android.' },
+              { icon: <IconBan size={19}/>, title: 'Sistem Blokir & Moderasi', desc: 'Kontrol lini masa dengan blokir pengguna. Tim moderasi aktif menjaga keamanan komunitas.' },
             ].map((feature, i) => (
               <div key={i} style={{
                 display: 'flex',
@@ -167,7 +168,7 @@ export default function About() {
               border: '1px solid var(--md-outline-variant)',
             }}>
               <h3 style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
-                ✍️ Format Markdown
+                <IconFeather size={22}/> Format Markdown
               </h3>
               <div style={{
                 display: 'grid',
@@ -211,7 +212,7 @@ export default function About() {
               border: '1px solid var(--md-outline-variant)',
             }}>
               <h3 style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
-                🎵 Embed Media
+                <IconMusic size={17}/> Embed Media
               </h3>
               <p style={{ fontSize: 14, color: 'var(--md-on-surface-variant)', lineHeight: 1.6, margin: 0 }}>
                 Cukup salin dan tempel tautan URL lengkap ke dalam postingan. Sistem akan merender otomatis:
@@ -231,7 +232,7 @@ export default function About() {
               border: '1px solid var(--md-outline-variant)',
             }}>
               <h3 style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
-                ⌨️ Pintasan Keyboard
+                <IconKeyboard size={20}/> Pintasan Keyboard
               </h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, marginTop: 12 }}>
                 {[
@@ -276,7 +277,7 @@ export default function About() {
               border: '1px solid var(--md-outline-variant)',
             }}>
               <h3 style={{ marginBottom: 8, fontSize: 18, fontWeight: 600, color: 'var(--md-on-primary-container)' }}>
-                ☕ Dukung Pengembangan
+                <IconCoffee size={17}/> Dukung Pengembangan
               </h3>
               <p style={{ fontSize: 14, color: 'var(--md-on-surface-variant)', lineHeight: 1.6, marginBottom: 20 }}>
                 Anonimbuz dikembangkan secara independen. Setiap donasi sangat berarti untuk kelangsungan platform ini!
@@ -288,7 +289,7 @@ export default function About() {
                 className="btn-filled"
                 style={{ display: 'inline-flex', textDecoration: 'none' }}
               >
-                ❤️ Donasi via Tako.id
+                <IconHeart size={16}/> Donasi via Tako.id
               </a>
             </div>
 
@@ -298,7 +299,7 @@ export default function About() {
               borderRadius: 'var(--md-shape-lg)',
               border: '1px solid var(--md-outline-variant)',
             }}>
-              <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600 }}>🛠️ Teknologi</h3>
+              <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600 }}><IconFeather size={16}/> Teknologi</h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {['React 18', 'Vite', 'Hono.js', 'Prisma ORM', 'PostgreSQL (Neon)', 'Cloudflare Pages', 'Material Design 3'].map((tech, i) => (
                   <span key={i} className="chip selected" style={{ fontSize: 12 }}>{tech}</span>
@@ -315,7 +316,7 @@ export default function About() {
               {
                 version: 'v2.0.0',
                 date: 'Juli 2026',
-                title: '🎨 Redesign Total - Material Design 3',
+                title: <><IconPalette size={18}/> Redesign Total - Material Design 3</>,
                 changes: [
                   'UI/UX baru terinspirasi Material Design 3 (Android)',
                   'Sistem warna dinamis dengan 6 pilihan aksen',
@@ -330,7 +331,7 @@ export default function About() {
               {
                 version: 'v1.0.0',
                 date: 'Juni 2026',
-                title: '🚀 Rilis Stabilitas',
+                title: <><IconRocket size={22}/> Rilis Stabilitas</>,
                 changes: [
                   'Poling & reaksi emoji',
                   'Komentar bersarang (nested threads)',
@@ -375,7 +376,7 @@ export default function About() {
               borderRadius: 'var(--md-shape-lg)',
               border: '1px solid var(--md-outline-variant)',
             }}>
-              <h4 style={{ marginBottom: 12, fontSize: 15, fontWeight: 600 }}>🗺️ Roadmap</h4>
+              <h4 style={{ marginBottom: 12, fontSize: 15, fontWeight: 600 }}><IconCompass size={17}/> Roadmap</h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
                 {[
                   { done: true, text: 'Material Design 3 redesign' },
@@ -398,7 +399,7 @@ export default function About() {
                       color: item.done ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
                       flexShrink: 0,
                     }}>
-                      {item.done ? '✓' : '·'}
+                      {item.done ? <IconCheck size={13}/> : <IconMinus size={12}/>}
                     </span>
                     <span style={{ color: item.done ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)' }}>
                       {item.text}
@@ -420,7 +421,7 @@ export default function About() {
         padding: '16px 0',
         borderTop: '1px solid var(--md-outline-variant)',
       }}>
-        Anonimbuz v2.0 • Dibuat dengan 💜 untuk komunitas
+        Anonimbuz v2.0 • Dibuat dengan <IconHeart size={12}/> untuk komunitas
       </div>
     </div>
   );

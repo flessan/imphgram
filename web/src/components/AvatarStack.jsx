@@ -3,7 +3,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 export default function AvatarStack({ followers, totalCount, username }) {
-    // ✅ Defensive check
+    //  Defensive check
     if (!followers || !Array.isArray(followers) || followers.length === 0) {
         return null;
     }
@@ -15,7 +15,7 @@ export default function AvatarStack({ followers, totalCount, username }) {
         <div className="avatar-stack-container">
             <div className="avatar-stack">
                 {displayFollowers.map((follower, index) => {
-                    // ✅ Safe access untuk follower data
+                    //  Safe access untuk follower data
                     const safeFollower = follower || {};
                     const displayName = safeFollower.displayName || safeFollower.username || 'User';
 
@@ -34,7 +34,7 @@ export default function AvatarStack({ followers, totalCount, username }) {
                                     alt={safeFollower.username || 'user'}
                                     className="avatar-stack-img"
                                     onError={(e) => {
-                                        // ✅ Fallback jika gambar gagal load
+                                        //  Fallback jika gambar gagal load
                                         e.target.style.display = 'none';
                                         e.target.nextSibling && (e.target.nextSibling.style.display = 'flex');
                                     }}

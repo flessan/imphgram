@@ -32,3 +32,7 @@ Thumbs.db
 # Deployment
 .wrangler
 /documentation
+
+# Test artifacts
+test-results/
+playwright-report/

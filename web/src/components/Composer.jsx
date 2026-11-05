@@ -3,568 +3,146 @@ import { Turnstile } from '@marsidev/react-turnstile';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
-import {
-  ACCEPT_ATTRIBUTE, MAX_FILES_PER_POST, DEFAULT_MAX_BYTES,
-  insertImageMarkdown, extractImageUrls, isGifUrl,
-} from '../utils/media.js';
+import { ACCEPT_ATTRIBUTE, MAX_FILES_PER_POST, DEFAULT_MAX_BYTES, insertImageMarkdown, extractImageUrls, isGifUrl } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
 import useFormTimer from '../hooks/useFormTimer';
 import { getFingerprint } from '../utils/fingerprint';
+import Modal from './Modal.jsx';
+import { useSnackbar } from './Snackbar.jsx';
+import { IconClose, IconEdit, IconEye, IconFileText, IconFocus, IconLink, IconSave, IconVote, IconImage, IconBold, IconItalic, IconCode, IconSparkles, IconCreate, IconSend, IconLock, IconGlobe, IconCheck, IconAlert, IconTag, IconMinimize2 as IconMinimize, IconTrash } from './Icons.jsx';
 
-function ComposerAvatar({ user, size = 40 }) {
+function ComposerAvatar({ user, size = 36 }) {
   const initial = (user?.displayName || user?.username || '?').charAt(0).toUpperCase();
-  if (user?.avatarUrl) {
-    return <img className="avatar-img" src={user.avatarUrl} alt="" style={{ width: size, height: size }} />;
-  }
-  return <div className="avatar-placeholder" style={{ width: size, height: size, fontSize: size * 0.37 }}>{initial}</div>;
+  return user?.avatarUrl ? <img className="avatar-img" src={user.avatarUrl} alt="" style={{ width: size, height: size }}/> : <span className="avatar-placeholder" style={{ width: size, height: size, fontSize: size * .37 }}>{initial}</span>;
 }
-
-/* ---- CreatePostBar ---- */
 export function CreatePostBar() {
   const { user } = useAuth();
   if (!user) return null;
-  return (
-    <div className="create-post-bar" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
-      <ComposerAvatar user={user} size={40} />
-      <div className="create-post-bar-input">Apa yang ingin kamu tulis?</div>
-    </div>
-  );
+  return <div className="create-post-bar"><ComposerAvatar user={user} size={35}/><button type="button" className="create-post-bar-input" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>Apa yang ingin kamu tulis?</button><button type="button" className="create-post-bar-action" aria-label="Tulis postingan" title="Tulis postingan (N)" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}><IconCreate size={15}/></button></div>;
 }
 
-/* ---- ComposerModal ---- */
-export function ComposerModal({ isOpen, onClose, initialContent = '' }) {
+export function ComposerModal({ isOpen, onClose, initialContent = '', initialDraft = null }) {
   const { user } = useAuth();
+  const { showSnackbar } = useSnackbar();
   const textareaRef = useRef(null);
+  const mediaInputRef = useRef(null);
   const { getElapsedMs } = useFormTimer();
-  const DRAFT_KEY = useMemo(() => `anmbz_draft_${user?.id || 'guest'}`, [user?.id]);
-
+  const draftKey = useMemo(() => `anmbz_draft_${user?.id || 'guest'}`, [user?.id]);
   const [content, setContent] = useState('');
   const [tags, setTags] = useState([]);
   const [tagName, setTagName] = useState('');
   const [embedUrl, setEmbedUrl] = useState('');
-  const [detectedUrls, setDetectedUrls] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [autoTagging, setAutoTagging] = useState(false);
-  const mediaInputRef = useRef(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
-  const [focusMode, setFocusMode] = useState(false); // ⭐ Focus mode: fullscreen distraction-free
-
-  // Poll
+  const [focusMode, setFocusMode] = useState(false);
   const [showPollForm, setShowPollForm] = useState(false);
   const [pollOptions, setPollOptions] = useState(['', '']);
   const [pollDuration, setPollDuration] = useState('1');
+  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [discardConfirm, setDiscardConfirm] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('');
+  const disabled = busy || uploadingMedia || saving;
+  const images = extractImageUrls(content);
+  const detectedUrls = useMemo(() => [...new Set(content.match(/https?:\/\/[^\s]+/gi) || [])], [content]);
 
-  // Init on open
   useEffect(() => {
-    if (isOpen) {
-      if (initialContent) {
-        setContent(initialContent);
-      } else {
-        const saved = localStorage.getItem(DRAFT_KEY);
-        if (saved) {
-          try {
-            const draft = JSON.parse(saved);
-            if (draft.content) { setContent(draft.content); setHasDraft(true); }
-          } catch { /* ignore */ }
-        }
-      }
-      setTimeout(() => textareaRef.current?.focus(), 50);
+    if (!isOpen) return;
+    setErr(''); setSaveStatus(''); setDiscardConfirm(false); setTurnstileToken('');
+    if (initialDraft) {
+      setContent(initialDraft.content || initialContent); setTags(initialDraft.tags || []); setEmbedUrl(initialDraft.embedUrl || ''); setIsAnonymous(Boolean(initialDraft.isAnonymous)); setHasDraft(false);
+    } else if (initialContent) { setContent(initialContent); setHasDraft(false); }
+    else {
+      try { const draft = JSON.parse(localStorage.getItem(draftKey)); if (draft?.content) { setContent(draft.content); setTags(draft.tags || []); setEmbedUrl(draft.embedUrl || ''); setHasDraft(true); } } catch { /* Ignore an invalid local draft without discarding other data. */ }
     }
-  }, [isOpen, DRAFT_KEY, initialContent]);
-
-  // Auto-save draft
+  }, [isOpen, draftKey, initialContent, initialDraft]);
   useEffect(() => {
-    if (!isOpen || busy) return;
-    const timer = setTimeout(() => {
-      if (content.trim()) {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ content, savedAt: Date.now() }));
-      }
-    }, 800);
+    if (!isOpen || disabled || !content.trim() || initialDraft) return undefined;
+    setSaveStatus('Menyimpan draft…');
+    const timer = setTimeout(() => { try { localStorage.setItem(draftKey, JSON.stringify({ content, tags, embedUrl, savedAt: Date.now() })); setSaveStatus('Draft tersimpan di perangkat'); } catch { setSaveStatus('Draft tidak dapat disimpan di perangkat'); } }, 800);
     return () => clearTimeout(timer);
-  }, [content, isOpen, DRAFT_KEY, busy]);
+  }, [content, tags, embedUrl, isOpen, disabled, draftKey, initialDraft]);
+  useEffect(() => { if (detectedUrls.length && !embedUrl) setEmbedUrl(detectedUrls[0]); }, [detectedUrls, embedUrl]);
 
-  // Auto-detect URLs
-  useEffect(() => {
-    const urlRegex = /(https?:\/\/[^\s]+)/gi;
-    const matches = content.match(urlRegex) || [];
-    setDetectedUrls([...new Set(matches)]);
-    if (matches.length > 0 && !embedUrl) setEmbedUrl(matches[0]);
-  }, [content, embedUrl]);
-
-  function discardDraft() {
-    localStorage.removeItem(DRAFT_KEY);
-    setContent('');
-    setHasDraft(false);
-  }
-
-  if (!isOpen) return null;
-
-  // Save to server-side drafts
+  function requestClose() { if (disabled) return; if (content.trim() && !initialDraft) { setSaveStatus('Draft tersimpan di perangkat'); try { localStorage.setItem(draftKey, JSON.stringify({ content, tags, embedUrl, savedAt: Date.now() })); } catch {} } onClose(); }
+  function discardDraft() { localStorage.removeItem(draftKey); setContent(''); setTags([]); setEmbedUrl(''); setHasDraft(false); setDiscardConfirm(false); setSaveStatus(''); textareaRef.current?.focus(); }
   async function saveToServer() {
-    if (!content.trim()) return;
-    try {
-      await api.post('/drafts', { content, tags, embedUrl, mood: 'default' });
-      setHasDraft(false);
-      localStorage.removeItem(DRAFT_KEY);
-    } catch { /* silent */ }
+    if (!content.trim() || disabled) return;
+    setSaving(true); setErr('');
+    try { await api.post('/drafts', { content, tags, embedUrl, mood: 'default' }); localStorage.removeItem(draftKey); setHasDraft(false); setSaveStatus('Draft tersimpan ke akun'); showSnackbar('Draft tersimpan. Lanjutkan kapan saja.', { label: 'Lihat draft', onClick: () => { onClose(); window.location.assign('/drafts'); } }); }
+    catch (error) { setErr(error.response?.data?.error || 'Draft gagal disimpan. Tulisan Anda tetap ada di sini.'); }
+    finally { setSaving(false); }
   }
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!content.trim() || busy || uploadingMedia) return;
-    if (!turnstileToken) { setErr('Selesaikan verifikasi keamanan.'); return; }
-
-    setBusy(true);
-    setErr('');
-
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (!content.trim() || disabled) return;
+    if (!turnstileToken) { setErr('Selesaikan verifikasi keamanan sebelum mengirim.'); return; }
+    const cleanOptions = pollOptions.map((option) => option.trim()).filter(Boolean);
+    if (showPollForm && cleanOptions.length < 2) { setErr('Polling membutuhkan setidaknya dua pilihan.'); return; }
+    setBusy(true); setErr('');
     try {
-      let pollData = undefined;
-      const cleanOptions = pollOptions.filter(o => o.trim());
-      if (showPollForm && cleanOptions.length >= 2) {
-        pollData = { options: cleanOptions, durationDays: parseInt(pollDuration) };
-      }
-
-      const elapsed = getElapsedMs();
-      const deviceId = await getFingerprint();
-
-      const res = await api.post('/posts', {
-        content: content.trim(),
-        embedUrl: embedUrl || undefined,
-        tags,
-        turnstileToken,
-        poll: pollData,
-        _ft: elapsed,
-        _did: deviceId
-      });
-
-      window.dispatchEvent(new CustomEvent('new-post-created', { detail: res.data.post }));
-
-      // Reset
-      setContent(''); setTags([]); setTagName(''); setEmbedUrl('');
-      setDetectedUrls([]); setTurnstileToken('');
-      setShowPollForm(false); setPollOptions(['', '']); setPollDuration('1');
-      setPreviewMode(false); setHasDraft(false); setFocusMode(false);
-      localStorage.removeItem(DRAFT_KEY);
-      onClose();
-    } catch (error) {
-      setErr(error.response?.data?.error || 'Gagal membuat postingan');
-    } finally {
-      setBusy(false);
-    }
+      const response = await api.post('/posts', { content: content.trim(), embedUrl: embedUrl || undefined, tags, isAnonymous, turnstileToken, poll: showPollForm ? { options: cleanOptions, durationDays: Number(pollDuration) } : undefined, _ft: getElapsedMs(), _did: await getFingerprint() });
+      if (initialDraft?.id) await api.delete(`/drafts/${initialDraft.id}`).catch(() => {});
+      window.dispatchEvent(new CustomEvent('new-post-created', { detail: response.data.post }));
+      localStorage.removeItem(draftKey); setContent(''); setTags([]); setEmbedUrl(''); setTurnstileToken(''); setShowPollForm(false); setPollOptions(['', '']); setFocusMode(false); setHasDraft(false); setIsAnonymous(false);
+      showSnackbar(isAnonymous ? 'Cerita anonim berhasil dibagikan.' : 'Postingan berhasil dibagikan.'); onClose();
+    } catch (error) { setErr(error.response?.data?.error || 'Postingan gagal dikirim. Tulisan Anda tetap aman.'); }
+    finally { setBusy(false); }
   }
-
   function insertText(before, after = '') {
-    const ta = textareaRef.current;
-    if (!ta) return;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const selected = content.substring(start, end);
-    const newText = content.substring(0, start) + before + selected + after + content.substring(end);
-    setContent(newText);
-    setTimeout(() => {
-      ta.focus();
-      ta.setSelectionRange(start + before.length, start + before.length + selected.length);
-    }, 0);
+    const textarea = textareaRef.current; if (!textarea) return;
+    const start = textarea.selectionStart; const end = textarea.selectionEnd; const selected = content.slice(start, end);
+    setContent(content.slice(0, start) + before + selected + after + content.slice(end));
+    setTimeout(() => { textarea.focus(); textarea.setSelectionRange(start + before.length, start + before.length + selected.length); }, 0);
   }
-
   async function uploadFiles(files) {
-    const list = Array.from(files || []).filter(Boolean);
-    if (!list.length || uploadingMedia) return;
-
-    if (list.length > MAX_FILES_PER_POST) {
-      setErr(`Maksimal ${MAX_FILES_PER_POST} gambar dalam satu postingan.`);
-      return;
-    }
-
-    setUploadingMedia(true);
-    setUploadProgress(0);
-    setErr('');
+    const list = Array.from(files || []).filter(Boolean); if (!list.length || uploadingMedia) return;
+    if (list.length + images.length > MAX_FILES_PER_POST) { setErr(`Maksimal ${MAX_FILES_PER_POST} gambar per postingan.`); return; }
+    setUploadingMedia(true); setUploadProgress(0); setErr('');
     try {
       for (const file of list) {
-        if (!file.type?.startsWith('image/')) {
-          throw new Error(`${file.name}: hanya berkas gambar yang didukung.`);
-        }
-        if (file.size > DEFAULT_MAX_BYTES.media) {
-          throw new Error(`${file.name}: ukuran maksimal ${formatBytes(DEFAULT_MAX_BYTES.media)}.`);
-        }
-
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('kind', 'media');
-        const response = await api.post('/media/upload', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-          timeout: 90000,
-          onUploadProgress: (event) => {
-            if (event.total) setUploadProgress(Math.round((event.loaded / event.total) * 100));
-          },
-        });
-        const mediaUrl = response.data?.media?.url;
-        if (!mediaUrl) throw new Error('Telegraph Cloud tidak mengembalikan URL media.');
-
-        const alt = (file.name || (isGifUrl(mediaUrl) ? 'gif' : 'gambar')).replace(/[\[\]\\]/g, '').slice(0, 80);
-        const markdown = insertImageMarkdown('', mediaUrl, alt);
-        setContent((current) => (current.trim() ? `${current.trimEnd()}\n\n${markdown}` : markdown));
+        if (!file.type?.startsWith('image/')) throw new Error(`${file.name}: hanya berkas gambar yang didukung.`);
+        if (file.size > DEFAULT_MAX_BYTES.media) throw new Error(`${file.name}: maksimal ${formatBytes(DEFAULT_MAX_BYTES.media)}.`);
+        const form = new FormData(); form.append('file', file); form.append('kind', 'media');
+        const response = await api.post('/media/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 90000, onUploadProgress: (event) => { if (event.total) setUploadProgress(Math.round(event.loaded / event.total * 100)); } });
+        const url = response.data?.media?.url; if (!url) throw new Error('Telegraph Cloud tidak mengembalikan URL media.');
+        const alt = (file.name || 'gambar').replace(/[\[\]\\]/g, '').slice(0, 80);
+        setContent((current) => insertImageMarkdown(current, url, alt));
       }
-      setPreviewMode(false);
-    } catch (error) {
-      setErr(error.response?.data?.error || error.message || 'Gagal mengunggah media.');
-    } finally {
-      setUploadingMedia(false);
-      setUploadProgress(0);
-    }
+      setPreviewMode(false); showSnackbar(`${list.length} gambar terunggah ke Telegraph Cloud.`);
+    } catch (error) { setErr(error.response?.data?.error || error.message || 'Gagal mengunggah media.'); }
+    finally { setUploadingMedia(false); setUploadProgress(0); }
   }
-
-  async function handleMediaFiles(event) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = '';
-    await uploadFiles(files);
-  }
-
-  function handleDrop(event) {
-    event.preventDefault();
-    setDragActive(false);
-    const files = Array.from(event.dataTransfer?.files || []);
-    if (files.length) uploadFiles(files);
-  }
-
-  function removeMedia(url) {
-    setContent((current) => current.replace(new RegExp(`!\\[[^\\]]*\\]\\(${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`, 'g'), '').replace(/\n{3,}/g, '\n\n').trim());
-  }
-
-  /**
-   * Suggest tags from the draft text via /tags/popular + a naive keyword match,
-   * so members do not have to type tags by hand every time.
-   */
+  function removeMedia(url) { setContent((current) => current.replace(new RegExp(`!\\[[^\\]]*\\]\\(${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`, 'g'), '').replace(/\n{3,}/g, '\n\n').trim()); }
   async function suggestTags() {
-    if (!content.trim() || autoTagging) return;
-    setAutoTagging(true);
-    try {
-      const response = await api.get('/tags/popular');
-      const popular = response.data.tags || [];
-      const words = new Set(content.toLowerCase().match(/[a-z]{4,}/g) || []);
-      const suggestions = popular
-        .filter((tag) => !tags.some((existing) => existing.name.toLowerCase() === tag.name.toLowerCase()))
-        .filter((tag) => words.has(String(tag.slug || tag.name).toLowerCase()) || words.has(String(tag.name).toLowerCase()))
-        .slice(0, 3)
-        .map((tag) => ({ name: tag.name, category: tag.category || 'general' }));
-      if (suggestions.length === 0) {
-        setErr('Belum ada tag yang cocok dengan teks Anda.');
-      } else {
-        setTags((current) => [...current, ...suggestions]);
-        setErr('');
-      }
-    } catch {
-      setErr('Gagal memuat saran tag.');
-    } finally {
-      setAutoTagging(false);
-    }
+    if (!content.trim() || autoTagging) return; setAutoTagging(true); setErr('');
+    try { const response = await api.get('/tags/popular'); const words = new Set(content.toLowerCase().match(/[a-z]{4,}/g) || []); const suggestions = (response.data.tags || []).filter((tag) => !tags.some((existing) => existing.name.toLowerCase() === tag.name.toLowerCase()) && (words.has(String(tag.slug || tag.name).toLowerCase()) || words.has(tag.name.toLowerCase()))).slice(0, 3).map((tag) => ({ name: tag.name, category: tag.category || 'general' })); if (!suggestions.length) setErr('Belum ada tag populer yang cocok. Anda bisa menambah tag sendiri.'); else setTags((current) => [...current, ...suggestions]); }
+    catch { setErr('Saran tag belum bisa dimuat.'); } finally { setAutoTagging(false); }
   }
+  function addTag(event) { event.preventDefault(); const name = tagName.trim().replace(/^#/, ''); if (!name) return; if (tags.some((tag) => tag.name.toLowerCase() === name.toLowerCase())) { setErr('Tag sudah ditambahkan.'); return; } if (tags.length >= 5) { setErr('Maksimal lima tag per postingan.'); return; } setTags([...tags, { name, category: 'general' }]); setTagName(''); setErr(''); }
 
-  function handleAddTag(e) {
-    e.preventDefault();
-    if (!tagName.trim()) return;
-    const newTag = { name: tagName.trim(), category: 'general' };
-    if (tags.some(t => t.name.toLowerCase() === newTag.name.toLowerCase())) {
-      setErr('Tag sudah ada'); return;
-    }
-    setTags([...tags, newTag]);
-    setTagName('');
-    setErr('');
-  }
-
-  function handlePollChange(idx, val) {
-    const updated = [...pollOptions];
-    updated[idx] = val;
-    setPollOptions(updated);
-  }
-
-  return (
-    <div className="fullscreen-modal" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
-        <div className="modal-header">
-          <button className="modal-close-btn" onClick={onClose} disabled={busy}>Batal</button>
-          <span className="modal-header-title">Tulis Postingan</span>
-          {uploadingMedia && <span className="composer-upload-status">Mengunggah ke Telegraph Cloud…</span>}
-          <button className="modal-submit-btn" onClick={handleSubmit} disabled={!content.trim() || busy || uploadingMedia || !turnstileToken}>
-            {busy ? '...' : 'Kirim'}
-          </button>
-        </div>
-
-        <div className="modal-body">
-          {/* User info */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <ComposerAvatar user={user} size={40} />
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 15 }}>{user?.displayName || user?.username}</div>
-              <div style={{ fontSize: 13, color: 'var(--md-on-surface-variant)' }}>@{user?.username}</div>
-            </div>
-          </div>
-
-          {/* Draft banner */}
-          {hasDraft && (
-            <div className="draft-restored-banner">
-              📝 Draft tersimpan
-              <button type="button" className="draft-discard-btn" onClick={discardDraft}>Buang</button>
-            </div>
-          )}
-
-          {/* Rich text toolbar */}
-          {!focusMode && (
-          <div className="composer-toolbar">
-            <button type="button" className={`composer-toolbar-btn ${!previewMode ? 'active-tab' : ''}`}
-              onClick={() => setPreviewMode(false)}>✏️ Tulis</button>
-            <button type="button" className={`composer-toolbar-btn ${previewMode ? 'active-tab' : ''}`}
-              onClick={() => setPreviewMode(true)} disabled={!content.trim()}>👁 Pratinjau</button>
-            <div className="composer-toolbar-divider" />
-            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('**', '**')}
-              style={{ fontWeight: 'bold' }} disabled={previewMode}>B</button>
-            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('*', '*')}
-              style={{ fontStyle: 'italic' }} disabled={previewMode}>I</button>
-            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('`', '`')}
-              style={{ fontFamily: 'monospace' }} disabled={previewMode}>&lt;/&gt;</button>
-            <button type="button" className="composer-toolbar-btn" onClick={() => insertText('[', '](url)')}
-              disabled={previewMode}>🔗</button>
-            <div className="composer-toolbar-divider" />
-            <input
-              ref={mediaInputRef}
-              type="file"
-              accept={ACCEPT_ATTRIBUTE}
-              multiple
-              onChange={handleMediaFiles}
-              style={{ display: 'none' }}
-              aria-label="Pilih gambar"
-            />
-            <button
-              type="button"
-              className={`composer-toolbar-btn ${uploadingMedia ? 'uploading' : ''}`}
-              onClick={() => mediaInputRef.current?.click()}
-              style={{ color: 'var(--md-primary)' }}
-              disabled={previewMode || busy || uploadingMedia}
-            >
-              {uploadingMedia ? `Mengunggah ${uploadProgress}%` : 'Foto / GIF'}
-            </button>
-            <div className="composer-toolbar-divider" />
-            <button type="button" className="composer-toolbar-btn"
-              onClick={() => setShowPollForm(!showPollForm)}
-              style={showPollForm ? { background: 'var(--md-primary-container)', color: 'var(--md-on-primary-container)' } : {}}
-              disabled={previewMode}>📊 Poll</button>
-            <div className="composer-toolbar-divider" />
-            <button type="button" className="composer-toolbar-btn"
-              onClick={() => setFocusMode(!focusMode)}
-              title="Mode Fokus — layar penuh tanpa distraksi">🧘 {focusMode ? 'Keluar Fokus' : 'Fokus'}</button>
-            <button type="button" className="composer-toolbar-btn"
-              onClick={saveToServer} disabled={!content.trim()}
-              title="Simpan ke draft server">💾 Simpan Draft</button>
-          </div>
-          )}
-
-          {/* Media preview strip */}
-          {extractImageUrls(content).length > 0 && (
-            <div className="composer-media-strip" aria-label="Media yang dilampirkan">
-              {extractImageUrls(content).map((image) => (
-                <div key={image.url} className={`composer-media-item ${isGifUrl(image.url) ? 'is-gif' : ''}`}>
-                  <img src={image.url} alt={image.alt || 'Lampiran'} loading="lazy" />
-                  <button
-                    type="button"
-                    className="composer-media-remove"
-                    onClick={() => removeMedia(image.url)}
-                    aria-label={`Hapus lampiran ${image.alt || image.url}`}
-                    title="Hapus lampiran"
-                  >
-                    ×
-                  </button>
-                  {isGifUrl(image.url) && <span className="composer-media-gif">GIF</span>}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {uploadingMedia && (
-            <div className="upload-progress" role="status" aria-live="polite">
-              <div className="upload-progress-bar" style={{ width: `${uploadProgress}%` }} />
-              <span>{uploadProgress}%</span>
-            </div>
-          )}
-
-          {/* Content */}
-          {previewMode ? (
-            <div className="composer-preview post-content"
-              dangerouslySetInnerHTML={{ __html: parsePostContent(content) }} />
-          ) : (
-            <div
-              className={`composer-dropzone ${dragActive ? 'is-dragging' : ''}`}
-              onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={handleDrop}
-            >
-              <textarea ref={textareaRef} className="modal-textarea"
-                placeholder="Tulis sesuatu yang bermakna... (seret gambar ke sini untuk mengunggah)"
-                value={content} onChange={e => setContent(e.target.value)}
-                maxLength={2000} disabled={busy}
-                onPaste={(event) => {
-                  const items = Array.from(event.clipboardData?.items || []);
-                  const images = items.filter((item) => item.type.startsWith('image/')).map((item) => item.getAsFile()).filter(Boolean);
-                  if (images.length) { event.preventDefault(); uploadFiles(images); }
-                }}
-                style={{ minHeight: 150 }} />
-              {dragActive && <div className="composer-dropzone-hint">Lepaskan gambar untuk mengunggah</div>}
-            </div>
-          )}
-
-          {/* Character counter */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              {showPollForm && <span style={{ fontSize: 12, color: 'var(--md-primary)', fontWeight: 600 }}>Poll aktif</span>}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <svg width="20" height="20" style={{ transform: 'rotate(-90deg)' }}>
-                <circle cx="10" cy="10" r="8" fill="none" stroke="var(--md-outline-variant)" strokeWidth="2" />
-                <circle cx="10" cy="10" r="8" fill="none"
-                  stroke={content.length >= 2000 ? 'var(--md-error)' : content.length >= 1900 ? '#fbbf24' : 'var(--md-primary)'}
-                  strokeWidth="2"
-                  strokeDasharray={2 * Math.PI * 8}
-                  strokeDashoffset={2 * Math.PI * 8 - (Math.min(content.length, 2000) / 2000) * (2 * Math.PI * 8)}
-                  style={{ transition: 'stroke-dashoffset 0.1s ease' }} />
-              </svg>
-              <span style={{
-                fontSize: 12,
-                color: content.length >= 2000 ? 'var(--md-error)' : content.length >= 1900 ? '#fbbf24' : 'var(--md-on-surface-variant)',
-                fontWeight: content.length >= 1900 ? 600 : 400
-              }}>{content.length}/2000</span>
-            </div>
-          </div>
-
-          {/* Poll form */}
-          {showPollForm && (
-            <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--md-outline-variant)', background: 'var(--md-surface-container)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontWeight: 600, fontSize: 13 }}>Polling</span>
-                <button type="button" onClick={() => { setShowPollForm(false); setPollOptions(['', '']); }}
-                  style={{ background: 'none', border: 'none', color: 'var(--md-error)', cursor: 'pointer', fontSize: 12 }}>Hapus</button>
-              </div>
-              {pollOptions.map((opt, idx) => (
-                <div key={idx} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                  <input type="text" placeholder={`Pilihan ${idx + 1}`} value={opt}
-                    onChange={e => handlePollChange(idx, e.target.value)} maxLength={80} disabled={busy}
-                    style={{ flex: 1, padding: '8px', fontSize: 13 }} />
-                  {pollOptions.length > 2 && (
-                    <button type="button" onClick={() => setPollOptions(pollOptions.filter((_, i) => i !== idx))}
-                      style={{ background: 'none', border: 'none', color: 'var(--md-on-surface-variant)', fontSize: 18 }}>×</button>
-                  )}
-                </div>
-              ))}
-              {pollOptions.length < 4 && (
-                <button type="button" onClick={() => setPollOptions([...pollOptions, ''])}
-                  style={{ background: 'none', border: 'none', color: 'var(--md-primary)', fontSize: 12, fontWeight: 600 }}>+ Tambah</button>
-              )}
-              <div style={{ marginTop: 8 }}>
-                <span style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>Durasi: </span>
-                <select value={pollDuration} onChange={e => setPollDuration(e.target.value)}
-                  style={{ padding: '4px 8px', fontSize: 12 }} disabled={busy}>
-                  <option value="1">1 Hari</option>
-                  <option value="3">3 Hari</option>
-                  <option value="7">7 Hari</option>
-                </select>
-              </div>
-            </div>
-          )}
-
-          {/* Detected URLs */}
-          {detectedUrls.length > 0 && (
-            <div>
-              {detectedUrls.map((url, i) => (
-                <div key={i} style={{ padding: 8, background: 'var(--md-surface-container)', borderRadius: 8, marginBottom: 4 }}>
-                  <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>Link {i + 1}:</div>
-                  <div style={{ fontSize: 13, wordBreak: 'break-all', color: 'var(--md-primary)' }}>{url}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Tags */}
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Tag ({tags.length})</div>
-            {tags.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                {tags.map(tag => (
-                  <span key={tag.name} style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 4,
-                    padding: '4px 10px', background: 'var(--md-primary)', color: 'white',
-                    borderRadius: 'var(--md-shape-corner-full)', fontSize: 12
-                  }}>
-                    {tag.name}
-                    <button type="button" onClick={() => setTags(tags.filter(t => t.name !== tag.name))}
-                      style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: 0, fontSize: 14 }}>×</button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input type="text" placeholder="Nama tag" value={tagName}
-                onChange={e => setTagName(e.target.value)} disabled={busy}
-                style={{ flex: 1, padding: '8px' }} />
-              <button type="button" onClick={handleAddTag} disabled={busy || !tagName.trim()}
-                className="btn-filled" style={{ padding: '8px 16px' }}>Tambah</button>
-              <button type="button" onClick={suggestTags} disabled={busy || autoTagging || !content.trim()}
-                className="btn-tonal" style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}
-                title="Sarankan tag dari teks Anda">{autoTagging ? '…' : 'Saran'}</button>
-            </div>
-          </div>
-
-          {/* Turnstile */}
-          <div>
-            <Turnstile
-              siteKey="0x4AAAAAADptq3u1zNIT7v01"
-              onSuccess={token => setTurnstileToken(token)}
-              onExpire={() => setTurnstileToken('')}
-              onError={() => setErr('Gagal memuat verifikasi keamanan.')}
-            />
-          </div>
-
-          {err && (
-            <div style={{ padding: 8, background: 'var(--md-error-container)', color: 'var(--md-on-error-container)', borderRadius: 6, fontSize: 14 }}>
-              {err}
-            </div>
-          )}
-        </div>
-      </div>
-
-
-      {/* ⭐ Focus Mode — distraction-free fullscreen writing */}
-      {focusMode && (
-        <div className="composer-focus-overlay" onClick={e => { if (e.target === e.currentTarget) setFocusMode(false); }}>
-          <div className="composer-focus-wrapper" onClick={e => e.stopPropagation()}>
-            <textarea
-              ref={textareaRef}
-              className="composer-focus-textarea"
-              placeholder="Tulis tanpa distraksi..."
-              value={content}
-              onChange={e => setContent(e.target.value)}
-              maxLength={2000}
-              autoFocus
-            />
-            <div className="composer-focus-footer">
-              <button className="btn-text" onClick={() => setFocusMode(false)}>
-                ✕ Keluar Fokus
-              </button>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ color: content.length >= 1900 ? '#fbbf24' : 'inherit' }}>
-                  {content.length}/2000 kata
-                </span>
-                <button className="btn-tonal" onClick={saveToServer} disabled={!content.trim()}>
-                  💾 Simpan
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <Modal open={isOpen} onClose={requestClose} busy={disabled} title={focusMode ? 'Ruang fokus' : 'Tulis postingan'} description={focusMode ? 'Hanya Anda dan kata-kata berikutnya.' : 'Ide kecil pun layak mendapat ruang.'} className={`composer-modal ${focusMode ? 'is-focused' : ''}`} footer={<><span className="modal-footer-note">{uploadingMedia ? `Mengunggah ${uploadProgress}%` : saveStatus || 'Draft otomatis tersimpan di perangkat.'}</span><button type="button" className="btn-tonal" onClick={saveToServer} disabled={!content.trim() || disabled}>{saving ? <span className="spinner"/> : <IconSave size={14}/>}Simpan draft</button><button type="submit" form="composer-form" className="btn-filled" disabled={!content.trim() || disabled || !turnstileToken}>{busy ? <span className="spinner"/> : <IconSend size={14}/>} {busy ? 'Mengirim…' : 'Bagikan'}</button></>}>
+    <form id="composer-form" className="modal-body" onSubmit={handleSubmit}>
+      <div className="composer-author"><ComposerAvatar user={user}/><div><strong>{isAnonymous ? 'Penulis anonim' : user?.displayName || user?.username}</strong><small>{isAnonymous ? 'Identitas akun tidak ditampilkan' : `@${user?.username}`}</small></div><button type="button" className={`btn-text small ${isAnonymous ? 'is-active' : ''}`} style={{ marginLeft: 'auto' }} onClick={() => setIsAnonymous((value) => !value)} aria-pressed={isAnonymous}>{isAnonymous ? <IconLock size={13}/> : <IconGlobe size={13}/>} {isAnonymous ? 'Anonim' : 'Publik'}</button></div>
+      {hasDraft && <div className="draft-restored-banner"><IconFileText size={14}/>Draft terakhir dipulihkan<button type="button" className="draft-discard-btn" onClick={() => setDiscardConfirm(true)}>Buang draft</button></div>}
+      {!focusMode && <div className="composer-toolbar" role="toolbar" aria-label="Format tulisan"><button type="button" className={`composer-toolbar-btn ${!previewMode ? 'active-tab' : ''}`} onClick={() => setPreviewMode(false)} aria-pressed={!previewMode}><IconEdit size={14}/>Tulis</button><button type="button" className={`composer-toolbar-btn ${previewMode ? 'active-tab' : ''}`} onClick={() => setPreviewMode(true)} disabled={!content.trim()} aria-pressed={previewMode}><IconEye size={14}/>Pratinjau</button><span className="composer-toolbar-divider"/><button type="button" className="composer-toolbar-btn" onClick={() => insertText('**', '**')} disabled={previewMode} aria-label="Tebal" title="Tebal"><IconBold size={13}/></button><button type="button" className="composer-toolbar-btn" onClick={() => insertText('*', '*')} disabled={previewMode} aria-label="Miring" title="Miring"><IconItalic size={13}/></button><button type="button" className="composer-toolbar-btn" onClick={() => insertText('`', '`')} disabled={previewMode} aria-label="Kode inline" title="Kode inline"><IconCode size={13}/></button><button type="button" className="composer-toolbar-btn" onClick={() => insertText('[', '](url)')} disabled={previewMode} aria-label="Sisipkan tautan" title="Sisipkan tautan"><IconLink size={14}/></button><span className="composer-toolbar-divider"/><button type="button" className="composer-toolbar-btn" onClick={() => mediaInputRef.current?.click()} disabled={previewMode || disabled}><IconImage size={14}/>Foto / GIF</button><button type="button" className={`composer-toolbar-btn ${showPollForm ? 'active-tab' : ''}`} onClick={() => setShowPollForm((value) => !value)} disabled={previewMode} aria-expanded={showPollForm}><IconVote size={14}/>Polling</button><button type="button" className="composer-toolbar-btn" onClick={() => { setFocusMode(true); setPreviewMode(false); setTimeout(() => textareaRef.current?.focus(), 30); }} aria-label={focusMode ? 'Keluar mode fokus' : 'Mode fokus'} title="Mode fokus"><IconFocus size={14}/></button></div>}
+      {focusMode && <button type="button" className="btn-text small" onClick={() => setFocusMode(false)}><IconMinimize size={14}/>Keluar mode fokus</button>}
+      <input ref={mediaInputRef} type="file" accept={ACCEPT_ATTRIBUTE} multiple onChange={(event) => { const files = [...event.target.files]; event.target.value = ''; uploadFiles(files); }} hidden aria-label="Pilih gambar"/>
+      {images.length > 0 && <div className="composer-media-strip" aria-label="Media yang dilampirkan">{images.map((image) => <div key={image.url} className="composer-media-item"><img src={image.url} alt={image.alt || 'Lampiran'}/><button type="button" className="composer-media-remove" onClick={() => removeMedia(image.url)} disabled={disabled} aria-label={`Hapus lampiran ${image.alt || image.url}`} title="Hapus lampiran"><IconClose size={12}/></button>{isGifUrl(image.url) && <span className="composer-media-gif">GIF</span>}</div>)}</div>}
+      {uploadingMedia && <div className="upload-progress" role="progressbar" aria-label="Progres unggah" aria-valuenow={uploadProgress} aria-valuemin={0} aria-valuemax={100}><div className="upload-progress-bar" style={{ width: `${uploadProgress}%` }}/><span>{uploadProgress}%</span></div>}
+      {previewMode ? <div className="composer-preview post-content" dangerouslySetInnerHTML={{ __html: parsePostContent(content) }}/> : <div className={`composer-dropzone ${dragActive ? 'is-dragging' : ''}`} onDragOver={(event) => { event.preventDefault(); setDragActive(true); }} onDragLeave={() => setDragActive(false)} onDrop={(event) => { event.preventDefault(); setDragActive(false); uploadFiles(event.dataTransfer.files); }}><textarea ref={textareaRef} data-autofocus className="modal-textarea" aria-label="Isi postingan" placeholder="Tulis sesuatu yang bermakna… atau seret gambar ke sini." value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} disabled={busy} onPaste={(event) => { const files = [...(event.clipboardData?.items || [])].filter((item) => item.type.startsWith('image/')).map((item) => item.getAsFile()).filter(Boolean); if (files.length) { event.preventDefault(); uploadFiles(files); } }}/>{dragActive && <div className="composer-dropzone-hint">Lepaskan gambar untuk mengunggah</div>}</div>}
+      <div className="composer-meta"><span><IconImage size={11}/> Maks. 4 gambar · 5 MiB per berkas</span><span className={`composer-counter ${content.length >= 1900 ? 'is-near-limit' : ''}`} aria-live="polite">{content.length}/2000</span></div>
+      {showPollForm && <section className="composer-section"><div className="composer-section-head"><span><IconVote size={14}/> Polling</span><button type="button" className="btn-text small" onClick={() => { setShowPollForm(false); setPollOptions(['', '']); }}>Hapus polling</button></div>{pollOptions.map((option, index) => <div className="composer-section-row" key={index}><input aria-label={`Pilihan ${index + 1}`} placeholder={`Pilihan ${index + 1}`} value={option} onChange={(event) => setPollOptions(pollOptions.map((value, i) => i === index ? event.target.value : value))} maxLength={80} disabled={busy}/>{pollOptions.length > 2 && <button type="button" className="icon-button" aria-label={`Hapus pilihan ${index + 1}`} onClick={() => setPollOptions(pollOptions.filter((_, i) => i !== index))}><IconClose size={13}/></button>}</div>)}{pollOptions.length < 4 && <button type="button" className="btn-text small" onClick={() => setPollOptions([...pollOptions, ''])}><IconCreate size={12}/>Tambah pilihan</button>}<div className="field" style={{ marginTop: 12, marginBottom: 0 }}><label htmlFor="poll-duration">Durasi polling</label><select id="poll-duration" value={pollDuration} onChange={(event) => setPollDuration(event.target.value)} disabled={busy}><option value="1">1 hari</option><option value="3">3 hari</option><option value="7">7 hari</option></select></div></section>}
+      {!focusMode && <><section className="composer-section"><div className="composer-section-head"><span><IconTag size={13}/> Tag ({tags.length}/5)</span><button type="button" className="btn-text small" onClick={suggestTags} disabled={disabled || autoTagging || !content.trim()}><IconSparkles size={12}/>{autoTagging ? 'Mencari…' : 'Sarankan tag'}</button></div>{tags.length > 0 && <div className="composer-tags">{tags.map((tag) => <span className="composer-tag" key={tag.name}>#{tag.name}<button type="button" onClick={() => setTags(tags.filter((item) => item.name !== tag.name))} disabled={disabled} aria-label={`Hapus tag ${tag.name}`}><IconClose size={11}/></button></span>)}</div>}<div className="composer-section-row"><input aria-label="Nama tag" placeholder="Tambahkan topik…" value={tagName} onChange={(event) => setTagName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') addTag(event); }} disabled={busy || tags.length >= 5}/><button type="button" className="btn-tonal small" onClick={addTag} disabled={busy || !tagName.trim() || tags.length >= 5}>Tambah</button></div></section>{detectedUrls.length > 0 && <div aria-label="Tautan terdeteksi">{detectedUrls.map((url, index) => <div className="composer-detected-url" key={url}><IconLink size={12}/><span>{url}</span></div>)}</div>}<div className="composer-verification"><Turnstile siteKey="0x4AAAAAADptq3u1zNIT7v01" onSuccess={setTurnstileToken} onExpire={() => setTurnstileToken('')} onError={() => setErr('Verifikasi keamanan belum bisa dimuat. Periksa koneksi atau blokir pelacak, lalu coba lagi.')}/><small>Verifikasi singkat untuk menjaga komunitas tetap aman.</small></div></>}
+      {err && <div className="inline-alert error" role="alert" style={{ marginBottom: 0 }}><IconAlert size={16}/>{err}</div>}
+    </form>
+    <Modal open={discardConfirm} onClose={() => setDiscardConfirm(false)} title="Buang draft ini?" description="Tulisan yang belum dibagikan akan dihapus dari perangkat ini." className="confirmation-modal" footer={<><button className="btn-text" onClick={() => setDiscardConfirm(false)}>Batal</button><button className="btn-danger" onClick={discardDraft}><IconTrash size={14}/>Buang draft</button></>}><div className="modal-body"><p className="field-hint">Postingan yang sudah dibagikan tidak terpengaruh.</p></div></Modal>
+  </Modal>;
 }

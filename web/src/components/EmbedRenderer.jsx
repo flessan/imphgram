@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { IconLink } from './Icons.jsx';
 import { getEmbedUrl, isDirectImage, isDirectVideo } from '../utils/embedParser.js';
 import api from '../api';
 
@@ -150,7 +151,7 @@ function RichLinkPreview({ url }) {
                 {metadata.description && (
                     <span className="embed-link-description">{metadata.description}</span>
                 )}
-                <span className="embed-link-domain">🔗 {metadata.domain}</span>
+                <span className="embed-link-domain"><IconLink size={16}/> {metadata.domain}</span>
             </div>
         </a>
     );
