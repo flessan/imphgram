@@ -67,6 +67,25 @@ export function parseEmbeds(content) {
 }
 
 /**
+ * Pick one preview URL for a post without repeating registered attachments.
+ * Explicit post embeds take priority, followed by links in the post body.
+ */
+export function getPostEmbed({ content = '', embedUrl = '', media = [] } = {}) {
+    const attachedUrls = new Set((media || []).map((item) => item?.url).filter(Boolean));
+    const candidates = [
+        ...(embedUrl ? [classifyUrl(embedUrl)] : []),
+        ...parseEmbeds(content),
+    ].filter(Boolean);
+    const seen = new Set();
+
+    return candidates.find((embed) => {
+        if (!embed.url || attachedUrls.has(embed.url) || seen.has(embed.url)) return false;
+        seen.add(embed.url);
+        return true;
+    }) || null;
+}
+
+/**
  * Generate embed URL untuk iframe
  * @param {Object} embed - Embed object dari classifyUrl
  * @returns {string|null} Embed URL atau null jika tidak support iframe
