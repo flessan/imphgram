@@ -1,5 +1,5 @@
 // web/src/auth.jsx
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import api from './api';
 
 const AuthContext = createContext(null);
@@ -118,19 +118,22 @@ export function AuthProvider({ children }) {
     setUser(prev => ({ ...prev, ...newUserData }));
   }, []);
 
+  // Memoised so consumers only re-render when auth state actually changes.
+  // An unstable context value makes effects that depend on `setUnreadCount`
+  // re-run on every render.
+  const contextValue = useMemo(() => ({
+    user,
+    setUser: updateUser,
+    login,
+    register,
+    logout,
+    loading,
+    unreadCount,
+    setUnreadCount,
+  }), [user, updateUser, login, register, logout, loading, unreadCount]);
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        setUser: updateUser,
-        login,
-        register,
-        logout,
-        loading,
-        unreadCount,
-        setUnreadCount
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );
