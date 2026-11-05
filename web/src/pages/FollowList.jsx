@@ -1,23 +1,25 @@
 // web/src/pages/FollowList.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { IconUsers } from '../components/Icons.jsx';
+import { ErrorState } from '../components/UI.jsx';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
+import { listEnter } from '../utils/motion.js';
 
 function FollowSkeleton() {
   return (
-    <div className="follow-list" style={{ marginTop: 12 }}>
+    <div className="follow-list" aria-hidden="true">
       {[1, 2, 3].map((i) => (
-        <div key={i} className="skeleton-card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexGrow: 1 }}>
-            <div className="skeleton-avatar" style={{ width: '36px', height: '36px' }}></div>
-            <div className="skeleton-body" style={{ gap: '4px' }}>
-              <div className="skeleton-line short" style={{ height: '10px' }}></div>
-              <div className="skeleton-line medium" style={{ height: '8px' }}></div>
+        <div key={i} className="skeleton-card follow-list-item">
+          <div className="follow-list-user">
+            <div className="skeleton-avatar follow-list-avatar" />
+            <div className="skeleton-body follow-list-info">
+              <div className="skeleton-line short" />
+              <div className="skeleton-line medium" />
             </div>
           </div>
-          <div className="skeleton-line" style={{ width: '60px', height: '24px', borderRadius: '6px' }}></div>
+          <div className="skeleton-line follow-list-skeleton-btn" />
         </div>
       ))}
     </div>
@@ -25,146 +27,149 @@ function FollowSkeleton() {
 }
 
 export default function FollowList({ type }) {
-    const { username } = useParams();
-    const { user: currentUser } = useAuth();
-    const [users, setUsers] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(false);
-    const [totalCount, setTotalCount] = useState(0);
-    const [followBusy, setFollowBusy] = useState({});
-    const [followError, setFollowError] = useState('');
+  const { username } = useParams();
+  const { user: currentUser } = useAuth();
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
+  const [followBusy, setFollowBusy] = useState({});
+  const [followError, setFollowError] = useState('');
+  const requestId = useRef(0);
+  const listRef = useRef(null);
 
-    const endpoint = type === 'followers' ? 'followers' : 'following';
+  const endpoint = type === 'followers' ? 'followers' : 'following';
+  const label = type === 'followers' ? 'Pengikut' : 'Mengikuti';
 
-    useEffect(() => {
-        loadUsers(1);
-    }, [username, type]);
+  const loadUsers = useCallback(async (pageNum = 1) => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.get(`/users/${username}/${endpoint}?page=${pageNum}`);
+      if (id !== requestId.current) return;
+      const list = Array.isArray(res.data?.[endpoint]) ? res.data[endpoint] : [];
+      setUsers((prev) => (pageNum === 1 ? list : [...prev, ...list]));
+      setTotalCount(res.data?.totalCount ?? list.length);
+      setHasMore(Boolean(res.data?.hasMore));
+      setPage(pageNum);
+    } catch (err) {
+      if (id !== requestId.current) return;
+      console.error('Failed to load users:', err);
+      setError(err.response?.data?.error || 'Gagal memuat daftar pengguna.');
+      if (pageNum === 1) setUsers([]);
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, [username, endpoint]);
 
-    const loadUsers = async (pageNum) => {
-        setLoading(true);
-        try {
-            const res = await api.get(`/users/${username}/${endpoint}?page=${pageNum}`);
-            if (pageNum === 1) {
-                setUsers(res.data[endpoint]);
-            } else {
-                setUsers(prev => [...prev, ...res.data[endpoint]]);
-            }
-            setTotalCount(res.data.totalCount);
-            setHasMore(res.data.hasMore);
-            setPage(pageNum);
-        } catch (err) {
-            console.error('Failed to load users:', err);
-            alert('Gagal memuat data');
-        } finally {
-            setLoading(false);
-        }
-    };
+  useEffect(() => {
+    setUsers([]);
+    setPage(1);
+    setHasMore(false);
+    setTotalCount(0);
+    loadUsers(1);
+  }, [loadUsers]);
 
-    const handleFollowToggle = async (targetUsername) => {
-        if (followBusy[targetUsername]) return;
-        setFollowBusy(prev => ({ ...prev, [targetUsername]: true }));
-        setFollowError('');
+  useEffect(() => {
+    if (!loading && users.length) listEnter(listRef.current, '.follow-list-item');
+  }, [loading, users.length]);
 
-        const isFollowing = users.find(u => u.username === targetUsername)?.isFollowing;
-        // Optimistic update
-        setUsers(prev => prev.map(u =>
-            u.username === targetUsername ? { ...u, isFollowing: !isFollowing } : u
-        ));
-        try {
-            // Backend uses a single POST toggle endpoint
-            await api.post(`/users/${targetUsername}/follow`);
-        } catch (err) {
-            console.error('Follow toggle failed:', err);
-            // Rollback optimistic update
-            setUsers(prev => prev.map(u =>
-                u.username === targetUsername ? { ...u, isFollowing } : u
-            ));
-            setFollowError('Gagal mengubah status follow. Coba lagi.');
-            setTimeout(() => setFollowError(''), 3000);
-        } finally {
-            setFollowBusy(prev => ({ ...prev, [targetUsername]: false }));
-        }
-    };
+  const handleFollowToggle = async (targetUsername) => {
+    if (followBusy[targetUsername]) return;
+    setFollowBusy((prev) => ({ ...prev, [targetUsername]: true }));
+    setFollowError('');
 
-    return (
-        <div className="follow-list-container">
-            <div className="follow-list-header">
-                <h2>{type === 'followers' ? 'Pengikut' : 'Mengikuti'}</h2>
-                <p className="follow-list-count">{totalCount} {type === 'followers' ? 'pengikut' : 'mengikuti'}</p>
-            </div>
+    const isFollowing = users.find((u) => u.username === targetUsername)?.isFollowing;
+    setUsers((prev) => prev.map((u) => (u.username === targetUsername ? { ...u, isFollowing: !isFollowing } : u)));
+    try {
+      await api.post(`/users/${targetUsername}/follow`);
+    } catch (err) {
+      console.error('Follow toggle failed:', err);
+      setUsers((prev) => prev.map((u) => (u.username === targetUsername ? { ...u, isFollowing } : u)));
+      setFollowError('Gagal mengubah status follow. Coba lagi.');
+      setTimeout(() => setFollowError(''), 3000);
+    } finally {
+      setFollowBusy((prev) => ({ ...prev, [targetUsername]: false }));
+    }
+  };
 
-            {followError && (
-                <div style={{ padding: '8px 16px', marginBottom: '8px', background: 'rgba(248,113,113,0.12)', border: '1px solid var(--color-danger)', borderRadius: '8px', color: 'var(--color-danger)', fontSize: '13px' }}>
-                    {followError}
-                </div>
-            )}
+  return (
+    <div className="follow-list-container">
+      <header className="follow-list-header">
+        <h2>{label}</h2>
+        <p className="follow-list-count">
+          @{username} · {totalCount} {type === 'followers' ? 'pengikut' : 'mengikuti'}
+        </p>
+      </header>
 
-            {loading && users.length === 0 ? (
-                <FollowSkeleton />
-            ) : users.length === 0 ? (
-                <div className="empty-state">
-                    <div className="empty-state-icon"><IconUsers size={24}/></div>
-                    <h3 className="empty-state-title">Belum Ada Pengguna</h3>
-                    <p className="empty-state-text">
-                        {type === 'followers' 
-                            ? 'Belum ada pengguna yang mengikuti akun ini.' 
-                            : 'Akun ini belum mengikuti siapa pun.'}
-                    </p>
-                    <Link to="/explore" className="profile-btn primary">
-                        Jelajahi Akun Lain
-                    </Link>
-                </div>
-            ) : (
-                <>
-                    <div className="follow-list">
-                        {users.map(user => (
-                            <div key={user.id} className="follow-list-item">
-                                <Link to={`/u/${user.username}`} className="follow-list-user">
-                                    <div className="follow-list-avatar">
-                                        {user.avatarUrl ? (
-                                            <img src={user.avatarUrl} alt={user.username} />
-                                        ) : (
-                                            <div className="avatar-placeholder">
-                                                {(user.displayName || user.username).charAt(0).toUpperCase()}
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="follow-list-info">
-                                        <div className="follow-list-name">
-                                            {user.displayName || user.username}
-                                        </div>
-                                        <div className="follow-list-username">@{user.username}</div>
-                                        {user.bio && (
-                                            <div className="follow-list-bio">{user.bio}</div>
-                                        )}
-                                    </div>
-                                </Link>
+      {followError && (
+        <div className="follow-list-error" role="alert">{followError}</div>
+      )}
 
-                                {currentUser && currentUser.username !== user.username && (
-                                    <button
-                                        className={`profile-btn ${user.isFollowing ? '' : 'primary'}`}
-                                        onClick={() => handleFollowToggle(user.username)}
-                                        disabled={followBusy[user.username]}
-                                    >
-                                        {user.isFollowing ? 'Mengikuti' : 'Ikuti'}
-                                    </button>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-
-                    {hasMore && (
-                        <button
-                            className="load-more-btn"
-                            onClick={() => loadUsers(page + 1)}
-                            disabled={loading}
-                        >
-                            {loading ? 'Memuat...' : 'Muat Lebih Banyak'}
-                        </button>
-                    )}
-                </>
-            )}
+      {loading && users.length === 0 ? (
+        <FollowSkeleton />
+      ) : error && users.length === 0 ? (
+        <ErrorState message={error} onRetry={() => loadUsers(1)} />
+      ) : users.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-icon" aria-hidden="true"><IconUsers size={24} /></div>
+          <h3 className="empty-state-title">Belum Ada Pengguna</h3>
+          <p className="empty-state-text">
+            {type === 'followers'
+              ? 'Belum ada pengguna yang mengikuti akun ini.'
+              : 'Akun ini belum mengikuti siapa pun.'}
+          </p>
+          <Link to="/explore" className="btn-filled">Jelajahi Akun Lain</Link>
         </div>
-    );
+      ) : (
+        <>
+          <div className="follow-list" ref={listRef}>
+            {users.map((user) => (
+              <div key={user.id} className="follow-list-item">
+                <Link to={`/u/${user.username}`} className="follow-list-user">
+                  <div className="follow-list-avatar">
+                    {user.avatarUrl ? (
+                      <img src={user.avatarUrl} alt="" />
+                    ) : (
+                      <div className="avatar-placeholder">
+                        {(user.displayName || user.username).charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <div className="follow-list-info">
+                    <div className="follow-list-name">{user.displayName || user.username}</div>
+                    <div className="follow-list-username">@{user.username}</div>
+                    {user.bio && <div className="follow-list-bio">{user.bio}</div>}
+                  </div>
+                </Link>
+
+                {currentUser && currentUser.username !== user.username && (
+                  <button
+                    type="button"
+                    className={`btn-tonal small ${user.isFollowing ? 'is-active' : ''}`}
+                    onClick={() => handleFollowToggle(user.username)}
+                    disabled={followBusy[user.username]}
+                    aria-pressed={Boolean(user.isFollowing)}
+                  >
+                    {followBusy[user.username] ? '…' : user.isFollowing ? 'Mengikuti' : 'Ikuti'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {error && <ErrorState compact message={error} onRetry={() => loadUsers(page + 1)} />}
+
+          {hasMore && (
+            <button type="button" className="btn-outlined load-more-btn" onClick={() => loadUsers(page + 1)} disabled={loading}>
+              {loading ? 'Memuat…' : 'Muat Lebih Banyak'}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
 }

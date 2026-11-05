@@ -12,6 +12,10 @@ seed.reaction = [
   { id: 'r2', postId: 'p_hello', userId: 'u_mod', emoji: 'love', createdAt: new Date(now - 500) },
 ];
 seed.bookmark = [{ id: 'b1', postId: 'p_media', userId: 'u_ana', createdAt: new Date(now - 400) }];
+seed.follow = [
+  { id: 'f1', followerId: 'u_budi', followingId: 'u_ana', createdAt: new Date(now - 700) },
+  { id: 'f2', followerId: 'u_mod', followingId: 'u_ana', createdAt: new Date(now - 650) },
+];
 seed.notification = [
   { id: 'n1', userId: 'u_ana', type: 'reaction', actorId: 'u_budi', postId: 'p_hello', read: false, createdAt: new Date(now - 300) },
   { id: 'n2', userId: 'u_ana', type: 'comment', actorId: 'u_budi', postId: 'p_hello', read: true, createdAt: new Date(now - 86400000) },

@@ -256,10 +256,10 @@ export default function Profile() {
                 <IconCalendar size={13} /> Bergabung {new Date(profile.createdAt).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
               </span>
             )}
-            <Link to={`/u/${profile.username}/followers`} className="profile-meta-item">
+            <Link to={`/u/${profile.username}/followers`} className="profile-meta-item" aria-label={`${followersCount} pengikut`}>
               <IconUsers size={13} /> <strong>{compactNumber(followersCount)}</strong> pengikut
             </Link>
-            <Link to={`/u/${profile.username}/following`} className="profile-meta-item">
+            <Link to={`/u/${profile.username}/following`} className="profile-meta-item" aria-label={`${profile.followingCount || 0} mengikuti`}>
               <strong>{compactNumber(profile.followingCount || 0)}</strong> mengikuti
             </Link>
           </div>

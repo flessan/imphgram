@@ -104,3 +104,25 @@ test('playground customizes corners, density, motion and paper locally', async (
   await dialog.getByRole('button', { name: 'Selesai' }).click();
   await expect(dialog).toBeHidden();
 });
+
+test('profile follower/following counts match their lists', async ({ page }) => {
+  await login(page);
+  await page.goto('/u/ana');
+  const followersLink = page.getByRole('link', { name: /^2 pengikut$/ });
+  const followingLink = page.getByRole('link', { name: /^0 mengikuti$/ });
+  await expect(followersLink).toBeVisible();
+  await expect(followingLink).toBeVisible();
+
+  await followersLink.click();
+  await expect(page).toHaveURL(/\/u\/ana\/followers/);
+  await expect(page.locator('.follow-list-item')).toHaveCount(2);
+  await expect(page.locator('.follow-list')).toContainText('@budi');
+  await expect(page.locator('.follow-list')).toContainText('@moderator');
+
+  await page.goto('/u/ana');
+  await expect(followingLink).toBeVisible();
+  await followingLink.click();
+  await expect(page).toHaveURL(/\/u\/ana\/following/);
+  await expect(page.locator('.empty-state')).toBeVisible();
+  await expect(page.locator('.follow-list-item')).toHaveCount(0);
+});
