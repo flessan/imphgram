@@ -205,7 +205,7 @@ feedApp.get('/stories', authOptional, async (c) => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
     const posts = await prisma.post.findMany({
-      where: { ...visibleWhere(hidden), createdAt: { gte: since } },
+      where: { ...visibleWhere(hidden), isAnonymous: false, createdAt: { gte: since } },
       orderBy: { createdAt: 'desc' },
       take: 30,
       include: postInclude(currentUserId),
@@ -214,6 +214,7 @@ feedApp.get('/stories', authOptional, async (c) => {
     const seen = new Set();
     const stories = [];
     for (const post of posts) {
+      if (post.isAnonymous) continue;
       const authorId = post.authorId || post.author?.id;
       if (!authorId || seen.has(authorId)) continue;
       seen.add(authorId);
