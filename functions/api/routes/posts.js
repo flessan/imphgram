@@ -1130,6 +1130,9 @@ postsApp.post('/:id/comments', authRequired, async (c) => {
     if (content.length > 1000) {
         return c.json({ error: 'Komentar maksimal 1000 karakter' }, 400);
     }
+    if (containsExternalInlineMedia(content, c.env)) {
+        return c.json({ error: 'Gambar komentar harus diunggah melalui Telegraph Cloud.' }, 400);
+    }
 
     const post = await prisma.post.findUnique({
         where: { id: postId, status: 'ACTIVE' },
