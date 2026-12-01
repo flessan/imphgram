@@ -1,41 +1,64 @@
 {
-  "name": "Anonimbuz - Platform Sosial Anonim",
-  "short_name": "Anonimbuz",
-  "description": "Platform media sosial anonim untuk berbagi pemikiran dan cerita.",
+  "name": "IMPHGRAM — Ngobrol dan berbagi bersama komunitas",
+  "short_name": "IMPHGRAM",
+  "description": "Ruang komunitas independen untuk berdiskusi, berkomunikasi, dan berbagi dokumen. Gratis untuk komunitas.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#141218",
-  "theme_color": "#6750A4",
+  "background_color": "#f4f2eb",
+  "theme_color": "#e96148",
   "orientation": "portrait-primary",
-  "categories": ["social", "entertainment"],
+  "categories": [
+    "social",
+    "communication"
+  ],
   "lang": "id",
   "icons": [
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/imphgram-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ],
   "shortcuts": [
     {
-      "name": "Buat Post Baru",
-      "short_name": "Post",
-      "description": "Buat post baru",
+      "name": "Mulai diskusi",
+      "short_name": "Diskusi",
+      "description": "Mulai diskusi baru di IMPHGRAM",
       "url": "/?compose=true",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/imphgram-icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
     },
     {
-      "name": "Jelajah",
-      "short_name": "Jelajah",
-      "description": "Jelajahi konten trending",
-      "url": "/explore"
+      "name": "Berkas",
+      "short_name": "Berkas",
+      "description": "Ruang berbagi dokumen",
+      "url": "/files",
+      "icons": [
+        {
+          "src": "/imphgram-icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Jelajahi",
+      "short_name": "Jelajahi",
+      "description": "Jelajahi percakapan komunitas",
+      "url": "/explore",
+      "icons": [
+        {
+          "src": "/imphgram-icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
     }
   ],
   "screenshots": [],
