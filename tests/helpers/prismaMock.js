@@ -577,8 +577,19 @@ export function createPrismaMock(seed = {}) {
         }
         return result;
       },
-      async groupBy() {
-        return [];
+      async groupBy(args = {}) {
+        const fields = Array.isArray(args.by) ? args.by : [];
+        const rows = store[model].filter((row) => matchesWhere(model, row, args.where));
+        const groups = new Map();
+        for (const row of rows) {
+          const key = JSON.stringify(fields.map((field) => row[field] ?? null));
+          if (!groups.has(key)) groups.set(key, { values: fields.map((field) => row[field] ?? null), rows: [] });
+          groups.get(key).rows.push(row);
+        }
+        return [...groups.values()].map((group) => ({
+          ...Object.fromEntries(fields.map((field, index) => [field, group.values[index]])),
+          ...(args._count ? { _count: { _all: group.rows.length } } : {}),
+        }));
       },
     };
   }
