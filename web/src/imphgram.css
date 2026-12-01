@@ -618,3 +618,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
 @media (prefers-reduced-motion: reduce) {
   .community-cta-primary, .community-meme-card, .community-spotlight-card { transition: none !important; }
 }
+
+.media-grid.many { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: none; }
+.media-grid.many .media-tile { min-height: 110px; max-height: 230px; }
+@media (max-width: 520px) {
+  .media-grid.many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
