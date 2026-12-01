@@ -39,7 +39,7 @@ export default function About() {
           marginBottom: 8,
           color: 'var(--md-on-surface)',
         }}>
-          Anonimbuz
+          IMPHGRAM
         </h1>
         <p style={{
           fontSize: 15,
@@ -48,7 +48,7 @@ export default function About() {
           lineHeight: 1.6,
           margin: 0,
         }}>
-          Platform sosial berbasis teks yang mengutamakan privasi. Tanpa pelacak invasif, tanpa iklan mengganggu, dengan desain modern dan pengalaman native.
+          Ruang komunitas independen untuk berdiskusi, berkomunikasi, dan berbagi dokumen. Gratis untuk komunitas, dengan pengalaman yang sederhana dan terbuka.
         </p>
 
         {/* Version badge */}
@@ -61,7 +61,11 @@ export default function About() {
           fontWeight: 500,
           color: 'var(--md-on-surface-variant)',
         }}>
-          v2.0.0 • Material Design 3
+          Beta • Komunitas independen
+        </div>
+        <div className="imphgram-affiliation-note" role="note">
+          <strong>IMPHGRAM adalah proyek independen, bukan layanan resmi IMPHNEN.</strong>
+          <p>IMPHGRAM tidak berafiliasi, dikelola, disponsori, maupun didukung secara resmi oleh IMPHNEN. Produk ini mengambil referensi dari komunitas dan pengalaman desain <a href="https://imphnen.dev" target="_blank" rel="noreferrer">imphnen.dev</a>, lalu dikembangkan sebagai layanan independen.</p>
         </div>
       </div>
 
@@ -280,7 +284,7 @@ export default function About() {
                 <IconCoffee size={17}/> Dukung Pengembangan
               </h3>
               <p style={{ fontSize: 14, color: 'var(--md-on-surface-variant)', lineHeight: 1.6, marginBottom: 20 }}>
-                Anonimbuz dikembangkan secara independen. Setiap donasi sangat berarti untuk kelangsungan platform ini!
+                IMPHGRAM dikembangkan secara independen. Setiap donasi sangat berarti untuk kelangsungan platform ini!
               </p>
               <a
                 href="https://tako.id/fLeSs/gift"
@@ -421,7 +425,7 @@ export default function About() {
         padding: '16px 0',
         borderTop: '1px solid var(--md-outline-variant)',
       }}>
-        Anonimbuz v2.0 • Dibuat dengan <IconHeart size={12}/> untuk komunitas
+        IMPHGRAM v2.0 • Dibuat dengan <IconHeart size={12}/> untuk komunitas
       </div>
     </div>
   );
