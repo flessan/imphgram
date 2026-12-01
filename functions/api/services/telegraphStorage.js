@@ -235,13 +235,17 @@ export async function uploadTelegraphMedia(env, file, prefix, options = {}) {
 }
 
 function originalFileName(file) {
-  const value = String(file?.name || "file").normalize("NFKC").replace(/[\\/\\0-\\x1f\\x7f]/g, "_");
+  const raw = String(file?.name || "file").normalize("NFKC");
+  const value = [...raw].map((character) => {
+    const code = character.charCodeAt(0);
+    return character === "/" || code === 92 || code < 32 || code === 127 ? "_" : character;
+  }).join("");
   return value.replace(/[^A-Za-z0-9._ ()+-]/g, "_").slice(0, 160) || "file";
 }
 
 function extensionForFile(name) {
-  const match = String(name || "").match(/\\.([A-Za-z0-9]{1,12})$/);
-  return match ? match[1].toLowerCase() : "bin";
+  const candidate = String(name || "file").split(".").pop();
+  return /^[A-Za-z0-9]{1,12}$/.test(candidate) ? candidate.toLowerCase() : "bin";
 }
 
 /**
