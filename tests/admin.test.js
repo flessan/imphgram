@@ -159,7 +159,7 @@ describe('media capabilities', () => {
     expect(response.body.acceptedTypes).toContain('image/gif');
     expect(response.body.animatedGif).toBe(true);
     expect(response.body.acceptAnyFile).toBe(true);
-    expect(response.body.maxBytesByKind.file).toBe(25 * 1024 * 1024);
+    expect(response.body.maxBytesByKind.file).toBe(10 * 1024 * 1024);
     expect(response.body).not.toHaveProperty('maxFilesPerPost');
   });
 
