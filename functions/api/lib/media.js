@@ -36,7 +36,7 @@ export function extractInlineImages(content) {
   const found = [];
   const seen = new Set();
 
-  const markdown = /(?<!!)\[([^\]]{1,180})\]\(\s*(https?:\/\/[^\s)]+)\s*\)/gi;
+  const markdown = /!\[([^\]]{1,180})\]\(\s*(https?:\/\/[^\s)]+)\s*\)/gi;
   let match;
   while ((match = markdown.exec(value))) {
     const url = match[2];
