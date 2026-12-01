@@ -40,7 +40,7 @@ export function anonymousAuthor(post) {
     username: 'anonim',
     displayName: post.anonymousName || 'Bisikan Misterius',
     avatarUrl: '',
-    bio: 'Akun anonim di Anonimbuz.',
+    bio: 'Akun anonim di IMPHGRAM.',
     role: null,
   };
 }
