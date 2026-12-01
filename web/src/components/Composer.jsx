@@ -209,7 +209,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
         <button type="button" className={`composer-toolbar-btn ${showPollForm ? 'active-tab' : ''}`} onClick={() => setShowPollForm((value) => !value)} disabled={disabled} aria-expanded={showPollForm}>
           <IconVote size={15}/> Polling
         </button>
-      </div>
+      </div>}
       {focusMode && <button type="button" className="btn-text small" onClick={() => setFocusMode(false)}><IconMinimize size={14}/>Keluar mode fokus</button>}
       <input ref={mediaInputRef} type="file" accept={ACCEPT_ATTRIBUTE} multiple onChange={(event) => { const files = [...event.target.files]; event.target.value = ''; uploadFiles(files); }} hidden aria-label="Pilih gambar"/>
       {images.length > 0 && <div className="composer-media-strip" aria-label="Media yang dilampirkan">{images.map((image) => <div key={image.url} className="composer-media-item"><img src={image.url} alt={image.alt || 'Lampiran'}/><button type="button" className="composer-media-remove" onClick={() => removeMedia(image.url)} disabled={disabled} aria-label={`Hapus lampiran ${image.alt || 'gambar'}`} title="Hapus lampiran"><IconClose size={12}/></button>{(image.kind === 'GIF' || isGifUrl(image.url)) && <span className="composer-media-gif">GIF</span>}</div>)}</div>}
