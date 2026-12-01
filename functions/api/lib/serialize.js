@@ -40,7 +40,7 @@ export function anonymousAuthor(post) {
     username: 'anonim',
     displayName: post.anonymousName || 'Bisikan Misterius',
     avatarUrl: '',
-    bio: 'Akun anonim di Anonimbuz.',
+    bio: 'Akun anonim di IMPHGRAM.',
     role: null,
   };
 }
@@ -58,7 +58,7 @@ export function postInclude(currentUserId, { withReactions = true } = {}) {
     _count: { select: { comments: true } },
     bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
     mediaAssets: {
-      select: { id: true, url: true, kind: true, contentType: true, width: true, height: true, byteSize: true },
+      select: { id: true, url: true, kind: true, contentType: true, width: true, height: true, byteSize: true, meta: true },
     },
     quotedPost: {
       include: {
@@ -122,7 +122,7 @@ function serializeMedia(post) {
       seen.add(asset.url);
       return {
         url: asset.url,
-        alt: '',
+        alt: asset.meta && typeof asset.meta === 'object' && typeof asset.meta.alt === 'string' ? asset.meta.alt : '',
         kind: asset.kind === 'GIF' ? 'GIF' : isGifUrl(asset.url) ? 'GIF' : 'IMAGE',
         width: asset.width || null,
         height: asset.height || null,

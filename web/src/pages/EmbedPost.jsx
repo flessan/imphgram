@@ -96,7 +96,7 @@ export default function EmbedPost() {
         {/* Brand Logo / Watermark */}
         <a href={`${window.location.origin}/p/${post.id}`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none', color: 'inherit' }}>
           <BrandMark size={18}/>
-          <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)' }}>Anonimbuz</span>
+          <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)' }}>IMPHGRAM</span>
         </a>
       </div>
 

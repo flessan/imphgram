@@ -143,10 +143,28 @@ postsApp.post('/', authRequired, async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const content = String(body.content || '').trim();
   const clientIp = c.req.header('CF-Connecting-IP') || 'unknown';
+  const requestedMediaIds = Array.isArray(body.mediaAssetIds) ? body.mediaAssetIds : [];
+  if (requestedMediaIds.length > 4 || requestedMediaIds.some((id) => typeof id !== 'string' || !id.trim())) {
+    return c.json({ error: 'Maksimal empat lampiran gambar per diskusi.' }, 400);
+  }
+  const mediaAssetIds = [...new Set(requestedMediaIds.map((id) => id.trim()))];
 
-  // Posts that only carry media (no text) are allowed as long as an image is
-  // attached through Telegraph Cloud.
-  if (!content) return c.json({ error: 'Konten tidak boleh kosong' }, 400);
+  if (!content && !mediaAssetIds.length) return c.json({ error: 'Tulis pesan atau lampirkan gambar terlebih dahulu.' }, 400);
+  if (mediaAssetIds.length) {
+    const ownedAssets = await prisma.mediaAsset.findMany({
+      where: {
+        id: { in: mediaAssetIds },
+        userId,
+        postId: null,
+        provider: 'TELEGRAPH',
+        kind: { in: ['POST', 'GIF'] },
+      },
+      select: { id: true },
+    });
+    if (ownedAssets.length !== mediaAssetIds.length) {
+      return c.json({ error: 'Salah satu lampiran tidak valid atau sudah digunakan.' }, 400);
+    }
+  }
   if (content.length > MAX_POST_LENGTH) {
     return c.json({ error: `Konten maksimal ${MAX_POST_LENGTH} karakter` }, 400);
   }
@@ -195,6 +213,23 @@ postsApp.post('/', authRequired, async (c) => {
     },
     include: postInclude(userId),
   });
+
+  if (mediaAssetIds.length) {
+    const attached = await prisma.mediaAsset.updateMany({
+      where: {
+        id: { in: mediaAssetIds },
+        userId,
+        postId: null,
+        provider: 'TELEGRAPH',
+        kind: { in: ['POST', 'GIF'] },
+      },
+      data: { postId: post.id },
+    });
+    if (attached.count !== mediaAssetIds.length) {
+      await prisma.post.delete({ where: { id: post.id } });
+      return c.json({ error: 'Lampiran sudah dipakai atau tidak lagi tersedia. Coba unggah ulang.' }, 409);
+    }
+  }
 
   if (tags.length) {
     await prisma.tag.updateMany({

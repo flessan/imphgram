@@ -26,18 +26,18 @@ describe('route-aware SEO metadata', () => {
 
     updateSeo({ pathname: '/explore', search: '?q=private+query' });
     expect(meta('meta[name="robots"]')).toBe('noindex,follow');
-    expect(document.title).toBe('Hasil pencarian | Anonimbuz');
+    expect(document.title).toBe('Hasil pencarian | IMPHGRAM');
   });
 
   it('provides descriptive metadata for public profile, post, and tag routes', () => {
     updateSeo({ pathname: '/u/thio', search: '' });
-    expect(document.title).toBe('Profil @thio | Anonimbuz');
+    expect(document.title).toBe('Profil @thio | IMPHGRAM');
     expect(meta('meta[name="robots"]')).toContain('index,follow');
 
     updateSeo({ pathname: '/p/post-123', search: '' });
     expect(meta('meta[property="og:type"]')).toBe('article');
 
     updateSeo({ pathname: '/tag/linux', search: '' });
-    expect(document.title).toBe('Tulisan tentang #linux | Anonimbuz');
+    expect(document.title).toBe('Tulisan tentang #linux | IMPHGRAM');
   });
 });

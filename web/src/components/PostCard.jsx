@@ -328,10 +328,10 @@ export default function PostCard({
 
   async function nativeShare() {
     const url = `${window.location.origin}/p/${post.id}`;
-    const text = stripImages(displayContent || '').slice(0, 120) || 'Lihat postingan di Anonimbuz';
+    const text = stripImages(displayContent || '').slice(0, 120) || 'Lihat postingan di IMPHGRAM';
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Anonimbuz', text, url });
+        await navigator.share({ title: 'IMPHGRAM', text, url });
       } catch (error) {
         if (error?.name !== 'AbortError') await copyLink();
       }

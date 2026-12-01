@@ -40,7 +40,7 @@ describe('EmbedRenderer', () => {
 
     expect(await screen.findByText('A useful article')).toBeTruthy();
     expect(screen.getByText('An article summary.')).toBeTruthy();
-    expect(screen.getByRole('img').getAttribute('src')).toBe('https://sample.com/images/preview.jpg');
+    expect(document.querySelector('.embed-rich-preview img')?.getAttribute('src')).toBe('https://sample.com/images/preview.jpg');
   });
 
   it('renders provider players for supported video and music links', () => {
