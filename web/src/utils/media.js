@@ -8,7 +8,7 @@ export const ACCEPT_ATTRIBUTE = '';
 
 export const DEFAULT_MAX_BYTES = {
   media: 5 * 1024 * 1024,
-  file: 25 * 1024 * 1024,
+  file: 10 * 1024 * 1024,
   avatar: 2 * 1024 * 1024,
   banner: 4 * 1024 * 1024,
 };
