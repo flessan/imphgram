@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import { CreatePostBar } from '../components/Composer.jsx';
+import { CommunityHomeHero, CommunityHomeSections } from '../components/CommunityHome.jsx';
 import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
 import { IconClock, IconFileText, IconHeart, IconRefreshCw, IconSparkles, IconUsers } from '../components/Icons.jsx';
@@ -164,11 +165,11 @@ export default function Feed() {
 
   return (
     <div className="feed-page">
-      <header className="imphgram-feed-heading">
-        <p className="imphgram-kicker">RUANG KOMUNITAS</p>
-        <h1>Diskusi</h1>
-        <p>Obrolan, pertanyaan, dan hal-hal yang ingin dibagikan.</p>
-      </header>
+      <CommunityHomeHero user={user}/>
+      <section className="community-discussions-heading" id="community-discussions">
+        <div><p className="community-eyebrow">OBROLAN HARI INI</p><h2>Diskusi komunitas</h2><p>Tempat tanya, berbagi, dan saling bantu.</p></div>
+        <span>ngobrol yuk <span aria-hidden="true">↘</span></span>
+      </section>
       {user && <CreatePostBar />}
 
       <div className="feed-toolbar">
@@ -259,6 +260,7 @@ export default function Feed() {
         <p className="feed-end-note">Anda sudah mencapai akhir feed ini.</p>
       )}
 
+      <CommunityHomeSections user={user}/>
       {showOnboarding && <OnboardingModal user={user} onClose={() => setShowOnboarding(false)} />}
     </div>
   );
