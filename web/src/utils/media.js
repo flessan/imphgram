@@ -47,7 +47,7 @@ export function insertImageMarkdown(content, url, alt = 'gambar') {
   const safeAlt = String(alt || 'gambar').replace(/[[\]\\]/g, '').slice(0, 80);
   const markdown = `![${safeAlt}](${url})`;
   const current = String(content || '');
-  return current.trim() ? `${current.trimEnd()}\n\n${markdown}` : markdown;
+  return current.trim() ? `${current.trimEnd()}${String.fromCharCode(10).repeat(2)}${markdown}` : markdown;
 }
 
 const MARKDOWN_FILE = /(?<!!)\[([^\]]{1,180})\]\((https?:\/\/[^\s)]+\/p\/[A-Za-z0-9_-]{8,64}\/[^\s)]+)\)/gi;
