@@ -108,7 +108,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
         api.get('/media/gallery'),
         api.get('/media/usage'),
       ]);
-      setGallery(galleryResponse.data.assets || galleryResponse.data.media || []);
+      setGallery((galleryResponse.data.assets || galleryResponse.data.media || []).filter((asset) => asset.kind !== 'FILE'));
       setUsage(usageResponse.data);
     } catch (error) {
       setGalleryError(error.response?.data?.error || 'Media gagal dimuat.');
