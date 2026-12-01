@@ -15,6 +15,7 @@ import { Skeleton, EmptyState, IconButton, Tooltips } from './components/UI.jsx'
 import { ACCENT_PRESETS, applyAccentColor } from './utils/theme.js';
 import { initPlayfulEffects } from './utils/effects.js';
 import { pageEnter } from './utils/motion.js';
+import { updateSeo } from './utils/seo.js';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Register = lazy(() => import('./pages/Register.jsx'));
@@ -103,6 +104,7 @@ export default function App() {
   const firstRoute = useRef(true);
   const isEmbed = location.pathname.startsWith('/embed/');
 
+  useEffect(() => { updateSeo(location); }, [location.pathname, location.search]);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
     if (!media) return undefined;
