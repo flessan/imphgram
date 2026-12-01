@@ -94,7 +94,8 @@ export function mediaGridClass(count) {
   if (count <= 1) return 'media-grid single';
   if (count === 2) return 'media-grid two';
   if (count === 3) return 'media-grid three';
-  return 'media-grid four';
+  if (count === 4) return 'media-grid four';
+  return 'media-grid many';
 }
 
 /**
