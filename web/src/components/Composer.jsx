@@ -177,7 +177,6 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
         const response = await api.post('/media/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 90000, onUploadProgress: (event) => { if (event.total) setUploadProgress(Math.round(event.loaded / event.total * 100)); } });
         const url = response.data?.media?.url;
         if (!url) throw new Error('Penyimpanan tidak mengembalikan lampiran gambar.');
-        const alt = (file.name || 'gambar').replace(/[\[\]\\]/g, '').slice(0, 80);
         setAttachments((current) => current.some((item) => item.url === url) ? current : [...current, {
           assetId: response.data?.asset?.id || null,
           url,
