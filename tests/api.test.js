@@ -472,6 +472,19 @@ describe('media validation', () => {
       .toBe(response.body.post.id);
   });
 
+  it('indexes a provider-owned generic file Markdown link when publishing a draft', async () => {
+    const response = await ctx.post('/posts', {
+      token: await as('u_ana'),
+      body: {
+        content: 'File saya [tool.bin](https://telestorage.pages.dev/p/abcdefgh1234/posts/u_ana/media/tool.bin)',
+        turnstileToken: 'test-token',
+      },
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.post.media.some((asset) => asset.kind === 'FILE' && asset.name === 'tool.bin')).toBe(true);
+  });
+
   it('returns aggregate-only province statistics for the community map', async () => {
     ctx.prisma._store.user.find((user) => user.id === 'u_ana').province = 'Kalimantan Selatan';
     ctx.prisma._store.user.find((user) => user.id === 'u_budi').province = 'Kalimantan Selatan';
