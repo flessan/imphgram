@@ -120,7 +120,7 @@ export default function App() {
   const routes = <Routes>
     <Route path="/" element={<Feed/>}/>
     <Route path="/explore" element={<Explore/>}/>
-    <Route path="/files" element={<Files/>}/>
+    <Route path="/files" element={<RequireAuth><Files/></RequireAuth>}/>
     <Route path="/login" element={<Login/>}/>
     <Route path="/register" element={<Register/>}/>
     <Route path="/u/:username" element={<Profile/>}/>
