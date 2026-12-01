@@ -442,6 +442,52 @@ describe('media validation', () => {
     expect(ctx.prisma._store.mediaAsset.find((asset) => asset.id === 'asset_private_image').postId).toBeNull();
   });
 
+  it('accepts generic file attachments such as BIN in a discussion', async () => {
+    ctx.prisma._store.mediaAsset.push({
+      id: 'asset_chat_bin',
+      userId: 'u_ana',
+      postId: null,
+      provider: 'TELEGRAPH',
+      kind: 'FILE',
+      url: 'https://telestorage.pages.dev/p/abcdefgh1234/media/tool.bin',
+      contentType: 'application/octet-stream',
+      byteSize: 4096,
+      meta: { name: 'tool.bin', extension: 'bin' },
+    });
+
+    const response = await ctx.post('/posts', {
+      token: await as('u_ana'),
+      body: { content: '', mediaAssetIds: ['asset_chat_bin'], turnstileToken: 'test-token' },
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.post.media).toHaveLength(1);
+    expect(response.body.post.media[0]).toMatchObject({
+      kind: 'FILE',
+      name: 'tool.bin',
+      contentType: 'application/octet-stream',
+      size: 4096,
+    });
+    expect(ctx.prisma._store.mediaAsset.find((asset) => asset.id === 'asset_chat_bin').postId)
+      .toBe(response.body.post.id);
+  });
+
+  it('returns aggregate-only province statistics for the community map', async () => {
+    ctx.prisma._store.user.find((user) => user.id === 'u_ana').province = 'Kalimantan Selatan';
+    ctx.prisma._store.user.find((user) => user.id === 'u_budi').province = 'Kalimantan Selatan';
+    ctx.prisma._store.user.find((user) => user.id === 'u_mod').province = 'Jawa Barat';
+    const response = await ctx.get('/users/community-stats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.memberCount).toBe(4);
+    expect(response.body.provinceCounts).toEqual({
+      'Kalimantan Selatan': 2,
+      'Jawa Barat': 1,
+    });
+    expect(response.body).not.toHaveProperty('members');
+    expect(response.body).not.toHaveProperty('usernames');
+  });
+
   it('exposes upload capabilities to the client', async () => {
     const response = await ctx.get('/media/capabilities');
     expect(response.status).toBe(200);
