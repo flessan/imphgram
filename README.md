@@ -26,7 +26,7 @@ Rework ini mempertahankan fondasi Anonimbuz yang sudah ada. Fitur yang tersedia 
 
 **Direct message pribadi belum tersedia.** Halaman Berkas sudah memiliki uploader dan perpustakaan file. Composer diskusi mendukung lampiran gambar maupun berkas umum, termasuk `.bin`, tanpa batas jumlah lampiran per postingan.
 
-Semua kredensial penyimpanan tetap berada di backend. File umum dibatasi 25 MiB per berkas agar upload tetap stabil; format yang tidak dikenali disimpan dan disajikan sebagai `application/octet-stream`, bukan dijalankan sebagai konten aktif. Konten lama yang menyimpan gambar dalam Markdown tetap didukung.
+Semua kredensial penyimpanan tetap berada di backend. File umum dibatasi 10 MiB per berkas agar upload tetap stabil; format yang tidak dikenali disimpan dan disajikan sebagai `application/octet-stream`, bukan dijalankan sebagai konten aktif. Konten lama yang menyimpan gambar dalam Markdown tetap didukung.
 
 Penyedia penyimpanan dokumen akan dipisahkan melalui adapter di sisi backend. API provider tidak boleh dipanggil langsung dari browser dan kredensial tidak boleh dikirim ke frontend. Dukungan kedaluwarsa hanya boleh ditampilkan setelah penghapusan dari provider benar-benar dapat dijamin.
 
@@ -136,7 +136,7 @@ The current integration supports:
 - Known image, PDF, ZIP, gzip, and RAR signatures receive a suitable passive content type; unknown types remain `application/octet-stream`.
 - Profile avatars and banners retain smaller image-specific limits.
 - The chat composer and Berkas library accept any file extension, including `.bin`, without a fixed attachment-count limit.
-- General files are limited to 25 MiB per file; unknown or executable-like formats are served as `application/octet-stream` rather than inline HTML.
+- General files are limited to 10 MiB per file; unknown or executable-like formats are served as `application/octet-stream` rather than inline HTML.
 
 Configure these variables in Cloudflare Pages for both Production and Preview:
 
