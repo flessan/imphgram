@@ -1,25 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
-import { formatBytes, relativeTime, compactNumber } from '../utils/format.js';
-import { IconArrowRight, IconCamera, IconComment, IconFileText, IconFlame, IconHeart, IconUsers, IconWand2 } from './Icons.jsx';
+import { compactNumber } from '../utils/format.js';
+import { IconArrowRight, IconCamera, IconFileText, IconHeart, IconUsers } from './Icons.jsx';
 import IndonesiaMemberMap from './IndonesiaMemberMap.jsx';
 
-function useCommunityData() {
+function useCommunityData(includeCollections = false) {
   const [stats, setStats] = useState({ memberCount: 0, discussionCount: 0, activeProvinceCount: 0, provinceCounts: {} });
   const [memes, setMemes] = useState([]);
   const [members, setMembers] = useState([]);
 
   useEffect(() => {
     let alive = true;
-    Promise.allSettled([
-      api.get('/users/community-stats'),
-      api.get('/feed/recent?page=1&limit=40'),
-      api.get('/users/suggested?limit=6'),
-    ]).then((results) => {
+    const requests = [api.get('/users/community-stats')];
+    if (includeCollections) {
+      requests.push(api.get('/feed/recent?page=1&limit=40'));
+      requests.push(api.get('/users/suggested?limit=6'));
+    }
+    Promise.allSettled(requests).then((results) => {
       if (!alive) return;
       if (results[0].status === 'fulfilled') setStats((current) => ({ ...current, ...results[0].value.data }));
-      if (results[1].status === 'fulfilled') {
+      if (!includeCollections) return;
+      if (results[1]?.status === 'fulfilled') {
         const posts = results[1].value.data.posts || [];
         const imagePosts = posts.map((post) => ({
           ...post,
@@ -27,16 +29,16 @@ function useCommunityData() {
         })).filter((post) => post.image);
         setMemes(imagePosts.slice(0, 4));
       }
-      if (results[2].status === 'fulfilled') setMembers((results[2].value.data.users || []).slice(0, 6));
+      if (results[2]?.status === 'fulfilled') setMembers((results[2].value.data.users || []).slice(0, 6));
     });
     return () => { alive = false; };
-  }, []);
+  }, [includeCollections]);
 
   return { stats, memes, members };
 }
 
 export function CommunityHomeHero({ user }) {
-  const { stats } = useCommunityData();
+  const { stats } = useCommunityData(false);
   return (
     <section className="community-hero">
       <div className="community-hero-topline">
@@ -80,7 +82,7 @@ export function CommunityHomeHero({ user }) {
 }
 
 export function CommunityHomeSections({ user }) {
-  const { stats, memes, members } = useCommunityData();
+  const { stats, memes, members } = useCommunityData(true);
   return (
     <div className="community-home-sections">
       <section className="community-meme-section">
