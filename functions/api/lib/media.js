@@ -71,7 +71,7 @@ export function looksLikeImageUrl(url) {
  */
 export function extractInlineFiles(content) {
   const value = String(content || '');
-  const markdown = /(?<!!)\\[([^\\]]{1,180})\\]\\(\\s*(https?:\\/\\/[^\\s)]+)\\s*\\)/gi;
+  const markdown = /(?<!!)\[([^\]]{1,180})\]\(\s*(https?:\/\/[^\s)]+)\s*\)/gi;
   const found = [];
   const seen = new Set();
   let match;
