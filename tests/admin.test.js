@@ -158,7 +158,9 @@ describe('media capabilities', () => {
     expect(response.body.maxBytes).toBeGreaterThan(0);
     expect(response.body.acceptedTypes).toContain('image/gif');
     expect(response.body.animatedGif).toBe(true);
-    expect(response.body.maxFilesPerPost).toBe(4);
+    expect(response.body.acceptAnyFile).toBe(true);
+    expect(response.body.maxBytesByKind.file).toBe(25 * 1024 * 1024);
+    expect(response.body).not.toHaveProperty('maxFilesPerPost');
   });
 
   it('scopes the legacy Cloudinary migration to the signed-in member', async () => {
