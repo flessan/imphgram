@@ -133,11 +133,11 @@ usersApp.get('/community-stats', authOptional, async (c) => {
     const prisma = c.get('prisma');
     try {
         const [memberCount, discussionCount, grouped] = await Promise.all([
-            prisma.user.count({ where: { isBanned: false } }),
+            prisma.user.count({ where: { isBanned: { not: true } } }),
             prisma.post.count({ where: { status: 'ACTIVE', deletedAt: null } }),
             prisma.user.groupBy({
                 by: ['province'],
-                where: { isBanned: false, province: { not: null } },
+                where: { isBanned: { not: true }, province: { not: null } },
                 _count: { _all: true },
             }),
         ]);
