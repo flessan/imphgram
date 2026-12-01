@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api';
 import { formatBytes, relativeTime } from '../utils/format.js';
 import { DEFAULT_MAX_BYTES } from '../utils/media.js';
-import { IconArrowRight, IconCamera, IconDownload, IconFileText, IconRefreshCw, IconUpload } from '../components/Icons.jsx';
+import { IconArrowRight, IconCamera, IconDownload, IconFileText, IconRefreshCw, Upload } from '../components/Icons.jsx';
 
 function extensionOf(file) {
   const name = String(file?.name || '');
@@ -101,7 +101,7 @@ export default function Files() {
       <section className="imphgram-upload-panel">
         <input ref={inputRef} type="file" multiple hidden onChange={(event) => { const selected = [...event.target.files]; event.target.value = ''; uploadFiles(selected); }} />
         <div className="imphgram-upload-copy">
-          <span className="imphgram-upload-icon"><IconUpload size={22}/></span>
+          <span className="imphgram-upload-icon"><Upload size={22}/></span>
           <div><strong>Seret file ke sini, atau pilih dari perangkat.</strong><small>Jumlah file per unggahan tidak dibatasi. Maksimal {formatBytes(DEFAULT_MAX_BYTES.file)} per file.</small></div>
         </div>
         <button type="button" className="imphgram-yellow-button" onClick={openPicker} disabled={uploading}>
