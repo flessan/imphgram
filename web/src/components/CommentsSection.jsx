@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api';
 import CommentItem from './CommentItem.jsx';
-import { insertImageMarkdown, MAX_FILES_PER_POST, DEFAULT_MAX_BYTES } from '../utils/media.js';
+import { insertImageMarkdown, DEFAULT_MAX_BYTES } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
 import { IconComment, IconImage, IconSend } from './Icons.jsx';
 
@@ -160,11 +160,6 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
     const files = Array.from(event.target.files || []);
     event.target.value = '';
     if (!files.length || uploading) return;
-    if (files.length > MAX_FILES_PER_POST) {
-      setFormError(`Maksimal ${MAX_FILES_PER_POST} gambar per komentar.`);
-      return;
-    }
-
     setUploading(true);
     setUploadProgress(0);
     setFormError('');
