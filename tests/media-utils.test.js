@@ -91,6 +91,6 @@ describe('media classification', () => {
   it('exposes per-kind limits that the UI displays', () => {
     expect(DEFAULT_MAX_BYTES.avatar).toBeLessThan(DEFAULT_MAX_BYTES.banner);
     expect(DEFAULT_MAX_BYTES.banner).toBeLessThanOrEqual(DEFAULT_MAX_BYTES.media);
-    expect(DEFAULT_MAX_BYTES.file).toBe(25 * 1024 * 1024);
+    expect(DEFAULT_MAX_BYTES.file).toBe(10 * 1024 * 1024);
   });
 });
