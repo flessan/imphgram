@@ -45,7 +45,7 @@ function Brand({ compact = false }) {
   return <Link to="/" className="brand" aria-label="IMPHGRAM — Beranda"><span className="brand-mark"><BrandMark/></span>{!compact && <span className="brand-word">imphgram<span className="brand-dot">.</span></span>}</Link>;
 }
 export default function App() {
-  const { user, logout, unreadCount } = useAuth();
+  const { user, logout, unreadCount, setUnreadCount } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -156,7 +156,7 @@ export default function App() {
       </form>
       <div className="top-bar-actions">
         {user ? <>
-          <NotificationPopover user={user} unreadCount={unreadCount}/>
+          <NotificationPopover user={user} unreadCount={unreadCount} onUnreadCountChange={setUnreadCount}/>
           <AccountPopover user={user} onLogout={() => { logout(); navigate('/login'); }}/>
         </> : <Link to="/login" className="btn-tonal small">Masuk <IconArrowRight size={13}/></Link>}
       </div>
