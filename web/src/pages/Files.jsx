@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import api from '../api';
 import { formatBytes } from '../utils/format.js';
 import { DEFAULT_MAX_BYTES } from '../utils/media.js';
-import { relativeTime } from '../utils/time.js';
-import { IconArrowRight, IconCamera, IconDownload, IconFileText, IconRefreshCw, IconUpload, IconX } from '../components/Icons.jsx';
+import { relativeTime } from '../utils/format.js';
+import { IconArrowRight, IconCamera, IconDownload, IconFileText, IconRefreshCw, IconUpload } from '../components/Icons.jsx';
 
 function extensionOf(file) {
   const match = String(file?.name || '').match(/\\.([a-z0-9]{1,10})$/i);
