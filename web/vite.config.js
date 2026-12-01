@@ -9,11 +9,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       manifest: {
-        name: 'Anonimbuz — Platform Menulis & Berdiskusi',
-        short_name: 'Anonimbuz',
-        description: 'Platform sosial text-first untuk membaca, menulis, berdiskusi, dan berbagi ide melalui tulisan.',
-        theme_color: '#ffffff',
-        background_color: '#f0f2f5',
+        name: 'IMPHGRAM — Platform Menulis & Berdiskusi',
+        short_name: 'IMPHGRAM',
+        description: 'Ruang komunitas independen untuk berdiskusi dan berbagi dokumen. Gratis untuk komunitas.',
+        theme_color: '#e96148',
+        background_color: '#f4f2eb',
         display: 'standalone',
         scope: '/',
         start_url: '/',
@@ -21,33 +21,33 @@ export default defineConfig({
         categories: ['social', 'productivity', 'books'],
         icons: [
           {
-            src: '/anon-icon.png',
-            sizes: '512x512',
-            type: 'image/png',
+            src: '/imphgram-icon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
             purpose: 'any maskable'
           }
         ],
         shortcuts: [
           {
-            name: 'Buat Post',
-            short_name: 'Post',
-            description: 'Tulis ide baru di Anonimbuz',
+            name: 'Mulai Diskusi',
+            short_name: 'Diskusi',
+            description: 'Tulis ide baru di IMPHGRAM',
             url: '/?compose=true',
-            icons: [{ src: '/anon-icon.png', sizes: '512x512', type: 'image/png' }]
+            icons: [{ src: '/imphgram-icon.svg', sizes: 'any', type: 'image/svg+xml' }]
           },
           {
             name: 'Jelajah',
             short_name: 'Jelajah',
             description: 'Temukan tulisan dan tag populer',
             url: '/explore',
-            icons: [{ src: '/anon-icon.png', sizes: '512x512', type: 'image/png' }]
+            icons: [{ src: '/imphgram-icon.svg', sizes: 'any', type: 'image/svg+xml' }]
           },
           {
-            name: 'Bookmark',
-            short_name: 'Bookmark',
+            name: 'Berkas',
+            short_name: 'Berkas',
             description: 'Buka tulisan yang tersimpan',
-            url: '/bookmarks',
-            icons: [{ src: '/anon-icon.png', sizes: '512x512', type: 'image/png' }]
+            url: '/files',
+            icons: [{ src: '/imphgram-icon.svg', sizes: 'any', type: 'image/svg+xml' }]
           }
         ]
       },
