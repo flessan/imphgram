@@ -4,7 +4,7 @@ import api from '../api';
 import { relativeTime } from '../utils/format.js';
 import { IconArrowRight, IconBell, IconCheck, IconNotification } from './Icons.jsx';
 
-export default function NotificationPopover({ user, unreadCount = 0 }) {
+export default function NotificationPopover({ user, unreadCount = 0, onUnreadCountChange }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -45,6 +45,8 @@ export default function NotificationPopover({ user, unreadCount = 0 }) {
   async function openNotification(notification) {
     if (!notification.isRead) {
       await api.patch(`/notifications/${notification.id}/read`).catch(() => {});
+      const count = await api.get('/notifications/unread-count').catch(() => null);
+      if (count?.data) onUnreadCountChange?.(count.data.count ?? count.data.unreadCount ?? 0);
     }
     setOpen(false);
     navigate(notification.deepLink || '/notifications');
