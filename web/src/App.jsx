@@ -75,7 +75,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('anomia_theme', themeMode);
-    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', theme === 'dark' ? '#191b1e' : '#ffffff'));
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', theme === 'dark' ? '#1d211e' : '#f4f2eb'));
     applyAccentColor(ACCENT_PRESETS[accentIndex], theme);
   }, [theme, themeMode, accentIndex]);
   useEffect(() => {
@@ -116,7 +116,7 @@ export default function App() {
   }, [user, location.search]);
   useKeyboardShortcuts({ onOpenComposer: () => openComposer(), onToggleTheme: toggleTheme, onShowShortcuts: () => setShortcutsOpen(true), onSearch: () => { if (window.innerWidth < 900) navigate('/explore'); else searchRef.current?.focus(); }, isLoggedIn: !!user, suspended: composerOpen || shortcutsOpen || playgroundOpen });
   const routes = <Routes>
-    <Route path="/" element={<RequireAuth><Feed/></RequireAuth>}/>
+    <Route path="/" element={<Feed/>}/>
     <Route path="/explore" element={<Explore/>}/>
     <Route path="/files" element={<Files/>}/>
     <Route path="/login" element={<Login/>}/>
