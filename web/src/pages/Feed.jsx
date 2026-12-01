@@ -6,8 +6,6 @@ import { useAuth } from '../auth.jsx';
 import { CreatePostBar } from '../components/Composer.jsx';
 import PostCard from '../components/PostCard.jsx';
 import OnboardingModal from '../components/OnboardingModal.jsx';
-import DailyPromptCard from '../components/DailyPromptCard.jsx';
-import StoriesContainer from '../components/StoriesContainer.jsx';
 import { IconClock, IconFileText, IconHeart, IconRefreshCw, IconSparkles, IconUsers } from '../components/Icons.jsx';
 
 /* ============================================
@@ -17,7 +15,7 @@ import { IconClock, IconFileText, IconHeart, IconRefreshCw, IconSparkles, IconUs
    ============================================ */
 
 const TABS = [
-  { id: 'for_you', label: 'Untuk kamu', icon: IconSparkles, endpoint: '/feed/for-you' },
+  { id: 'for_you', label: 'Semua diskusi', icon: IconSparkles, endpoint: '/feed/for-you' },
   { id: 'following', label: 'Mengikuti', icon: IconUsers, endpoint: '/posts/feed', requiresAuth: true },
   { id: 'recent', label: 'Terbaru', icon: IconClock, endpoint: '/feed/recent' },
 ];
@@ -166,7 +164,12 @@ export default function Feed() {
 
   return (
     <div className="feed-page">
-      <StoriesContainer />
+      <header className="imphgram-feed-heading">
+        <p className="imphgram-kicker">RUANG KOMUNITAS</p>
+        <h1>Diskusi</h1>
+        <p>Obrolan, pertanyaan, dan hal-hal yang ingin dibagikan.</p>
+      </header>
+      {user && <CreatePostBar />}
 
       <div className="feed-toolbar">
         <div className="feed-tabs" role="tablist" aria-label="Jenis feed">
@@ -201,9 +204,6 @@ export default function Feed() {
         </button>
       </div>
 
-      {user && <CreatePostBar />}
-      {user && <DailyPromptCard />}
-
       {feedError && (
         <div className="inline-alert error" role="alert" style={{ margin: '0 12px 14px' }}>
           <span>{feedError}</span>
@@ -226,18 +226,18 @@ export default function Feed() {
         <div className="empty-state">
           <div className="empty-state-icon" aria-hidden="true">{activeTab === 'following' ? <IconHeart size={24}/> : <IconFileText size={18}/>}</div>
           <h3 className="empty-state-title">
-            {activeTab === 'following' ? 'Feed mengikuti masih kosong' : 'Belum ada postingan'}
+            {activeTab === 'following' ? 'Feed mengikuti masih kosong' : 'Belum ada diskusi'}
           </h3>
           <p className="empty-state-text">
             {activeTab === 'following'
               ? 'Ikuti beberapa penulis dan feed ini akan terisi dengan tulisan mereka.'
-              : 'Jadilah yang pertama membagikan tulisan. Platform ini hidup dari kata-kata Anda.'}
+              : 'Mulai percakapan pertama di ruang ini.'}
           </p>
           {activeTab === 'following'
             ? <Link to="/explore" className="btn-filled">Jelajahi pengguna</Link>
             : (
               <button type="button" className="btn-filled" onClick={() => window.dispatchEvent(new CustomEvent('open-composer-modal'))}>
-                Tulis sesuatu
+                Mulai diskusi
               </button>
             )}
         </div>
