@@ -166,11 +166,11 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('Feed page', () => {
-  it('renders tabs, stories and posts', async () => {
+  it('renders discussion filters and posts without a stories rail', async () => {
     renderRoute('/', <Feed />);
-    expect(screen.getByRole('tab', { name: /Untuk kamu/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Semua diskusi/ })).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/Halo dunia/)).toBeTruthy());
-    expect(screen.getByRole('list', { name: 'Aktif hari ini' })).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Aktif hari ini' })).toBeNull();
   });
 });
 
