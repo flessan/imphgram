@@ -221,7 +221,7 @@ postsApp.post('/', authRequired, async (c) => {
         userId,
         postId: null,
         provider: 'TELEGRAPH',
-        kind: { in: ['POST', 'GIF'] },
+        kind: { in: ['POST', 'GIF', 'FILE'] },
       },
       data: { postId: post.id },
     });
