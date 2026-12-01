@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  extractImageUrls, stripImages, insertImageMarkdown, isGifUrl, isImageUrl,
+  extractImageUrls, stripImages, insertImageMarkdown, extractFileUrls, stripFileLinks, insertFileMarkdown, isGifUrl, isImageUrl,
   aspectRatioOf, mediaGridClass, DEFAULT_MAX_BYTES,
 } from '../web/src/utils/media.js';
 
@@ -21,6 +21,26 @@ describe('extractImageUrls', () => {
   it('returns an empty array for text-only content', () => {
     expect(extractImageUrls('tidak ada gambar')).toEqual([]);
     expect(extractImageUrls(null)).toEqual([]);
+  });
+});
+
+describe('generic file links', () => {
+  it('extracts uploaded file links without treating image markdown as files', () => {
+    const content = 'Dokumen [Panduan.pdf](https://telestorage.pages.dev/p/abcdefgh1234/media/panduan.pdf) dan ![gambar](https://telestorage.pages.dev/p/abcdefgh1234/media/a.png)';
+    expect(extractFileUrls(content)).toEqual([{
+      url: 'https://telestorage.pages.dev/p/abcdefgh1234/media/panduan.pdf',
+      name: 'Panduan.pdf',
+    }]);
+  });
+
+  it('strips file links and preserves normal text', () => {
+    expect(stripFileLinks('Baca ini [tool.bin](https://telestorage.pages.dev/p/abcdefgh1234/media/tool.bin) ya'))
+      .toBe('Baca ini  ya');
+  });
+
+  it('inserts file links as simple Markdown links for legacy draft compatibility', () => {
+    expect(insertFileMarkdown('Catatan', 'https://telestorage.pages.dev/p/abcdefgh1234/media/tool.bin', 'tool.bin'))
+      .toBe('Catatan\\n\\n[tool.bin](https://telestorage.pages.dev/p/abcdefgh1234/media/tool.bin)');
   });
 });
 
@@ -59,7 +79,7 @@ describe('media classification', () => {
     expect(mediaGridClass(2)).toBe('media-grid two');
     expect(mediaGridClass(3)).toBe('media-grid three');
     expect(mediaGridClass(4)).toBe('media-grid four');
-    expect(mediaGridClass(9)).toBe('media-grid four');
+    expect(mediaGridClass(9)).toBe('media-grid many');
   });
 
   it('computes aspect ratios with a safe fallback', () => {
@@ -71,5 +91,6 @@ describe('media classification', () => {
   it('exposes per-kind limits that the UI displays', () => {
     expect(DEFAULT_MAX_BYTES.avatar).toBeLessThan(DEFAULT_MAX_BYTES.banner);
     expect(DEFAULT_MAX_BYTES.banner).toBeLessThanOrEqual(DEFAULT_MAX_BYTES.media);
+    expect(DEFAULT_MAX_BYTES.file).toBe(25 * 1024 * 1024);
   });
 });
