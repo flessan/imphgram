@@ -73,7 +73,7 @@ export function insertFileMarkdown(content, url, name = 'Berkas') {
   const safeName = [...String(name || 'Berkas')].filter((char) => char !== '[' && char !== ']' && char.charCodeAt(0) !== 92).join('').slice(0, 160);
   const markdown = `[${safeName}](${url})`;
   const current = String(content || '');
-  return current.trim() ? `${current.trimEnd()}\\n\\n${markdown}` : markdown;
+  return current.trim() ? current.trimEnd() + String.fromCharCode(10, 10) + markdown : markdown;
 }
 
 export function isGifUrl(url) {
