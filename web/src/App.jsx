@@ -40,7 +40,7 @@ function RequireAuth({ children }) {
   return children;
 }
 function Brand({ compact = false }) {
-  return <Link to="/" className="brand" aria-label="IMPHGRAM — Beranda"><span className="brand-mark"><BrandMark/></span>{!compact && <span className="brand-word">anonimbuz<span className="brand-dot">.</span></span>}</Link>;
+  return <Link to="/" className="brand" aria-label="IMPHGRAM — Beranda"><span className="brand-mark"><BrandMark/></span>{!compact && <span className="brand-word">imphgram<span className="brand-dot">.</span></span>}</Link>;
 }
 export default function App() {
   const { user, logout, unreadCount } = useAuth();
@@ -115,7 +115,7 @@ export default function App() {
     }
   }, [user, location.search]);
   useKeyboardShortcuts({ onOpenComposer: () => openComposer(), onToggleTheme: toggleTheme, onShowShortcuts: () => setShortcutsOpen(true), onSearch: () => { if (window.innerWidth < 900) navigate('/explore'); else searchRef.current?.focus(); }, isLoggedIn: !!user, suspended: composerOpen || shortcutsOpen || playgroundOpen });
-  const routes = <Routes>  const routes = <Routes>
+  const routes = <Routes>
     <Route path="/" element={<RequireAuth><Feed/></RequireAuth>}/>
     <Route path="/explore" element={<Explore/>}/>
     <Route path="/files" element={<Files/>}/>
@@ -161,7 +161,7 @@ export default function App() {
     <div className="app-body imphgram-app-body">
       <main ref={mainRef} className="container" id="main-content" tabIndex={-1}><Suspense fallback={<Skeleton count={3}/>}><div className="page-transition" ref={pageRef} key={location.pathname}>{routes}</div></Suspense></main>
     </div>
-    <BackToTop/>    <BackToTop/>
+    <BackToTop/>
     {user && <ComposerModal isOpen={composerOpen} initialContent={composerInitialContent} initialDraft={composerInitialDraft} onClose={() => { setComposerOpen(false); setComposerInitialContent(''); setComposerInitialDraft(null); }}/>} 
     <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)}/>
     <PlaygroundModal open={playgroundOpen} onClose={() => setPlaygroundOpen(false)} theme={theme} themeMode={themeMode} setThemeMode={setThemeMode} toggleTheme={toggleTheme} accentIndex={accentIndex} setAccent={setAccent} presets={ACCENT_PRESETS}/>
