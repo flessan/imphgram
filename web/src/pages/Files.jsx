@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
-import { formatBytes } from '../utils/format.js';
+import { formatBytes, relativeTime } from '../utils/format.js';
 import { DEFAULT_MAX_BYTES } from '../utils/media.js';
-import { relativeTime } from '../utils/format.js';
 import { IconArrowRight, IconCamera, IconDownload, IconFileText, IconRefreshCw, IconUpload } from '../components/Icons.jsx';
 
 function extensionOf(file) {
-  const match = String(file?.name || '').match(/\\.([a-z0-9]{1,10})$/i);
-  return (match?.[1] || 'FILE').toUpperCase();
+  const name = String(file?.name || '');
+  const candidate = name.includes('.') ? name.split('.').pop() : 'FILE';
+  return /^[a-z0-9]{1,10}$/i.test(candidate) ? candidate.toUpperCase() : 'FILE';
 }
 
 export default function Files() {
@@ -31,7 +31,7 @@ export default function Files() {
         api.get('/media/gallery?limit=48' + (nextCursor ? `&cursor=${encodeURIComponent(nextCursor)}` : '')),
         api.get('/media/usage'),
       ]);
-      const incoming = gallery.data.media || gallery.data.assets || [];
+      const incoming = (gallery.data.media || gallery.data.assets || []).filter((asset) => !['AVATAR', 'BANNER'].includes(asset.kind));
       setAssets((current) => nextCursor ? [...current, ...incoming] : incoming);
       setCursor(gallery.data.nextCursor || null);
       setHasMore(Boolean(gallery.data.hasMore));
