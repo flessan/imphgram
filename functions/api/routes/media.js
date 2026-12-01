@@ -2,17 +2,19 @@ import { Hono } from "hono";
 import { authRequired } from "../middleware/auth.js";
 import {
   uploadTelegraphMedia,
+  uploadTelegraphFile,
   mirrorRemoteMedia,
   mediaLimitForKind,
   isTelegraphConfigured,
   TELEGRAPH_MEDIA_MAX_BYTES,
+  TELEGRAPH_FILE_MAX_BYTES,
 } from "../services/telegraphStorage.js";
 import { classifyMediaUrl, recordMediaAsset, mediaUsage, extractInlineImages } from "../lib/media.js";
 import { isGifUrl } from "../lib/media.js";
 
 const mediaApp = new Hono();
 
-const SUPPORTED_KINDS = new Set(["media", "avatar", "banner"]);
+const SUPPORTED_KINDS = new Set(["media", "file", "avatar", "banner"]);
 
 function errorResponse(c, error) {
   const code = error?.code || "media_upload_failed";
@@ -21,7 +23,7 @@ function errorResponse(c, error) {
     telegraph_not_configured: "Penyimpanan media belum dikonfigurasi di server.",
     telegraph_invalid_configuration: "Konfigurasi penyimpanan media tidak valid.",
     file_too_large: "Ukuran berkas melebihi batas yang diizinkan.",
-    unsupported_media_type: "Format berkas tidak didukung. Gunakan JPEG, PNG, WebP, GIF, atau AVIF.",
+    unsupported_media_type: "Format gambar tidak didukung. Untuk berkas umum, gunakan pilihan Berkas.",
     no_file: "Tidak ada berkas yang diunggah.",
     empty_file: "Berkas kosong.",
     telegraph_rate_limited: "Penyimpanan media sedang sibuk. Coba lagi sebentar.",
@@ -39,11 +41,12 @@ mediaApp.get("/capabilities", (c) => {
     maxBytes: TELEGRAPH_MEDIA_MAX_BYTES,
     maxBytesByKind: {
       media: mediaLimitForKind("media"),
+      file: TELEGRAPH_FILE_MAX_BYTES,
       avatar: mediaLimitForKind("avatar"),
       banner: mediaLimitForKind("banner"),
     },
     acceptedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"],
-    maxFilesPerPost: 4,
+    acceptAnyFile: true,
     animatedGif: true,
   });
 });
@@ -86,12 +89,18 @@ mediaApp.post("/upload", authRequired, async (c) => {
   const kind = SUPPORTED_KINDS.has(requestedKind) ? requestedKind : "media";
 
   try {
-    const media = await uploadTelegraphMedia(c.env, file, `posts/${userId}/media`, { kind });
+    const media = kind === "file"
+      ? await uploadTelegraphFile(c.env, file, `posts/${userId}/media`)
+      : await uploadTelegraphMedia(c.env, file, `posts/${userId}/media`, { kind });
     const asset = await recordMediaAsset(prisma, {
       userId,
-      kind: kind === "media" ? (isGifUrl(media.url) ? "GIF" : "POST") : kind === "avatar" ? "AVATAR" : "BANNER",
+      kind: kind === "file" ? "FILE" : kind === "media" ? (isGifUrl(media.url) ? "GIF" : "POST") : kind === "avatar" ? "AVATAR" : "BANNER",
       media,
-      meta: { alt: String(body?.alt || "").slice(0, 200) || null, name: media.name },
+      meta: {
+        alt: String(body?.alt || "").slice(0, 200) || null,
+        name: media.name,
+        extension: media.extension || null,
+      },
       env: c.env,
     });
 
@@ -123,6 +132,7 @@ mediaApp.get("/gallery", authRequired, async (c) => {
         width: true,
         height: true,
         byteSize: true,
+        meta: true,
         postId: true,
         createdAt: true,
       },
@@ -135,6 +145,7 @@ mediaApp.get("/gallery", authRequired, async (c) => {
       media: items.map((asset) => ({
         ...asset,
         isGif: asset.kind === "GIF" || isGifUrl(asset.url),
+        name: asset.meta && typeof asset.meta === "object" ? asset.meta.name || null : null,
         provider: asset.provider.toLowerCase(),
       })),
       nextCursor: hasMore ? items[items.length - 1].id : null,

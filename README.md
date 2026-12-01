@@ -22,11 +22,11 @@ Prinsip utamanya sederhana: komunikasi lebih dulu, dokumen menyatu dengan percak
 
 ## Status implementasi
 
-Rework ini mempertahankan fondasi Anonimbuz yang sudah ada. Fitur yang tersedia saat ini mencakup akun pengguna, feed diskusi, komentar bertingkat, reaksi, notifikasi, bookmark, profil, moderasi, dan unggahan media gambar.
+Rework ini mempertahankan fondasi Anonimbuz yang sudah ada. Fitur yang tersedia mencakup akun pengguna, feed diskusi, komentar bertingkat, reaksi, notifikasi, bookmark, profil, moderasi, unggahan gambar, dan berbagi file umum.
 
-**DM dan pengiriman dokumen umum belum aktif.** Integrasi media saat ini menggunakan Telegraph Cloud dan dibatasi untuk JPEG, PNG, WebP, GIF, dan AVIF hingga 5 MiB per file. Halaman Berkas pada versi rework ini merupakan penanda arah produk, bukan uploader aktif.
+**Direct message pribadi belum tersedia.** Halaman Berkas sudah memiliki uploader dan perpustakaan file. Composer diskusi mendukung lampiran gambar maupun berkas umum, termasuk `.bin`, tanpa batas jumlah lampiran per postingan.
 
-Composer baru dapat menampilkan unggahan gambar sebagai lampiran tanpa menulis URL atau sintaks Markdown di kolom pesan. Lampiran gambar baru dikaitkan ke postingan melalui ID aset yang divalidasi di backend. Konten lama yang menyimpan gambar dalam format Markdown tetap didukung.
+Semua kredensial penyimpanan tetap berada di backend. File umum dibatasi 10 MiB per berkas agar upload tetap stabil; format yang tidak dikenali disimpan dan disajikan sebagai `application/octet-stream`, bukan dijalankan sebagai konten aktif. Konten lama yang menyimpan gambar dalam Markdown tetap didukung.
 
 Penyedia penyimpanan dokumen akan dipisahkan melalui adapter di sisi backend. API provider tidak boleh dipanggil langsung dari browser dan kredensial tidak boleh dikirim ke frontend. Dukungan kedaluwarsa hanya boleh ditampilkan setelah penghapusan dari provider benar-benar dapat dijamin.
 
@@ -48,7 +48,7 @@ Penyedia penyimpanan dokumen akan dipisahkan melalui adapter di sisi backend. AP
 | API | Hono on Cloudflare Pages Functions |
 | Database | Neon PostgreSQL |
 | ORM | Prisma |
-| Current image storage | Telegraph Cloud |
+| Image and file storage | Telegraph Cloud |
 | Security | Cloudflare Turnstile, JWT auth, rate limiting, validation |
 
 ## Architecture
@@ -58,7 +58,7 @@ Anonimbuz/
 ├── functions/api/       # Hono API and edge middleware
 │   ├── middleware/      # Auth, rate limiting, security checks
 │   ├── routes/          # Auth, posts, comments, media, moderation, etc.
-│   ├── services/        # Telegraph Cloud image storage adapter
+│   ├── services/        # Telegraph Cloud image and generic file adapter
 │   └── lib/             # Validation, serialization, privacy helpers
 ├── web/                 # React + Vite application
 │   └── src/
@@ -124,16 +124,19 @@ Verify that `/api/health/db` reports `schema: "current"`. Do not use `prisma db 
 
 `node scripts/check-syntax.mjs` checks backend JavaScript and parses JSX before the production build.
 
-## Current image storage: Telegraph Cloud
+## Media and file storage: Telegraph Cloud
 
-All new image uploads are handled by the server-side Telegraph Cloud adapter. Storage credentials stay in Cloudflare Pages Functions and must never be sent to the browser.
+All new image and file uploads are handled by server-side Telegraph Cloud adapters. Storage credentials stay in Cloudflare Pages Functions and must never be sent to the browser.
 
 The current integration supports:
 
 - Profile avatars and banners.
 - Images and animated GIFs attached to posts, comments, and replies.
-- JPEG, PNG, WebP, GIF, and AVIF.
-- Up to 4 images per selection, with a 5 MiB limit per file.
+- General files of any extension, including `.bin`, attached to discussions or uploaded to Berkas.
+- Known image, PDF, ZIP, gzip, and RAR signatures receive a suitable passive content type; unknown types remain `application/octet-stream`.
+- Profile avatars and banners retain smaller image-specific limits.
+- The chat composer and Berkas library accept any file extension, including `.bin`, without a fixed attachment-count limit.
+- General files are limited to 10 MiB per file; unknown or executable-like formats are served as `application/octet-stream` rather than inline HTML.
 
 Configure these variables in Cloudflare Pages for both Production and Preview:
 
@@ -146,7 +149,11 @@ Configure these variables in Cloudflare Pages for both Production and Preview:
 
 Telegraph Cloud also needs its own Telegram and KV bindings. The server generates object keys and public links. Never accept a project ID, bucket, or object key from the browser as an authorization input.
 
-Existing media URLs are not rewritten. Previously stored Cloudinary URLs continue to render, while new image uploads use Telegraph Cloud.
+Existing media URLs are not rewritten. Previously stored Cloudinary URLs continue to render, while new image and file uploads use Telegraph Cloud.
+
+## Community map attribution
+
+The GeoJSON province boundaries used by the member map are based on **Indonesia GeoJSON & TopoJSON Maps (38 Provinces)** by [denyherianto](https://github.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Province counts are aggregate totals only; member identity and precise location are not exposed.
 
 ## Security
 
@@ -159,9 +166,9 @@ Existing media URLs are not rewritten. Previously stored Cloudinary URLs continu
 
 ## Roadmap
 
-1. **Community foundation:** simplify navigation, clarify public discussion, and establish the IMPHGRAM identity.
+1. **Community foundation:** simplify navigation, add the dynamic homepage, and establish the independent IMPHGRAM identity.
 2. **Direct conversations:** private one-to-one messages, conversation list, unread state, and safe message delivery.
-3. **Document sharing:** provider adapter, upload validation, document previews, share links, access controls, and provider-side deletion.
+3. **File collaboration:** richer document previews, optional sharing controls, access management, and provider-side deletion tools.
 4. **Community spaces:** optional topic-based rooms and better document discovery.
 
 The roadmap does not imply that unfinished features are already available.

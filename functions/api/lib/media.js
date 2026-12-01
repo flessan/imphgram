@@ -36,7 +36,7 @@ export function extractInlineImages(content) {
   const found = [];
   const seen = new Set();
 
-  const markdown = /!\[([^\]]{0,200})\]\(\s*(https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\s*\)/gi;
+  const markdown = /!\[([^\]]{1,180})\]\(\s*(https?:\/\/[^\s)]+)\s*\)/gi;
   let match;
   while ((match = markdown.exec(value))) {
     const url = match[2];
@@ -65,31 +65,67 @@ export function looksLikeImageUrl(url) {
 }
 
 /**
+ * Files inserted by the chat-style composer use ordinary Markdown links.
+ * Only provider-owned URLs are indexed, so outbound links are never treated
+ * as uploads or attachment permissions.
+ */
+export function extractInlineFiles(content) {
+  const value = String(content || '');
+  const markdown = /(?<!!)\[([^\]]{1,180})\]\(\s*(https?:\/\/[^\s)]+)\s*\)/gi;
+  const found = [];
+  const seen = new Set();
+  let match;
+  while ((match = markdown.exec(value))) {
+    const url = match[2];
+    if (seen.has(url)) continue;
+    seen.add(url);
+    found.push({ url, name: (match[1] || 'Berkas').slice(0, 180) });
+  }
+  return found;
+}
+
+/**
  * Record every inline image of a post/comment in the media registry.
  * Failures are swallowed: media bookkeeping must never break publishing.
  */
 export async function syncInlineMedia(prisma, { userId, postId = null, content, kind = 'POST', env }) {
-  const images = extractInlineImages(content);
-  if (!images.length) return [];
+  const images = extractInlineImages(content).map((item) => ({ ...item, assetKind: kind === 'COMMENT' ? 'COMMENT' : isGifUrl(item.url) ? 'GIF' : 'POST' }));
+  const files = kind === 'COMMENT' ? [] : extractInlineFiles(content)
+    .filter((item) => classifyMediaUrl(item.url, env) === 'TELEGRAPH')
+    .map((item) => ({ ...item, assetKind: 'FILE' }));
+  const assets = [...images, ...files];
+  if (!assets.length) return [];
 
   const created = [];
-  for (const image of images) {
+  for (const item of assets) {
     try {
-      const provider = classifyMediaUrl(image.url, env);
+      const provider = classifyMediaUrl(item.url, env);
       const existing = await prisma.mediaAsset.findFirst({
-        where: { url: image.url, postId: postId || undefined },
+        where: item.assetKind === 'FILE'
+          ? { url: item.url, userId: userId || null, postId: null }
+          : { url: item.url, postId: postId || undefined },
         select: { id: true },
       });
-      if (existing) continue;
+      if (existing) {
+        if (item.assetKind === 'FILE' && postId) {
+          await prisma.mediaAsset.update({
+            where: { id: existing.id },
+            data: { postId },
+          });
+        }
+        continue;
+      }
 
       created.push(await prisma.mediaAsset.create({
         data: {
           userId: userId || null,
           postId: postId || null,
           provider,
-          kind: kind === 'COMMENT' ? 'COMMENT' : isGifUrl(image.url) ? 'GIF' : 'POST',
-          url: image.url,
-          meta: { alt: image.alt || '', source: 'inline-markdown' },
+          kind: item.assetKind,
+          url: item.url,
+          meta: item.assetKind === 'FILE'
+            ? { name: item.name || 'Berkas', source: 'inline-file-link' }
+            : { alt: item.alt || '', source: 'inline-markdown' },
         },
       }));
     } catch (error) {

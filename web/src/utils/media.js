@@ -4,10 +4,11 @@
 // aspect-ratio layout classes and URL classification for the gallery/media tab.
 
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
-export const ACCEPT_ATTRIBUTE = 'image/jpeg,image/png,image/webp,image/gif,image/avif';
-export const MAX_FILES_PER_POST = 4;
+export const ACCEPT_ATTRIBUTE = '';
+
 export const DEFAULT_MAX_BYTES = {
   media: 5 * 1024 * 1024,
+  file: 10 * 1024 * 1024,
   avatar: 2 * 1024 * 1024,
   banner: 4 * 1024 * 1024,
 };
@@ -46,7 +47,33 @@ export function insertImageMarkdown(content, url, alt = 'gambar') {
   const safeAlt = String(alt || 'gambar').replace(/[[\]\\]/g, '').slice(0, 80);
   const markdown = `![${safeAlt}](${url})`;
   const current = String(content || '');
-  return current.trim() ? `${current.trimEnd()}\n\n${markdown}` : markdown;
+  return current.trim() ? `${current.trimEnd()}${String.fromCharCode(10).repeat(2)}${markdown}` : markdown;
+}
+
+const MARKDOWN_FILE = /(?<!!)\[([^\]]{1,180})\]\((https?:\/\/[^\s)]+\/p\/[A-Za-z0-9_-]{8,64}\/[^\s)]+)\)/gi;
+
+export function extractFileUrls(content) {
+  const value = String(content || '');
+  const files = [];
+  const seen = new Set();
+  let match;
+  while ((match = MARKDOWN_FILE.exec(value))) {
+    if (seen.has(match[2])) continue;
+    seen.add(match[2]);
+    files.push({ url: match[2], name: match[1] || 'Berkas' });
+  }
+  return files;
+}
+
+export function stripFileLinks(content) {
+  return String(content || '').replace(MARKDOWN_FILE, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export function insertFileMarkdown(content, url, name = 'Berkas') {
+  const safeName = [...String(name || 'Berkas')].filter((char) => char !== '[' && char !== ']' && char.charCodeAt(0) !== 92).join('').slice(0, 160);
+  const markdown = `[${safeName}](${url})`;
+  const current = String(content || '');
+  return current.trim() ? current.trimEnd() + String.fromCharCode(10, 10) + markdown : markdown;
 }
 
 export function isGifUrl(url) {
@@ -67,7 +94,8 @@ export function mediaGridClass(count) {
   if (count <= 1) return 'media-grid single';
   if (count === 2) return 'media-grid two';
   if (count === 3) return 'media-grid three';
-  return 'media-grid four';
+  if (count === 4) return 'media-grid four';
+  return 'media-grid many';
 }
 
 /**
@@ -119,12 +147,14 @@ export function downloadJson(filename, payload) {
 export default {
   ACCEPTED_IMAGE_TYPES,
   ACCEPT_ATTRIBUTE,
-  MAX_FILES_PER_POST,
   DEFAULT_MAX_BYTES,
   extractImageUrls,
   stripImages,
   insertImageMarkdown,
   isGifUrl,
+  extractFileUrls,
+  stripFileLinks,
+  insertFileMarkdown,
   isImageUrl,
   aspectRatioOf,
   mediaGridClass,

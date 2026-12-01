@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { mediaGridClass, isGifUrl, isImageUrl } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
-import { IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconGif, IconPlay } from './Icons.jsx';
+import { IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconGif, IconPlay, IconFileText } from './Icons.jsx';
 
 /* ============================================
    MEDIA GRID
@@ -75,7 +75,9 @@ function MediaTile({ item, index, onOpen, className = '' }) {
 }
 
 export default function MediaGrid({ media = [], postId }) {
-  const items = (media || []).filter((item) => item?.url).slice(0, 4);
+  const valid = (media || []).filter((item) => item?.url);
+  const files = valid.filter((item) => item.kind === 'FILE' && !item.contentType?.startsWith('image/') && !item.contentType?.startsWith('video/'));
+  const items = valid.filter((item) => !files.includes(item));
   const [openIndex, setOpenIndex] = useState(-1);
   const closeRef = useRef(null);
   const galleryRef = useRef(null);
@@ -119,13 +121,13 @@ export default function MediaGrid({ media = [], postId }) {
     };
   }, [openIndex, close, step]);
 
-  if (!items.length) return null;
+  if (!items.length && !files.length) return null;
 
   const active = openIndex >= 0 ? items[openIndex] : null;
 
   return (
     <>
-      <div className={`${mediaGridClass(items.length)} ${items.length === 1 ? 'media-single-wrap' : ''}`} data-post={postId}>
+      {items.length > 0 && <div className={`${mediaGridClass(items.length)} ${items.length === 1 ? 'media-single-wrap' : ''}`} data-post={postId}>
         {items.map((item, index) => (
           <MediaTile
             key={`${item.url}-${index}`}
@@ -135,7 +137,16 @@ export default function MediaGrid({ media = [], postId }) {
             className={index === 0 ? 'media-primary' : ''}
           />
         ))}
-      </div>
+      </div>}
+      {files.length > 0 && <div className="media-file-list" aria-label="Berkas terlampir">
+        {files.map((file) => (
+          <a key={file.id || file.url} className="media-file-card" href={file.url} target="_blank" rel="noopener noreferrer" download>
+            <span className="media-file-icon"><IconFileText size={21}/></span>
+            <span className="media-file-main"><strong>{file.name || file.alt || 'Berkas'}</strong><small>{file.contentType || 'application/octet-stream'}{file.size ? ` · ${formatBytes(file.size)}` : ''}</small></span>
+            <IconDownload size={16}/>
+          </a>
+        ))}
+      </div>}
 
       {active && createPortal(
         <div

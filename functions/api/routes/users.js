@@ -8,6 +8,7 @@ import { isBlockedBetween } from '../lib/privacy.js';
 import { clampString, isValidHttpUrl } from '../lib/validation.js';
 
 const usersApp = new Hono();
+const INDONESIA_PROVINCES = new Set(["Aceh","Bali","Banten","Bengkulu","DKI Jakarta","Daerah Istimewa Yogyakarta","Gorontalo","Jambi","Jawa Barat","Jawa Tengah","Jawa Timur","Kalimantan Barat","Kalimantan Selatan","Kalimantan Tengah","Kalimantan Timur","Kalimantan Utara","Kepulauan Bangka Belitung","Kepulauan Riau","Lampung","Maluku","Maluku Utara","Nusa Tenggara Barat","Nusa Tenggara Timur","Papua","Papua Barat","Papua Barat Daya","Papua Pegunungan","Papua Selatan","Papua Tengah","Riau","Sulawesi Barat","Sulawesi Selatan","Sulawesi Tengah","Sulawesi Tenggara","Sulawesi Utara","Sumatera Barat","Sumatera Selatan","Sumatera Utara"]);
 
 // Helper untuk konversi user ke JSON publik.
 // Only fields the profile UI renders are exposed; e-mail/credential columns and
@@ -20,6 +21,7 @@ function userToPublicJSON(user, currentUserId = null) {
         username: user.username,
         displayName: user.displayName || user.username,
         bio: user.bio || '',
+        ...(currentUserId && currentUserId === user.id ? { province: user.province || '' } : {}),
         avatarUrl: user.avatarUrl || '',
         bannerUrl: user.bannerUrl || '',
         followersCount: user._count?.followers || 0,
@@ -125,6 +127,37 @@ async function handleProfileUpload(c, { field, prefixSegment, kind }) {
         );
     }
 }
+
+// GET /users/community-stats — public aggregates only; no member identities or city-level data.
+usersApp.get('/community-stats', authOptional, async (c) => {
+    const prisma = c.get('prisma');
+    try {
+        const [memberCount, discussionCount, grouped] = await Promise.all([
+            prisma.user.count({ where: { isBanned: { not: true } } }),
+            prisma.post.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+            prisma.user.groupBy({
+                by: ['province'],
+                where: { isBanned: { not: true }, province: { not: null } },
+                _count: { _all: true },
+            }),
+        ]);
+        const provinceCounts = {};
+        for (const entry of grouped) {
+            if (entry.province && INDONESIA_PROVINCES.has(entry.province)) {
+                provinceCounts[entry.province] = entry._count?._all || 0;
+            }
+        }
+        return c.json({
+            memberCount,
+            discussionCount,
+            activeProvinceCount: Object.values(provinceCounts).filter((count) => count > 0).length,
+            provinceCounts,
+        });
+    } catch (error) {
+        console.error('[users] community stats failed:', error?.message || error);
+        return c.json({ error: 'Gagal memuat statistik komunitas.' }, 500);
+    }
+});
 
 usersApp.get('/search', authOptional, async (c) => {
     const prisma = c.get('prisma');
@@ -442,7 +475,7 @@ usersApp.patch('/me', authRequired, async (c) => {
     const userId = c.get('userId');
     const body = await c.req.json();
 
-    const { displayName, bio, githubUrl, instagramUrl, twitterUrl, facebookUrl } = body;
+    const { displayName, bio, province, githubUrl, instagramUrl, twitterUrl, facebookUrl } = body;
 
     const update = {};
     if (displayName !== undefined) {
@@ -451,6 +484,13 @@ usersApp.patch('/me', authRequired, async (c) => {
         update.displayName = cleaned;
     }
     if (bio !== undefined) update.bio = clampString(bio, 280);
+    if (province !== undefined) {
+        const cleanedProvince = clampString(province, 80).trim();
+        if (cleanedProvince && !INDONESIA_PROVINCES.has(cleanedProvince)) {
+            return c.json({ error: 'Provinsi tidak dikenal.' }, 400);
+        }
+        update.province = cleanedProvince || null;
+    }
 
     // Validasi URL sosial
     const urlFields = { githubUrl, instagramUrl, twitterUrl, facebookUrl };
@@ -472,7 +512,7 @@ usersApp.patch('/me', authRequired, async (c) => {
         }
     });
 
-    return c.json({ user: userToPublicJSON(user) });
+    return c.json({ user: userToPublicJSON(user, userId) });
 });
 
 // POST /users/me/avatar - Upload avatar via Telegraph Cloud

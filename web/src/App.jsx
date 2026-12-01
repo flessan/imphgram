@@ -7,7 +7,9 @@ import { initFingerprint } from './utils/fingerprint';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
 import PlaygroundModal from './components/PlaygroundModal.jsx';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
-import { IconSearch, IconNotification, IconSettings, IconArrowRight, IconFeather } from './components/Icons.jsx';
+import { IconSearch, IconArrowRight, IconFeather } from './components/Icons.jsx';
+import AccountPopover from './components/AccountPopover.jsx';
+import NotificationPopover from './components/NotificationPopover.jsx';
 import BackToTop from './components/BackToTop.jsx';
 import { Skeleton, EmptyState, IconButton, Tooltips } from './components/UI.jsx';
 import { ACCENT_PRESETS, applyAccentColor } from './utils/theme.js';
@@ -43,7 +45,7 @@ function Brand({ compact = false }) {
   return <Link to="/" className="brand" aria-label="IMPHGRAM — Beranda"><span className="brand-mark"><BrandMark/></span>{!compact && <span className="brand-word">imphgram<span className="brand-dot">.</span></span>}</Link>;
 }
 export default function App() {
-  const { user, logout, unreadCount } = useAuth();
+  const { user, logout, unreadCount, setUnreadCount } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -118,7 +120,7 @@ export default function App() {
   const routes = <Routes>
     <Route path="/" element={<Feed/>}/>
     <Route path="/explore" element={<Explore/>}/>
-    <Route path="/files" element={<Files/>}/>
+    <Route path="/files" element={<RequireAuth><Files/></RequireAuth>}/>
     <Route path="/login" element={<Login/>}/>
     <Route path="/register" element={<Register/>}/>
     <Route path="/u/:username" element={<Profile/>}/>
@@ -146,16 +148,17 @@ export default function App() {
         {[
           { to: '/', label: 'Diskusi' },
           { to: '/files', label: 'Berkas' },
-          { to: '/explore', label: 'Jelajahi' },
+          { to: '/explore', label: 'Komunitas' },
         ].map(({ to, label }) => <Link key={to} to={to} className={`top-primary-link ${location.pathname === to ? 'active' : ''}`} aria-current={location.pathname === to ? 'page' : undefined}>{label}</Link>)}
       </nav>
       <form className="global-search" role="search" onSubmit={(event) => { event.preventDefault(); const query = new FormData(event.currentTarget).get('q'); navigate(`/explore?q=${encodeURIComponent(query || '')}`); }}>
         <IconSearch size={15}/><input ref={searchRef} name="q" type="search" placeholder="Cari diskusi atau anggota…" aria-label="Cari di IMPHGRAM" autoComplete="off"/><kbd>/</kbd>
       </form>
       <div className="top-bar-actions">
-        <IconButton label="Pengaturan" onClick={() => navigate(user ? '/settings' : '/login')}><IconSettings size={17}/></IconButton>
-        <IconButton label="Notifikasi" className="header-notifications" onClick={() => navigate(user ? '/notifications' : '/login')}><IconNotification size={17}/>{unreadCount > 0 && <span className="header-notification-dot"/>}</IconButton>
-        {user ? <Link to={`/u/${user.username}`} className="header-avatar" aria-label="Profil saya">{user.avatarUrl ? <img src={user.avatarUrl} alt=""/> : <span className="avatar-placeholder">{(user.displayName || user.username || '?').charAt(0).toUpperCase()}</span>}</Link> : <Link to="/login" className="btn-tonal small">Masuk <IconArrowRight size={13}/></Link>}
+        {user ? <>
+          <NotificationPopover user={user} unreadCount={unreadCount} onUnreadCountChange={setUnreadCount}/>
+          <AccountPopover user={user} onLogout={() => { logout(); navigate('/login'); }}/>
+        </> : <Link to="/login" className="btn-tonal small">Masuk <IconArrowRight size={13}/></Link>}
       </div>
     </header>
     <div className="app-body imphgram-app-body">

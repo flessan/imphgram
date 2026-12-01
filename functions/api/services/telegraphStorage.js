@@ -5,6 +5,7 @@
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const MAX_BANNER_BYTES = 4 * 1024 * 1024;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const IMAGE_TYPES = new Map([
   ["image/jpeg", "jpg"],
@@ -21,6 +22,7 @@ const KIND_LIMITS = {
   avatar: MAX_AVATAR_BYTES,
   banner: MAX_BANNER_BYTES,
   media: MAX_MEDIA_BYTES,
+  file: MAX_FILE_BYTES,
 };
 
 function storageConfig(env) {
@@ -232,6 +234,81 @@ export async function uploadTelegraphMedia(env, file, prefix, options = {}) {
   };
 }
 
+function originalFileName(file) {
+  const raw = String(file?.name || "file").normalize("NFKC");
+  const value = [...raw].map((character) => {
+    const code = character.charCodeAt(0);
+    return character === "/" || code === 92 || code < 32 || code === 127 ? "_" : character;
+  }).join("");
+  return value.replace(/[^A-Za-z0-9._ ()+-]/g, "_").slice(0, 160) || "file";
+}
+
+function extensionForFile(name) {
+  const candidate = String(name || "file").split(".").pop();
+  return /^[A-Za-z0-9]{1,12}$/.test(candidate) ? candidate.toLowerCase() : "bin";
+}
+
+/**
+ * Upload arbitrary files without trusting the browser-provided MIME type.
+ * Only a few passive formats get an inline content type; everything else is
+ * stored as application/octet-stream so HTML/SVG/script uploads are downloads.
+ */
+export async function uploadTelegraphFile(env, file, prefix) {
+  if (!file || typeof file.arrayBuffer !== "function" || typeof file.size !== "number") {
+    throw mediaError("no_file", 400);
+  }
+  if (file.size < 1) throw mediaError("empty_file", 400);
+  if (file.size > MAX_FILE_BYTES) throw mediaError("file_too_large", 413);
+
+  const config = storageConfig(env);
+  const name = originalFileName(file);
+  const extension = extensionForFile(name);
+  const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  let contentType = "application/octet-stream";
+
+  const imageType = await detectImageType(file);
+  if (imageType) contentType = imageType;
+  else if (String.fromCharCode(...header.slice(0, 5)) === "%PDF-") contentType = "application/pdf";
+  else if (header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04) contentType = "application/zip";
+  else if (header[0] === 0x1f && header[1] === 0x8b) contentType = "application/gzip";
+  else if (String.fromCharCode(...header.slice(0, 4)) === "Rar!") contentType = "application/vnd.rar";
+
+  const key = `${safePrefix(prefix)}/${crypto.randomUUID()}.${extension}`;
+  const requestUrl = `${config.baseUrl}/api/storage/${config.bucket}/${encodeObjectKey(key)}`;
+  let response;
+  try {
+    response = await fetch(requestUrl, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Type": contentType,
+        "Idempotency-Key": crypto.randomUUID(),
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+      body: file,
+    });
+  } catch {
+    throw mediaError("telegraph_unavailable", 503);
+  }
+
+  if (!response.ok) {
+    const status = response.status === 413 ? 413 : response.status === 429 ? 429 : 502;
+    throw mediaError(status === 413 ? "file_too_large" : status === 429 ? "telegraph_rate_limited" : "telegraph_upload_failed", status);
+  }
+
+  const url = `${config.baseUrl}/p/${encodeURIComponent(config.projectId)}/${config.bucket}/${encodeObjectKey(key)}`;
+  return {
+    key,
+    url,
+    contentType,
+    size: file.size,
+    width: null,
+    height: null,
+    name,
+    extension,
+  };
+}
+
 export async function deleteTelegraphMedia(env, key) {
   // Only delete objects that match Anonimbuz-owned key namespaces. This also
   // means legacy Cloudinary public IDs are left untouched during migration.
@@ -361,5 +438,6 @@ export async function mirrorRemoteMedia(env, sourceUrl, prefix, options = {}) {
 }
 
 export const TELEGRAPH_MEDIA_MAX_BYTES = MAX_MEDIA_BYTES;
+export const TELEGRAPH_FILE_MAX_BYTES = MAX_FILE_BYTES;
 export const TELEGRAPH_AVATAR_MAX_BYTES = MAX_AVATAR_BYTES;
 export const TELEGRAPH_BANNER_MAX_BYTES = MAX_BANNER_BYTES;

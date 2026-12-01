@@ -121,9 +121,13 @@ function serializeMedia(post) {
     .map((asset) => {
       seen.add(asset.url);
       return {
+        id: asset.id,
         url: asset.url,
+        name: asset.meta && typeof asset.meta === 'object' && typeof asset.meta.name === 'string' ? asset.meta.name : null,
         alt: asset.meta && typeof asset.meta === 'object' && typeof asset.meta.alt === 'string' ? asset.meta.alt : '',
-        kind: asset.kind === 'GIF' ? 'GIF' : isGifUrl(asset.url) ? 'GIF' : 'IMAGE',
+        kind: asset.kind === 'FILE' ? 'FILE' : asset.kind === 'GIF' ? 'GIF' : isGifUrl(asset.url) ? 'GIF' : 'IMAGE',
+        contentType: asset.contentType || null,
+        size: asset.byteSize || null,
         width: asset.width || null,
         height: asset.height || null,
         source: 'registry',

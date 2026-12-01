@@ -169,7 +169,7 @@ describe('Feed page', () => {
   it('renders discussion filters and posts without a stories rail', async () => {
     renderRoute('/', <Feed />);
     expect(screen.getByRole('tab', { name: /Semua diskusi/ })).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(/Halo dunia/)).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText(/Halo dunia/).length).toBeGreaterThan(0));
     expect(screen.queryByRole('list', { name: 'Aktif hari ini' })).toBeNull();
   });
 });

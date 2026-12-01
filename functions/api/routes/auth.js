@@ -14,6 +14,7 @@ function userToPublicJSON(user) {
         username: user.username,
         displayName: user.displayName || user.username,
         bio: user.bio || '',
+        province: user.province || '',
         avatarUrl: user.avatarUrl || '',
         bannerUrl: user.bannerUrl || '',
         followersCount: user._count?.followers || 0,

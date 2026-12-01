@@ -48,6 +48,7 @@ model User {
   role           UserRole @default(user)
   displayName    String?
   bio            String?  @default("") @db.VarChar(280)
+  province       String?  @db.VarChar(80)
   githubUrl      String?  @default("") @db.VarChar(255)
   instagramUrl   String?  @default("") @db.VarChar(255)
   twitterUrl     String?  @default("") @db.VarChar(255)
@@ -503,6 +504,7 @@ enum MediaKind {
   POST
   COMMENT
   GIF
+  FILE
 }
 
 model MediaAsset {
