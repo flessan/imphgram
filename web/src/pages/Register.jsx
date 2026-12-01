@@ -32,7 +32,7 @@ export default function Register() {
     } catch (error) { setErr(error.response?.data?.error || 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'); navigator.vibrate?.([50, 30, 50]); }
     finally { setBusy(false); }
   }
-  return <AuthLayout title="Buat akun Anonimbuz" subtitle="Satu langkah menuju percakapan yang bermakna." footer={<>Sudah punya akun? <Link to="/login">Masuk di sini</Link></>}>
+  return <AuthLayout title="Buat akun IMPHGRAM" subtitle="Satu langkah menuju percakapan yang bermakna." footer={<>Sudah punya akun? <Link to="/login">Masuk di sini</Link></>}>
     <form onSubmit={submit} className="auth-form" aria-busy={busy}>
       <div className="field"><label htmlFor="register-username">Username</label><input id="register-username" value={username} onChange={(event) => setUsername(event.target.value.replace(/\s/g, ''))} autoFocus placeholder="3–20 karakter, huruf/angka/_" autoComplete="username" required aria-describedby="username-hint" disabled={busy}/><span id="username-hint" className={`field-hint ${username && usernameValid ? 'is-valid' : ''}`}>{username && usernameValid ? <IconCheck size={12}/> : null}Huruf, angka, atau underscore; tanpa spasi.</span></div>
       <div className="field"><label htmlFor="register-display">Nama tampilan <span className="optional">opsional</span></label><input id="register-display" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Nama yang dilihat anggota lain" autoComplete="name" maxLength={50} disabled={busy}/></div>
