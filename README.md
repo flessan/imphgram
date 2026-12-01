@@ -124,16 +124,18 @@ Verify that `/api/health/db` reports `schema: "current"`. Do not use `prisma db 
 
 `node scripts/check-syntax.mjs` checks backend JavaScript and parses JSX before the production build.
 
-## Current image storage: Telegraph Cloud
+## Media and file storage: Telegraph Cloud
 
-All new image uploads are handled by the server-side Telegraph Cloud adapter. Storage credentials stay in Cloudflare Pages Functions and must never be sent to the browser.
+All new image and file uploads are handled by server-side Telegraph Cloud adapters. Storage credentials stay in Cloudflare Pages Functions and must never be sent to the browser.
 
 The current integration supports:
 
 - Profile avatars and banners.
 - Images and animated GIFs attached to posts, comments, and replies.
 - JPEG, PNG, WebP, GIF, and AVIF.
-- Up to 4 images per selection, with a 5 MiB limit per file.
+- Profile avatars and banners retain smaller image-specific limits.
+- The chat composer and Berkas library accept any file extension, including `.bin`, without a fixed attachment-count limit.
+- General files are limited to 25 MiB per file; unknown or executable-like formats are served as `application/octet-stream` rather than inline HTML.
 
 Configure these variables in Cloudflare Pages for both Production and Preview:
 
@@ -148,6 +150,10 @@ Telegraph Cloud also needs its own Telegram and KV bindings. The server generate
 
 Existing media URLs are not rewritten. Previously stored Cloudinary URLs continue to render, while new image uploads use Telegraph Cloud.
 
+## Community map attribution
+
+The GeoJSON province boundaries used by the member map are based on **Indonesia GeoJSON & TopoJSON Maps (38 Provinces)** by [denyherianto](https://github.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Province counts are aggregate totals only; member identity and precise location are not exposed.
+
 ## Security
 
 - Cloudflare Turnstile for bot protection.
@@ -159,9 +165,9 @@ Existing media URLs are not rewritten. Previously stored Cloudinary URLs continu
 
 ## Roadmap
 
-1. **Community foundation:** simplify navigation, clarify public discussion, and establish the IMPHGRAM identity.
+1. **Community foundation:** simplify navigation, add the dynamic homepage, and establish the independent IMPHGRAM identity.
 2. **Direct conversations:** private one-to-one messages, conversation list, unread state, and safe message delivery.
-3. **Document sharing:** provider adapter, upload validation, document previews, share links, access controls, and provider-side deletion.
+3. **File collaboration:** richer document previews, optional sharing controls, access management, and provider-side deletion tools.
 4. **Community spaces:** optional topic-based rooms and better document discovery.
 
 The roadmap does not imply that unfinished features are already available.
