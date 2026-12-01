@@ -384,6 +384,64 @@ describe('media validation', () => {
     expect(ctx.prisma._store.mediaAsset.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('publishes image-only discussions from owned media attachments without Markdown content', async () => {
+    ctx.prisma._store.mediaAsset.push({
+      id: 'asset_chat_image',
+      userId: 'u_ana',
+      postId: null,
+      provider: 'TELEGRAPH',
+      kind: 'POST',
+      url: 'https://telestorage.pages.dev/p/abcdefgh1234/media/chat-image.png',
+      contentType: 'image/png',
+      width: 1200,
+      height: 800,
+      byteSize: 24576,
+      meta: { alt: 'Foto pantai' },
+    });
+
+    const response = await ctx.post('/posts', {
+      token: await as('u_ana'),
+      body: {
+        content: '',
+        mediaAssetIds: ['asset_chat_image'],
+        turnstileToken: 'test-token',
+      },
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.post.content).toBe('');
+    expect(response.body.post.media).toHaveLength(1);
+    expect(response.body.post.media[0].url).toContain('chat-image.png');
+    expect(response.body.post.media[0].alt).toBe('Foto pantai');
+    expect(ctx.prisma._store.mediaAsset.find((asset) => asset.id === 'asset_chat_image').postId)
+      .toBe(response.body.post.id);
+  });
+
+  it('does not let a member attach another member media asset', async () => {
+    ctx.prisma._store.mediaAsset.push({
+      id: 'asset_private_image',
+      userId: 'u_budi',
+      postId: null,
+      provider: 'TELEGRAPH',
+      kind: 'POST',
+      url: 'https://telestorage.pages.dev/p/abcdefgh1234/media/private.png',
+      meta: { alt: 'Private attachment' },
+    });
+
+    const response = await ctx.post('/posts', {
+      token: await as('u_ana'),
+      body: {
+        content: 'Image attachment',
+        mediaAssetIds: ['asset_private_image'],
+        turnstileToken: 'test-token',
+      },
+    });
+
+    expect(response.status).toBe(400);
+    expect(ctx.prisma._store.post).toHaveLength(3);
+    expect(ctx.prisma._store.mediaAsset.find((asset) => asset.id === 'asset_private_image').postId).toBeNull();
+  });
+
   it('exposes upload capabilities to the client', async () => {
     const response = await ctx.get('/media/capabilities');
     expect(response.status).toBe(200);
