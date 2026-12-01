@@ -50,7 +50,7 @@ export function insertImageMarkdown(content, url, alt = 'gambar') {
   return current.trim() ? `${current.trimEnd()}\n\n${markdown}` : markdown;
 }
 
-const MARKDOWN_FILE = /(?<!!)\\[([^\\]]{1,180})\\]\\((https?:\\/\\/[^\\s)]+\\/p\\/[A-Za-z0-9_-]{8,64}\\/[^\\s)]+)\\)/gi;
+const MARKDOWN_FILE = /(?<!!)\[([^\]]{1,180})\]\((https?:\/\/[^\s)]+\/p\/[A-Za-z0-9_-]{8,64}\/[^\s)]+)\)/gi;
 
 export function extractFileUrls(content) {
   const value = String(content || '');
@@ -66,11 +66,11 @@ export function extractFileUrls(content) {
 }
 
 export function stripFileLinks(content) {
-  return String(content || '').replace(MARKDOWN_FILE, '').replace(/\\n{3,}/g, '\\n\\n').trim();
+  return String(content || '').replace(MARKDOWN_FILE, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export function insertFileMarkdown(content, url, name = 'Berkas') {
-  const safeName = String(name || 'Berkas').replace(/[\\[\\]\\\\]/g, '').slice(0, 160);
+  const safeName = [...String(name || 'Berkas')].filter((char) => char !== '[' && char !== ']' && char.charCodeAt(0) !== 92).join('').slice(0, 160);
   const markdown = `[${safeName}](${url})`;
   const current = String(content || '');
   return current.trim() ? `${current.trimEnd()}\\n\\n${markdown}` : markdown;
