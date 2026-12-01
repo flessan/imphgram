@@ -172,7 +172,8 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
       for (const file of list) {
         if (!file.type?.startsWith('image/')) throw new Error(`${file.name}: hanya berkas gambar yang didukung.`);
         if (file.size > DEFAULT_MAX_BYTES.media) throw new Error(`${file.name}: maksimal ${formatBytes(DEFAULT_MAX_BYTES.media)}.`);
-        const form = new FormData(); form.append('file', file); form.append('kind', 'media');
+        const alt = (file.name || 'gambar').replace(/[\\[\\]\\\\]/g, '').slice(0, 80);
+        const form = new FormData(); form.append('file', file); form.append('kind', 'media'); form.append('alt', alt);
         const response = await api.post('/media/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 90000, onUploadProgress: (event) => { if (event.total) setUploadProgress(Math.round(event.loaded / event.total * 100)); } });
         const url = response.data?.media?.url;
         if (!url) throw new Error('Penyimpanan tidak mengembalikan lampiran gambar.');
