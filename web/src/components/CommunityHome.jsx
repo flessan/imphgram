@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import { compactNumber } from '../utils/format.js';
+import { stripImages } from '../utils/media.js';
 import { IconArrowRight, IconCamera, IconFileText, IconHeart, IconUsers } from './Icons.jsx';
 import IndonesiaMemberMap from './IndonesiaMemberMap.jsx';
 
@@ -98,7 +99,7 @@ export function CommunityHomeSections({ user }) {
                 <span>@{post.author?.username || 'anggota'}</span>
                 <span><IconHeart size={13}/> {post.reactionCount || 0}</span>
               </div>
-              <p>{String(post.content || '').replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, '').slice(0, 92) || 'Lihat obrolannya'}</p>
+              <p>{stripImages(post.content || '').slice(0, 92) || 'Lihat obrolannya'}</p>
             </Link>
           ))}
         </div> : <div className="community-empty-panel"><IconCamera size={24}/><strong>Belum ada meme yang dibagikan.</strong><span>Jadilah yang pertama mengirim sesuatu yang bikin satu komunitas relate.</span></div>}
