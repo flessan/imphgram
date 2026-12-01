@@ -40,7 +40,7 @@ describe('generic file links', () => {
 
   it('inserts file links as simple Markdown links for legacy draft compatibility', () => {
     expect(insertFileMarkdown('Catatan', 'https://telestorage.pages.dev/p/abcdefgh1234/media/tool.bin', 'tool.bin'))
-      .toBe('Catatan\n\n[tool.bin](https://telestorage.pages.dev/p/abcdefgh1234/media/tool.bin)');
+      .toBe(['Catatan', '[tool.bin](https://telestorage.pages.dev/p/abcdefgh1234/media/tool.bin)'].join(String.fromCharCode(10).repeat(2)));
   });
 });
 
