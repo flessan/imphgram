@@ -62,6 +62,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
   useEffect(() => { const next = TABS.some((entry) => entry.id === searchParams.get('tab')) ? searchParams.get('tab') : 'profile'; setTabState(next); }, [searchParams]);
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState(user?.bio || '');
+  const [province, setProvince] = useState(user?.province || '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -87,6 +88,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
     if (user) {
       setDisplayName(user.displayName || '');
       setBio(user.bio || '');
+      setProvince(user.province || '');
     }
   }, [user]);
 
@@ -124,7 +126,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
     setBusy(true);
     setErr('');
     try {
-      const response = await api.patch('/users/me', { displayName: displayName.trim(), bio: bio.trim() });
+      const response = await api.patch('/users/me', { displayName: displayName.trim(), bio: bio.trim(), province });
       setUser(response.data.user);
       flash('Profil diperbarui.');
     } catch (error) {
@@ -274,6 +276,12 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
               </Field>
               <Field label="Bio" hint="Muncul di profil dan kartu pengikut." counter={`${bio.length}/280`}>
                 <textarea value={bio} onChange={(event) => setBio(event.target.value)} maxLength={280} rows={3} disabled={busy} style={{ resize: 'vertical' }} />
+              </Field>
+              <Field label="Provinsi" hint="Opsional. Hanya jumlah agregat provinsi yang tampil di peta komunitas, bukan nama akun atau lokasi detail.">
+                <select value={province} onChange={(event) => setProvince(event.target.value)} disabled={busy}>
+                  <option value="">Tidak ditampilkan di peta</option>
+                  {["Aceh","Bali","Banten","Bengkulu","DKI Jakarta","Daerah Istimewa Yogyakarta","Gorontalo","Jambi","Jawa Barat","Jawa Tengah","Jawa Timur","Kalimantan Barat","Kalimantan Selatan","Kalimantan Tengah","Kalimantan Timur","Kalimantan Utara","Kepulauan Bangka Belitung","Kepulauan Riau","Lampung","Maluku","Maluku Utara","Nusa Tenggara Barat","Nusa Tenggara Timur","Papua","Papua Barat","Papua Barat Daya","Papua Pegunungan","Papua Selatan","Papua Tengah","Riau","Sulawesi Barat","Sulawesi Selatan","Sulawesi Tengah","Sulawesi Tenggara","Sulawesi Utara","Sumatera Barat","Sumatera Selatan","Sumatera Utara"].map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
               </Field>
               <button type="submit" className="btn-filled" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</button>
             </form>
