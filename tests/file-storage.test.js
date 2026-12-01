@@ -48,7 +48,7 @@ describe('generic Telegraph Cloud file uploads', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    const file = new File([new Uint8Array(25 * 1024 * 1024 + 1)], 'large.bin');
+    const file = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.bin');
     await expect(uploadTelegraphFile(env, file, 'posts/u_ana/media')).rejects.toMatchObject({
       code: 'file_too_large',
       status: 413,
