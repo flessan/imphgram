@@ -144,8 +144,8 @@ postsApp.post('/', authRequired, async (c) => {
   const content = String(body.content || '').trim();
   const clientIp = c.req.header('CF-Connecting-IP') || 'unknown';
   const requestedMediaIds = Array.isArray(body.mediaAssetIds) ? body.mediaAssetIds : [];
-  if (requestedMediaIds.length > 4 || requestedMediaIds.some((id) => typeof id !== 'string' || !id.trim())) {
-    return c.json({ error: 'Maksimal empat lampiran gambar per diskusi.' }, 400);
+  if (requestedMediaIds.some((id) => typeof id !== 'string' || !id.trim())) {
+    return c.json({ error: 'ID lampiran tidak valid.' }, 400);
   }
   const mediaAssetIds = [...new Set(requestedMediaIds.map((id) => id.trim()))];
 
@@ -157,7 +157,7 @@ postsApp.post('/', authRequired, async (c) => {
         userId,
         postId: null,
         provider: 'TELEGRAPH',
-        kind: { in: ['POST', 'GIF'] },
+        kind: { in: ['POST', 'GIF', 'FILE'] },
       },
       select: { id: true },
     });
