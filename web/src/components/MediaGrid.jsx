@@ -127,7 +127,7 @@ export default function MediaGrid({ media = [], postId }) {
 
   return (
     <>
-      <div className={`${mediaGridClass(items.length)} ${items.length === 1 ? 'media-single-wrap' : ''}`} data-post={postId}>
+      {items.length > 0 && <div className={`${mediaGridClass(items.length)} ${items.length === 1 ? 'media-single-wrap' : ''}`} data-post={postId}>
         {items.map((item, index) => (
           <MediaTile
             key={`${item.url}-${index}`}
@@ -137,7 +137,7 @@ export default function MediaGrid({ media = [], postId }) {
             className={index === 0 ? 'media-primary' : ''}
           />
         ))}
-      </div>
+      </div>}
       {files.length > 0 && <div className="media-file-list" aria-label="Berkas terlampir">
         {files.map((file) => (
           <a key={file.id || file.url} className="media-file-card" href={file.url} target="_blank" rel="noopener noreferrer" download>
