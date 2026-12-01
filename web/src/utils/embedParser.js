@@ -27,7 +27,7 @@ export function classifyUrl(url) {
                 type,
                 url,
                 id: match[match.length - 1], // ID terakhir biasanya yang paling spesifik
-                metadata: {}
+                metadata: type === 'spotify' ? { type: match[1] } : {}
             };
         }
     }
@@ -49,11 +49,20 @@ export function classifyUrl(url) {
 export function extractUrls(text) {
     if (!text) return [];
 
-    const urlRegex = /https?:\/\/[^\s<]+[^<.,:;"')\]\s]/g;
+    const urlRegex = /https?:\/\/[^\s<>"']+/g;
     const matches = text.match(urlRegex) || [];
+    const normalized = matches
+        .map((url) => url.replace(/[.,!?;:]+$/g, '').replace(/[)\]}]+$/g, ''))
+        .filter((url) => {
+            try {
+                const parsed = new URL(url);
+                return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+            } catch {
+                return false;
+            }
+        });
 
-    // Remove duplicates
-    return [...new Set(matches)];
+    return [...new Set(normalized)];
 }
 
 /**
@@ -64,6 +73,25 @@ export function extractUrls(text) {
 export function parseEmbeds(content) {
     const urls = extractUrls(content);
     return urls.map(url => classifyUrl(url)).filter(Boolean);
+}
+
+/**
+ * Pick one preview URL for a post without repeating registered attachments.
+ * Explicit post embeds take priority, followed by links in the post body.
+ */
+export function getPostEmbed({ content = '', embedUrl = '', media = [] } = {}) {
+    const attachedUrls = new Set((media || []).map((item) => item?.url).filter(Boolean));
+    const candidates = [
+        ...(embedUrl ? [classifyUrl(embedUrl)] : []),
+        ...parseEmbeds(content),
+    ].filter(Boolean);
+    const seen = new Set();
+
+    return candidates.find((embed) => {
+        if (!embed.url || attachedUrls.has(embed.url) || seen.has(embed.url)) return false;
+        seen.add(embed.url);
+        return true;
+    }) || null;
 }
 
 /**
@@ -80,6 +108,9 @@ export function getEmbedUrl(embed) {
 
         case 'spotify':
             return `https://open.spotify.com/embed/${embed.metadata.type || 'track'}/${embed.id}`;
+
+        case 'soundcloud':
+            return `https://w.soundcloud.com/player/?url=${encodeURIComponent(embed.url)}&auto_play=false&visual=true`;
 
         case 'twitter':
             return null; // Twitter butuh special handling dengan oEmbed
@@ -102,7 +133,7 @@ export function getEmbedUrl(embed) {
  */
 export function isDirectImage(url) {
     if (!url) return false;
-    return /\.(jpeg|jpg|gif|png|webp|svg)(?:\?.*)?$/i.test(url);
+    return /\.(avif|jpeg|jpg|gif|png|webp|svg)(?:\?.*)?$/i.test(url);
 }
 
 /**
@@ -112,5 +143,5 @@ export function isDirectImage(url) {
  */
 export function isDirectVideo(url) {
     if (!url) return false;
-    return /\.(mp4|webm|ogg)(?:\?.*)?$/i.test(url);
+    return /\.(mp4|webm|mov|m4v)(?:\?.*)?$/i.test(url);
 }
