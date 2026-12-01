@@ -20,6 +20,11 @@ function restoreAttachments(rawContent = '', savedAttachments = []) {
   return { content: stripImages(rawContent), attachments: [...merged.values()].slice(0, MAX_FILES_PER_POST) };
 }
 
+function contentWithAllAttachments(content, attachments) {
+  return (attachments || []).filter((item) => item?.url)
+    .reduce((value, item) => insertImageMarkdown(value, item.url, item.alt || 'gambar'), String(content || ''));
+}
+
 function contentWithLegacyAttachments(content, attachments) {
   return (attachments || []).filter((item) => item?.url && !item.assetId)
     .reduce((value, item) => insertImageMarkdown(value, item.url, item.alt || 'gambar'), String(content || ''));
@@ -115,7 +120,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
   async function saveToServer() {
     if (!hasContent || disabled) return;
     setSaving(true); setErr('');
-    try { await api.post('/drafts', { content: contentWithLegacyAttachments(content, attachments), tags, embedUrl, mood: 'default' }); localStorage.removeItem(draftKey); setHasDraft(false); setSaveStatus('Draft tersimpan ke akun'); showSnackbar('Draft tersimpan. Lanjutkan kapan saja.', { label: 'Lihat draft', onClick: () => { onClose(); window.location.assign('/drafts'); } }); }
+    try { await api.post('/drafts', { content: contentWithAllAttachments(content, attachments), tags, embedUrl, mood: 'default' }); localStorage.removeItem(draftKey); setHasDraft(false); setSaveStatus('Draft tersimpan ke akun'); showSnackbar('Draft tersimpan. Lanjutkan kapan saja.', { label: 'Lihat draft', onClick: () => { onClose(); window.location.assign('/drafts'); } }); }
     catch (error) { setErr(error.response?.data?.error || 'Draft gagal disimpan. Tulisan Anda tetap ada di sini.'); }
     finally { setSaving(false); }
   }
@@ -185,7 +190,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
     } catch (error) { setErr(error.response?.data?.error || error.message || 'Gagal mengunggah media.'); }
     finally { setUploadingMedia(false); setUploadProgress(0); }
   }
-  function removeMedia(url) { setContent((current) => current.replace(new RegExp(`!\\[[^\\]]*\\]\\(${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`, 'g'), '').replace(/\n{3,}/g, '\n\n').trim()); }
+  function removeMedia(url) { setAttachments((current) => current.filter((item) => item.url !== url)); }
   async function suggestTags() {
     if (!content.trim() || autoTagging) return; setAutoTagging(true); setErr('');
     try { const response = await api.get('/tags/popular'); const words = new Set(content.toLowerCase().match(/[a-z]{4,}/g) || []); const suggestions = (response.data.tags || []).filter((tag) => !tags.some((existing) => existing.name.toLowerCase() === tag.name.toLowerCase()) && (words.has(String(tag.slug || tag.name).toLowerCase()) || words.has(tag.name.toLowerCase()))).slice(0, 3).map((tag) => ({ name: tag.name, category: tag.category || 'general' })); if (!suggestions.length) setErr('Belum ada tag populer yang cocok. Anda bisa menambah tag sendiri.'); else setTags((current) => [...current, ...suggestions]); }
