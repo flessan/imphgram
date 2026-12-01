@@ -3,48 +3,49 @@
 
 <head>
   <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/imphgram-icon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#191b1e" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f4f2eb" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 
   <!-- Prevent initial theme flash -->
   <script>
     (function () {
-      const savedTheme = localStorage.getItem('anomia_theme') || 'dark';
+      const savedTheme = localStorage.getItem('anomia_theme') || 'light';
       document.documentElement.setAttribute('data-theme', savedTheme);
     })();
   </script>
 
   <!-- SEO -->
-  <title>Jelajahi Tulisan &amp; Ide | Anonimbuz</title>
+  <title>Jelajahi Tulisan &amp; Ide | IMPHGRAM</title>
   <link rel="canonical" href="https://anon.thio.qzz.io/explore" />
   <meta name="robots" content="index,follow,max-image-preview:large" />
   <meta name="description"
-    content="Anonimbuz adalah platform sosial berbasis teks untuk membaca, menulis, menemukan ide, dan berdiskusi dengan komunitas." />
-  <meta name="keywords" content="platform menulis, diskusi, komunitas, text-first, anonimbuz" />
+    content="IMPHGRAM adalah platform sosial berbasis teks untuk membaca, menulis, menemukan ide, dan berdiskusi dengan komunitas." />
+  <meta name="keywords" content="komunitas, komunikasi, diskusi, dokumen, imphgram" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://anon.thio.qzz.io/explore" />
-  <meta property="og:site_name" content="Anonimbuz" />
+  <meta property="og:site_name" content="IMPHGRAM" />
   <meta property="og:locale" content="id_ID" />
   <meta property="og:image" content="https://anon.thio.qzz.io/anon-icon.png" />
-  <meta property="og:title" content="Jelajahi Tulisan & Ide | Anonimbuz" />
-  <meta property="og:description" content="Temukan tulisan, topik populer, dan sudut pandang baru dari komunitas Anonimbuz." />
+  <meta property="og:title" content="Jelajahi Tulisan & Ide | IMPHGRAM" />
+  <meta property="og:description" content="Ngobrol, berdiskusi, dan berbagi dokumen bersama komunitas." />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:image" content="https://anon.thio.qzz.io/anon-icon.png" />
-  <meta name="twitter:title" content="Jelajahi Tulisan &amp; Ide | Anonimbuz" />
-  <meta name="twitter:description" content="Temukan tulisan, topik populer, dan sudut pandang baru dari komunitas Anonimbuz." />
+  <meta name="twitter:title" content="Jelajahi Tulisan &amp; Ide | IMPHGRAM" />
+  <meta name="twitter:description" content="Temukan tulisan, topik populer, dan sudut pandang baru dari komunitas IMPHGRAM." />
 
   <script type="application/ld+json">
-    {"@context":"https://schema.org","@type":"WebSite","name":"Anonimbuz","url":"https://anon.thio.qzz.io/","inLanguage":"id-ID","description":"Platform sosial berbasis teks untuk membaca, menulis, menemukan ide, dan berdiskusi dengan komunitas.","potentialAction":{"@type":"SearchAction","target":"https://anon.thio.qzz.io/explore?q={search_term_string}","query-input":"required name=search_term_string"}}
+    {"@context":"https://schema.org","@type":"WebSite","name":"IMPHGRAM","url":"https://anon.thio.qzz.io/","inLanguage":"id-ID","description":"Ruang komunitas independen untuk berdiskusi, berkomunikasi, dan berbagi dokumen bersama.","potentialAction":{"@type":"SearchAction","target":"https://anon.thio.qzz.io/explore?q={search_term_string}","query-input":"required name=search_term_string"}}
   </script>
 
   <!-- PWA (manifest and service worker are injected by vite-plugin-pwa) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Anonimbuz" />
+  <meta name="apple-mobile-web-app-title" content="IMPHGRAM" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
   <!-- Splash Screen -->
@@ -56,7 +57,7 @@
       justify-content: center;
       position: fixed;
       inset: 0;
-      background-color: #191b1e;
+      background-color: #f4f2eb;
       z-index: 9999;
       font-family: system-ui, sans-serif;
       transition: opacity 0.3s ease;
@@ -65,7 +66,7 @@
       width: 56px;
       height: 56px;
       border-radius: 16px;
-      background: #edbf76;
+      background: #e96148;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -74,7 +75,7 @@
     }
     .splash-logo svg { width: 28px; height: 28px; color: #282219; }
     .splash-text {
-      color: #edeef0;
+      color: #252720;
       font-size: 13px;
       font-weight: 500;
       letter-spacing: 1px;
@@ -97,7 +98,7 @@
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       </svg>
     </div>
-    <div class="splash-text">Anonimbuz</div>
+    <div class="splash-text">IMPHGRAM</div>
   </div>
 
   <div id="root"></div>
