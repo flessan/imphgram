@@ -101,10 +101,20 @@ export async function syncInlineMedia(prisma, { userId, postId = null, content, 
     try {
       const provider = classifyMediaUrl(item.url, env);
       const existing = await prisma.mediaAsset.findFirst({
-        where: { url: item.url, postId: postId || undefined },
+        where: item.assetKind === 'FILE'
+          ? { url: item.url, userId: userId || null, postId: null }
+          : { url: item.url, postId: postId || undefined },
         select: { id: true },
       });
-      if (existing) continue;
+      if (existing) {
+        if (item.assetKind === 'FILE' && postId) {
+          await prisma.mediaAsset.update({
+            where: { id: existing.id },
+            data: { postId },
+          });
+        }
+        continue;
+      }
 
       created.push(await prisma.mediaAsset.create({
         data: {
