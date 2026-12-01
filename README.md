@@ -1,163 +1,171 @@
-# Anonimbuz — Platform Menulis & Berdiskusi
+# IMPHGRAM
 
-**Text-first social platform.** Dibangun untuk membaca, menulis, berdiskusi, dan berbagi ide melalui tulisan.
+**Ruang komunitas untuk ngobrol, berdiskusi, dan berbagi dokumen.**
 
-> "Tulisan adalah produk utama. Media hanya memperkaya konteks."
+IMPHGRAM adalah proyek komunitas independen yang berfokus pada komunikasi yang mudah dan berbagi berkas antaranggota. Layanan ini dirancang untuk tetap **100% gratis bagi komunitas**. Tidak ada paket premium atau paywall; batas penggunaan wajar dapat diterapkan agar layanan tetap sehat dan berkelanjutan.
 
-## ✨ Fitur Utama
+> Ngobrol. Berbagi. Terhubung.
 
-- 📝 **Rich Text Editor** — Bold, italic, code, link, gambar, GIF, emoji, drag & drop
-- 💬 **Komentar Berlapis** — Diskusi bertingkat, reaksi pada komentar dan balasan
-- 📊 **Polling** — Jajak pendapat dengan hasil langsung dan batas waktu
-- 😄 **15 Reactions** — 7 reaksi inti (👍 ❤️ 🫂 😂 😮 😢 😡) + 8 reaksi tambahan, lengkap dengan "siapa yang bereaksi"
-- 🖼️ **Galeri Media** — Semua unggahan di satu tempat, dengan pemakaian penyimpanan
-- 🔁 **Migrasi Cloudinary** — Aset lama dipindahkan ke Telegraph Cloud tanpa merusak URL lama
-- 🔖 **Bookmark** — Simpan postingan favorit
-- 📌 **Pin Post** — Sematkan postingan di profil
-- 🔍 **Pencarian** — Postingan, pengguna, tag
-- 🔥 **Trending** — Postingan populer 7 hari terakhir
-- 🌓 **Dark/Light Theme** — Material You dynamic color
-- 📱 **PWA** — Installable, offline-capable
-- 🎨 **Material You** — Modern, clean, typography-first design
+## Tentang IMPHNEN
 
-## 🛠️ Tech Stack
+IMPHGRAM **tidak berafiliasi, tidak dikelola, tidak disponsori, dan tidak didukung secara resmi oleh IMPHNEN**. Nama dan pengalaman produk ini mengambil referensi dari komunitas serta desain [imphnen.dev](https://imphnen.dev), kemudian dikembangkan sebagai proyek independen. IMPHGRAM bukan produk resmi IMPHNEN.
+
+## Arah produk
+
+Prinsip utamanya sederhana: komunikasi lebih dulu, dokumen menyatu dengan percakapan.
+
+- **Diskusi komunitas** — timeline publik, postingan, komentar, balasan, dan reaksi.
+- **Percakapan langsung** — komunikasi antaranggota tanpa alur yang berbelit. Fitur DM masih dalam tahap perencanaan.
+- **Berbagi dokumen** — kirim PDF, arsip, dan berkas lain melalui percakapan atau tautan. Dukungan dokumen umum masih dalam pengembangan.
+- **Profil dan identitas** — profil anggota, aktivitas, dan pengaturan privasi.
+- **Moderasi komunitas** — pelaporan, blokir, dan alat moderasi untuk menjaga ruang tetap nyaman.
+
+## Status implementasi
+
+Rework ini mempertahankan fondasi Anonimbuz yang sudah ada. Fitur yang tersedia saat ini mencakup akun pengguna, feed diskusi, komentar bertingkat, reaksi, notifikasi, bookmark, profil, moderasi, dan unggahan media gambar.
+
+**DM dan pengiriman dokumen umum belum aktif.** Integrasi media saat ini menggunakan Telegraph Cloud dan dibatasi untuk JPEG, PNG, WebP, GIF, dan AVIF hingga 5 MiB per file. Halaman Berkas pada versi rework ini merupakan penanda arah produk, bukan uploader aktif.
+
+Composer baru dapat menampilkan unggahan gambar sebagai lampiran tanpa menulis URL atau sintaks Markdown di kolom pesan. Lampiran gambar baru dikaitkan ke postingan melalui ID aset yang divalidasi di backend. Konten lama yang menyimpan gambar dalam format Markdown tetap didukung.
+
+Penyedia penyimpanan dokumen akan dipisahkan melalui adapter di sisi backend. API provider tidak boleh dipanggil langsung dari browser dan kredensial tidak boleh dikirim ke frontend. Dukungan kedaluwarsa hanya boleh ditampilkan setelah penghapusan dari provider benar-benar dapat dijamin.
+
+## Prinsip UI/UX
+
+- **Simple, not generic:** tidak menggunakan pola dashboard SaaS, grafik aktivitas, atau widget dekoratif yang tidak membantu.
+- **Communication first:** diskusi, balasan, dan pesan menjadi pusat pengalaman.
+- **Documents belong in context:** dokumen nantinya dapat dikirim di dalam percakapan atau dibagikan lewat tautan.
+- **Clear actions:** pengguna selalu tahu cara memulai diskusi atau membagikan sesuatu.
+- **Mobile-first:** alur utama nyaman digunakan dari ponsel; tidak ada sidebar permanen di mobile.
+- **Independent identity:** mengambil inspirasi pengalaman komunitas, bukan menyalin logo atau aset identitas resmi pihak lain.
+- **Accessible motion:** animasi ringan dan menghormati `prefers-reduced-motion`.
+
+## Tech stack
 
 | Layer | Technology |
-|-------|-----------|
-| **Frontend** | React 18, Vite, Cloudflare Pages |
-| **Backend** | Hono (Edge-first) |
-| **Database** | Neon PostgreSQL (Serverless) |
-| **ORM** | Prisma |
-| **Media** | Telegraph Cloud (all new profile and post image uploads) |
-| **GIF** | Telegraph Cloud (uploaded GIF files) |
-| **Security** | Cloudflare Turnstile |
-| **Design** | Material You (M3 Design System) |
+|---|---|
+| Frontend | React 18, Vite, Cloudflare Pages |
+| API | Hono on Cloudflare Pages Functions |
+| Database | Neon PostgreSQL |
+| ORM | Prisma |
+| Current image storage | Telegraph Cloud |
+| Security | Cloudflare Turnstile, JWT auth, rate limiting, validation |
 
-## 🏗️ Arsitektur
+## Architecture
 
-```
+```text
 Anonimbuz/
-├── functions/api/       # Backend Hono
-│   ├── [[route]].js     # Main router
-│   ├── middleware/       # Auth, rate limiting, security
-│   ├── routes/          # API endpoints, including authenticated media uploads
-│   └── services/        # Business logic and Telegraph Cloud media adapter
-├── web/                 # Frontend React
+├── functions/api/       # Hono API and edge middleware
+│   ├── middleware/      # Auth, rate limiting, security checks
+│   ├── routes/          # Auth, posts, comments, media, moderation, etc.
+│   ├── services/        # Telegraph Cloud image storage adapter
+│   └── lib/             # Validation, serialization, privacy helpers
+├── web/                 # React + Vite application
 │   └── src/
-│       ├── pages/       # Route pages
-│       ├── components/  # Reusable components
-│       ├── hooks/       # Custom hooks
-│       ├── utils/       # Utilities
-│       └── context/     # React context
-└── prisma/              # Database schema
+│       ├── pages/       # Application routes
+│       ├── components/  # Reusable interface components
+│       ├── hooks/       # Client hooks
+│       └── utils/       # API, formatting, motion, and theme helpers
+└── prisma/              # PostgreSQL schema and migrations
 ```
 
-## 🚀 Development
+## Development
+
+Install dependencies:
 
 ```bash
-# Install dependencies
 npm install
-cd web && npm install
-
-# Run frontend dev server
-cd web && npm run dev
-
-# Run backend locally
-npx wrangler pages dev --port 3000
-
-# Apply production migrations (run once for an existing database)
-npm run prisma:migrate:deploy
-
-# Build for production
-npm run build
-
-# Tests, syntax check and build in one go
-npm run verify
-npm test            # unit + API + component tests (Vitest)
+npm install --prefix web
 ```
 
-## ✅ Testing
+Run the frontend:
 
-`npm test` menjalankan tiga lapis pengujian tanpa membutuhkan database:
+```bash
+npm run dev --prefix web
+```
 
-| Suite | What it covers |
-|---|---|
-| `tests/migrations.test.js` | Every `prisma/migrations/*/migration.sql` replayed against a real in-process PostgreSQL (PGlite) — tables, columns, enums and indexes |
-| `tests/api.test.js`, `tests/admin.test.js`, `tests/feed.test.js`, `tests/reactions.test.js` | The real Hono app with an in-memory Prisma double: auth, posts, comments, reactions, polls, bookmarks, blocks, notifications, moderation, media, feed and search |
-| `tests/components/ui.test.jsx` | React components rendered in jsdom (reaction picker, poll card, media grid + lightbox, comment threading) |
-| `tests/format.test.js`, `tests/media-utils.test.js` | Pure helpers (formatting, markdown media extraction, URL classification) |
+Run the Cloudflare Pages Functions backend locally:
 
-`node scripts/check-syntax.mjs` runs `node --check` on every backend module and
-parses every JSX file with esbuild, so CI fails on a broken component before the
-full production build runs.
+```bash
+npx wrangler pages dev --port 3000
+```
 
-`npm run build` runs `prisma migrate deploy` before generating the client. This is
-intentional: Cloudflare Pages does not run Prisma migrations automatically, and
-deploying the API without them causes errors such as `Post.scheduleAt does not
-exist` or `Draft does not exist`. Make sure `DATABASE_URL` is configured as a
-Cloudflare Pages **build-time** and **production** environment variable. Do not
-use `prisma db push` for the production database.
+Build only the frontend:
 
-For an existing production database, the migration history must be present before
-building. Run `npm run prisma:migrate:deploy` locally with the same production
-`DATABASE_URL` (or trigger a Pages build after configuring it), then verify
-`/api/health/db` returns `schema: "current"`.
+```bash
+npm run build --prefix web
+```
 
-## Media Storage: Telegraph Cloud
+Run the complete verification suite:
 
-All **new uploads** are stored in Telegraph Cloud. Anonimbuz keeps media credentials on the Cloudflare Pages server and never sends a Telegraph API key to the browser.
+```bash
+npm run verify
+npm test
+```
 
-The integration currently covers:
+### Production database
+
+The root `npm run build` script runs Prisma migrations and generates the Prisma client before building the frontend. Configure `DATABASE_URL` for the build environment and production runtime. For an existing production database, apply migrations with:
+
+```bash
+npm run prisma:migrate:deploy
+```
+
+Verify that `/api/health/db` reports `schema: "current"`. Do not use `prisma db push` against the production database.
+
+### Tests
+
+`npm test` runs the unit, API, migration, and component suites:
+
+- Migration tests replay `prisma/migrations/*/migration.sql` against PGlite.
+- API tests cover authentication, posts, comments, reactions, polls, bookmarks, blocks, notifications, moderation, media, feed, and search.
+- Component tests cover shared UI, reaction picker, polls, media grid, lightbox, and comment threading.
+- Utility tests cover formatting, media helpers, and URL handling.
+
+`node scripts/check-syntax.mjs` checks backend JavaScript and parses JSX before the production build.
+
+## Current image storage: Telegraph Cloud
+
+All new image uploads are handled by the server-side Telegraph Cloud adapter. Storage credentials stay in Cloudflare Pages Functions and must never be sent to the browser.
+
+The current integration supports:
+
 - Profile avatars and banners.
-- Images and animated GIFs attached to posts, comments, and threaded replies.
-- JPEG, PNG, WebP, GIF, and AVIF uploads.
-- Up to 4 images per upload selection, with a 5 MiB limit per file.
+- Images and animated GIFs attached to posts, comments, and replies.
+- JPEG, PNG, WebP, GIF, and AVIF.
+- Up to 4 images per selection, with a 5 MiB limit per file.
 
-Configure these variables in **Cloudflare Pages → Settings → Environment variables** for both Production and Preview:
+Configure these variables in Cloudflare Pages for both Production and Preview:
 
-| Variable | Example / purpose |
+| Variable | Purpose |
 |---|---|
-| `TELEGRAPH_CLOUD_BASE_URL` | `https://telestorage.pages.dev` — your Telegraph Cloud deployment origin |
-| `TELEGRAPH_CLOUD_PROJECT_ID` | The project ID belonging to the same Telegraph Cloud project as the API key |
-| `TELEGRAPH_CLOUD_BUCKET` | `media` |
-| `TELEGRAPH_CLOUD_API_KEY` | A Telegraph Cloud Developer API key with `storage:write` scope; store it as a secret |
+| `TELEGRAPH_CLOUD_BASE_URL` | Telegraph Cloud deployment origin, e.g. `https://telestorage.pages.dev` |
+| `TELEGRAPH_CLOUD_PROJECT_ID` | ID of the project that owns the API key |
+| `TELEGRAPH_CLOUD_BUCKET` | Storage bucket, usually `media` |
+| `TELEGRAPH_CLOUD_API_KEY` | Secret API key with `storage:write` scope |
 
-The key's project is the authority boundary for uploads. Do not accept a project ID, bucket, or object key from the browser as authorization input. The server generates object keys and public links using its own configuration.
+Telegraph Cloud also needs its own Telegram and KV bindings. The server generates object keys and public links. Never accept a project ID, bucket, or object key from the browser as an authorization input.
 
-Telegraph Cloud must have its own Telegram and KV bindings configured. Anonimbuz uses the project-scoped object API and the public read-only `/p/:projectId/:bucket/:key` delivery route. It does not use the legacy `/upload` endpoint or expose Telegram identifiers.
+Existing media URLs are not rewritten. Previously stored Cloudinary URLs continue to render, while new image uploads use Telegraph Cloud.
 
-The application deliberately caps files at 5 MiB even though Telegraph Cloud has a higher configurable object ceiling. This keeps uploads bounded for Cloudflare Pages Functions and the Telegram-backed object engine.
+## Security
 
-Existing media URLs already saved in user profiles or post content are not rewritten by this change. Existing Cloudinary URLs continue to render; after a user changes their avatar/banner or uploads new post media, the new asset is stored in Telegraph Cloud. The Cloudinary credentials are no longer needed for new profile uploads.
+- Cloudflare Turnstile for bot protection.
+- JWT-based authentication.
+- Per-endpoint rate limiting.
+- Input validation and HTML sanitization.
+- SSRF prevention for link embeds.
+- Content Security Policy configured through `web/public/_headers`.
 
-## 🧭 Layout & Navigasi
+## Roadmap
 
-Rails tiga kolom yang tetap terasa seperti platform sosial:
+1. **Community foundation:** simplify navigation, clarify public discussion, and establish the IMPHGRAM identity.
+2. **Direct conversations:** private one-to-one messages, conversation list, unread state, and safe message delivery.
+3. **Document sharing:** provider adapter, upload validation, document previews, share links, access controls, and provider-side deletion.
+4. **Community spaces:** optional topic-based rooms and better document discovery.
 
-- **Rail kiri** — identitas anggota, tombol buat post, grup kanal (Jelajahi / Ruang Saya),
-  dan footer pengaturan/tema/keluar. Di layar kecil rail menjadi drawer.
-- **Kolom tengah** — feed dengan tab (Untuk kamu / Mengikuti / Terbaru), stories rail
-  "aktif hari ini" yang berasal dari `GET /api/feed/stories`, dan kartu post yang sama
-  di semua halaman.
-- **Rail kanan** — trending, tag populer, dan saran pengguna.
+The roadmap does not imply that unfinished features are already available.
 
-Semua ikon reaksi memakai vektor (crisp di segala ukuran), animasi menghormati
-`prefers-reduced-motion`, setiap kontrol punya label aksesibel, dan navigasi keyboard
-memakai skip link, `aria-current`, serta focus ring yang konsisten.
+## License
 
-## 🔒 Prinsip Keamanan
-
-- Cloudflare Turnstile (anti-bot)
-- Rate limiting per endpoint
-- Input validation & HTML sanitization
-- JWT authentication
-- SSRF prevention untuk embed
-- CSP ketat lewat `web/public/_headers` (img/frame/connect dibatasi ke Telegraph Cloud, Cloudinary lama, dan Turnstile; `/embed/*` tetap bisa di-iframe)
-
-## 📐 Design Philosophy
-
-- **Typography > Decoration** — Fokus pada keterbacaan
-- **Mobile-first** — Nyaman digunakan satu tangan
-- **Minimal & Clean** — UI yang menghilang
-- **Text-first** — Tulisan adalah raja
-- **Telegraph-first media** — Avatar, banner, dan gambar/GIF postingan tersimpan melalui Telegraph Cloud
+See [LICENSE](LICENSE).
