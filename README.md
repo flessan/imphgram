@@ -22,11 +22,11 @@ Prinsip utamanya sederhana: komunikasi lebih dulu, dokumen menyatu dengan percak
 
 ## Status implementasi
 
-Rework ini mempertahankan fondasi Anonimbuz yang sudah ada. Fitur yang tersedia saat ini mencakup akun pengguna, feed diskusi, komentar bertingkat, reaksi, notifikasi, bookmark, profil, moderasi, dan unggahan media gambar.
+Rework ini mempertahankan fondasi Anonimbuz yang sudah ada. Fitur yang tersedia mencakup akun pengguna, feed diskusi, komentar bertingkat, reaksi, notifikasi, bookmark, profil, moderasi, unggahan gambar, dan berbagi file umum.
 
-**DM dan pengiriman dokumen umum belum aktif.** Integrasi media saat ini menggunakan Telegraph Cloud dan dibatasi untuk JPEG, PNG, WebP, GIF, dan AVIF hingga 5 MiB per file. Halaman Berkas pada versi rework ini merupakan penanda arah produk, bukan uploader aktif.
+**Direct message pribadi belum tersedia.** Halaman Berkas sudah memiliki uploader dan perpustakaan file. Composer diskusi mendukung lampiran gambar maupun berkas umum, termasuk `.bin`, tanpa batas jumlah lampiran per postingan.
 
-Composer baru dapat menampilkan unggahan gambar sebagai lampiran tanpa menulis URL atau sintaks Markdown di kolom pesan. Lampiran gambar baru dikaitkan ke postingan melalui ID aset yang divalidasi di backend. Konten lama yang menyimpan gambar dalam format Markdown tetap didukung.
+Semua kredensial penyimpanan tetap berada di backend. File umum dibatasi 25 MiB per berkas agar upload tetap stabil; format yang tidak dikenali disimpan dan disajikan sebagai `application/octet-stream`, bukan dijalankan sebagai konten aktif. Konten lama yang menyimpan gambar dalam Markdown tetap didukung.
 
 Penyedia penyimpanan dokumen akan dipisahkan melalui adapter di sisi backend. API provider tidak boleh dipanggil langsung dari browser dan kredensial tidak boleh dikirim ke frontend. Dukungan kedaluwarsa hanya boleh ditampilkan setelah penghapusan dari provider benar-benar dapat dijamin.
 
@@ -48,7 +48,7 @@ Penyedia penyimpanan dokumen akan dipisahkan melalui adapter di sisi backend. AP
 | API | Hono on Cloudflare Pages Functions |
 | Database | Neon PostgreSQL |
 | ORM | Prisma |
-| Current image storage | Telegraph Cloud |
+| Image and file storage | Telegraph Cloud |
 | Security | Cloudflare Turnstile, JWT auth, rate limiting, validation |
 
 ## Architecture
@@ -58,7 +58,7 @@ Anonimbuz/
 ├── functions/api/       # Hono API and edge middleware
 │   ├── middleware/      # Auth, rate limiting, security checks
 │   ├── routes/          # Auth, posts, comments, media, moderation, etc.
-│   ├── services/        # Telegraph Cloud image storage adapter
+│   ├── services/        # Telegraph Cloud image and generic file adapter
 │   └── lib/             # Validation, serialization, privacy helpers
 ├── web/                 # React + Vite application
 │   └── src/
@@ -132,7 +132,8 @@ The current integration supports:
 
 - Profile avatars and banners.
 - Images and animated GIFs attached to posts, comments, and replies.
-- JPEG, PNG, WebP, GIF, and AVIF.
+- General files of any extension, including `.bin`, attached to discussions or uploaded to Berkas.
+- Known image, PDF, ZIP, gzip, and RAR signatures receive a suitable passive content type; unknown types remain `application/octet-stream`.
 - Profile avatars and banners retain smaller image-specific limits.
 - The chat composer and Berkas library accept any file extension, including `.bin`, without a fixed attachment-count limit.
 - General files are limited to 25 MiB per file; unknown or executable-like formats are served as `application/octet-stream` rather than inline HTML.
@@ -148,7 +149,7 @@ Configure these variables in Cloudflare Pages for both Production and Preview:
 
 Telegraph Cloud also needs its own Telegram and KV bindings. The server generates object keys and public links. Never accept a project ID, bucket, or object key from the browser as an authorization input.
 
-Existing media URLs are not rewritten. Previously stored Cloudinary URLs continue to render, while new image uploads use Telegraph Cloud.
+Existing media URLs are not rewritten. Previously stored Cloudinary URLs continue to render, while new image and file uploads use Telegraph Cloud.
 
 ## Community map attribution
 
