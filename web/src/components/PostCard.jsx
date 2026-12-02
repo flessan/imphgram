@@ -18,6 +18,7 @@ import { ReactionPicker, ReactionSummary } from './Reactions.jsx';
 import Modal from './Modal.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import useMenu from '../hooks/useMenu.js';
+import { useSnackbar } from './Snackbar.jsx';
 
 const FALLBACK_AUTHOR = { id: 'unknown', username: 'unknown', displayName: 'Unknown User', avatarUrl: '', bio: '', role: null };
 const CORE_REACTION_IDS = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'];
@@ -69,6 +70,8 @@ export default function PostCard({
   showComments = false,
 }) {
   const { user } = useAuth();
+  const { showSnackbar } = useSnackbar();
+  const notify = (message) => showSnackbar(message, /gagal|tidak dapat/i.test(String(message)) ? { error: true } : null);
   const navigate = useNavigate();
   const safeAuthor = post?.author || FALLBACK_AUTHOR;
 
@@ -95,8 +98,6 @@ export default function PostCard({
   const [showEditModal, setShowEditModal] = useState(false);
   const [editContent, setEditContent] = useState('');
   const [editBusy, setEditBusy] = useState(false);
-  const [toast, setToast] = useState('');
-
   const longPressRef = useRef(null);
   const menuRef = useRef(null);
   const reactionAnchorRef = useRef(null);
@@ -126,12 +127,6 @@ export default function PostCard({
   }, [post?.id, post?.poll]);
 
 
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(''), 2600);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   const applyReactionPayload = useCallback((payload) => {
     if (!payload) return;
@@ -180,7 +175,7 @@ export default function PostCard({
       setReactions(previous.reactions);
       setUserReaction(previous.userReaction);
       setReactionCount(previous.reactionCount);
-      setToast(error.response?.data?.error || 'Gagal memberi reaksi');
+      notify(error.response?.data?.error || 'Gagal memberi reaksi');
     } finally {
       setBusy(false);
     }
@@ -607,10 +602,6 @@ export default function PostCard({
             Lihat siapa
           </button>
         </div>
-      )}
-
-      {toast && (
-        <div className="post-inline-toast" role="status" aria-live="polite">{toast}</div>
       )}
 
       <ReactionDetails
