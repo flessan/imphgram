@@ -485,7 +485,7 @@ describe('media validation', () => {
     expect(response.body.post.media.some((asset) => asset.kind === 'FILE' && asset.name === 'tool.bin')).toBe(true);
   });
 
-  it('returns aggregate-only province statistics for the community map', async () => {
+  it('returns aggregate-only province statistics until an account explicitly opts in', async () => {
     ctx.prisma._store.user.find((user) => user.id === 'u_ana').province = 'Kalimantan Selatan';
     ctx.prisma._store.user.find((user) => user.id === 'u_budi').province = 'Kalimantan Selatan';
     ctx.prisma._store.user.find((user) => user.id === 'u_mod').province = 'Jawa Barat';
@@ -497,8 +497,35 @@ describe('media validation', () => {
       'Kalimantan Selatan': 2,
       'Jawa Barat': 1,
     });
+    expect(response.body).not.toHaveProperty('visibleMembers');
     expect(response.body).not.toHaveProperty('members');
     expect(response.body).not.toHaveProperty('usernames');
+  });
+
+  it('only returns member identities for a province after explicit opt-in', async () => {
+    const ana = ctx.prisma._store.user.find((user) => user.id === 'u_ana');
+    const budi = ctx.prisma._store.user.find((user) => user.id === 'u_budi');
+    ana.province = 'Kalimantan Selatan';
+    ana.showProvinceOnMap = true;
+    budi.province = 'Kalimantan Selatan';
+    budi.showProvinceOnMap = false;
+
+    const response = await ctx.get('/users/community-stats?province=Kalimantan%20Selatan');
+    expect(response.status).toBe(200);
+    expect(response.body.visibleMemberCount).toBe(1);
+    expect(response.body.visibleMembers).toEqual([
+      { username: 'ana', displayName: 'Ana', avatarUrl: '' },
+    ]);
+    expect(response.body.visibleMembersHasMore).toBe(false);
+  });
+
+  it('saves the map visibility choice on the authenticated profile', async () => {
+    const response = await ctx.patch('/users/me', {
+      token: await as('u_ana'),
+      body: { province: 'Kalimantan Selatan', showProvinceOnMap: true },
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.user.showProvinceOnMap).toBe(true);
   });
 
   it('exposes upload capabilities to the client', async () => {

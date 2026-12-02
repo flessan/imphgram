@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api';
+import { cleanUrlToken } from '../utils/embedParser.js';
 
 // Extracts the first URL found in a post's text content
 export function extractFirstUrl(text) {
@@ -8,7 +9,7 @@ export function extractFirstUrl(text) {
   const matches = text.match(urlRegex);
   if (!matches) return null;
   // Filter out image links (gif, png, jpg, webp) — those are handled by LazyImage
-  return matches.find(u => !/\.(gif|png|jpg|jpeg|webp|svg)(\?.*)?$/i.test(u)) || null;
+  return matches.map(cleanUrlToken).find((url) => url && !/\.(gif|png|jpg|jpeg|webp|svg)(\?.*)?$/i.test(url)) || null;
 }
 
 function getDomain(url) {

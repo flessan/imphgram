@@ -39,14 +39,14 @@ function Field({ label, hint, children, counter }) {
   );
 }
 
-function Toggle({ checked, onChange, label, description }) {
+function Toggle({ checked, onChange, label, description, disabled = false }) {
   return (
     <label className="toggle-row">
       <span className="toggle-text">
         <span className="toggle-label">{label}</span>
         {description && <span className="toggle-desc">{description}</span>}
       </span>
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} role="switch" aria-label={label} />
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} role="switch" aria-label={label} disabled={disabled} />
       <span className="toggle-track" aria-hidden="true"><span className="toggle-thumb" /></span>
     </label>
   );
@@ -63,6 +63,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [province, setProvince] = useState(user?.province || '');
+  const [showProvinceOnMap, setShowProvinceOnMap] = useState(Boolean(user?.showProvinceOnMap));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -89,6 +90,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
       setDisplayName(user.displayName || '');
       setBio(user.bio || '');
       setProvince(user.province || '');
+      setShowProvinceOnMap(Boolean(user.showProvinceOnMap));
     }
   }, [user]);
 
@@ -126,7 +128,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
     setBusy(true);
     setErr('');
     try {
-      const response = await api.patch('/users/me', { displayName: displayName.trim(), bio: bio.trim(), province });
+      const response = await api.patch('/users/me', { displayName: displayName.trim(), bio: bio.trim(), province, showProvinceOnMap });
       setUser(response.data.user);
       flash('Profil diperbarui.');
     } catch (error) {
@@ -277,12 +279,19 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
               <Field label="Bio" hint="Muncul di profil dan kartu pengikut." counter={`${bio.length}/280`}>
                 <textarea value={bio} onChange={(event) => setBio(event.target.value)} maxLength={280} rows={3} disabled={busy} style={{ resize: 'vertical' }} />
               </Field>
-              <Field label="Provinsi" hint="Opsional. Hanya jumlah agregat provinsi yang tampil di peta komunitas, bukan nama akun atau lokasi detail.">
-                <select value={province} onChange={(event) => setProvince(event.target.value)} disabled={busy}>
+              <Field label="Provinsi" hint="Opsional. Total anggota di peta tetap agregat, tanpa menampilkan identitas.">
+                <select value={province} onChange={(event) => { setProvince(event.target.value); if (!event.target.value) setShowProvinceOnMap(false); }} disabled={busy}>
                   <option value="">Tidak ditampilkan di peta</option>
                   {["Aceh","Bali","Banten","Bengkulu","DKI Jakarta","Daerah Istimewa Yogyakarta","Gorontalo","Jambi","Jawa Barat","Jawa Tengah","Jawa Timur","Kalimantan Barat","Kalimantan Selatan","Kalimantan Tengah","Kalimantan Timur","Kalimantan Utara","Kepulauan Bangka Belitung","Kepulauan Riau","Lampung","Maluku","Maluku Utara","Nusa Tenggara Barat","Nusa Tenggara Timur","Papua","Papua Barat","Papua Barat Daya","Papua Pegunungan","Papua Selatan","Papua Tengah","Riau","Sulawesi Barat","Sulawesi Selatan","Sulawesi Tengah","Sulawesi Tenggara","Sulawesi Utara","Sumatera Barat","Sumatera Selatan","Sumatera Utara"].map((name) => <option key={name} value={name}>{name}</option>)}
                 </select>
               </Field>
+              <Toggle
+                label="Tampilkan akun saya di peta"
+                description={province ? 'Nama akun dan avatar terlihat saat orang memilih provinsi ini. Bisa dimatikan kapan saja.' : 'Pilih provinsi terlebih dahulu. Pengaturan ini nonaktif secara default.'}
+                checked={showProvinceOnMap}
+                disabled={busy || !province}
+                onChange={setShowProvinceOnMap}
+              />
               <button type="submit" className="btn-filled" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</button>
             </form>
           </section>

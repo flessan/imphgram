@@ -624,3 +624,112 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
 @media (max-width: 520px) {
   .media-grid.many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Keep community empty states centered with a readable measure. */
+.feed-page > .empty-state {
+  width: min(100%, 680px);
+  margin-inline: auto;
+  justify-self: center;
+}
+.community-empty-panel {
+  width: min(100%, 680px);
+  margin-inline: auto;
+  justify-self: center;
+}
+
+/* The account popover aligns every row to one consistent left edge. */
+.account-popover,
+.account-popover-heading,
+.account-popover a,
+.account-popover > button {
+  text-align: left;
+}
+.account-popover-heading { justify-content: flex-start; }
+.account-popover a,
+.account-popover > button { justify-content: flex-start; }
+
+/* Source-ratio media tiles; images fit inside their tiles instead of cropping. */
+.media-grid.three { grid-template-rows: auto !important; }
+.media-grid.three .media-tile:first-child { grid-row: auto !important; }
+.media-grid.four { grid-template-rows: auto !important; max-height: none !important; }
+.media-grid .media-tile {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 560px;
+  align-self: start;
+}
+.media-grid .media-tile:not(.media-tile-video) img {
+  object-fit: contain;
+  background: var(--ig-paper-2);
+}
+
+/* Opt-in member directory shown below the selected province. */
+.community-map-members {
+  padding: 13px 18px 15px;
+  border-top: 1px solid var(--ig-line-soft);
+}
+.community-map-members-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 11px;
+}
+.community-map-members-head > div { display: grid; gap: 3px; }
+.community-map-members-head strong { color: var(--ig-ink); font-size: 11px; }
+.community-map-members-head span,
+.community-map-members-note { color: var(--ig-muted); font-size: 9px; }
+.community-map-visible-count {
+  color: var(--ig-accent-strong) !important;
+  font-size: 18px !important;
+  font-variant-numeric: tabular-nums;
+}
+.community-map-member-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 7px;
+}
+.community-map-member {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+  padding: 8px;
+  border: 1px solid var(--ig-line-soft);
+  border-radius: 11px;
+  color: var(--ig-ink);
+  text-decoration: none;
+  transition: border-color .15s ease, background .15s ease;
+}
+.community-map-member:hover { border-color: var(--ig-accent); background: var(--ig-paper-2); }
+.community-map-member img,
+.community-map-member-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--ig-line);
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent-strong);
+  font-size: 11px;
+  font-weight: 900;
+}
+.community-map-member > span:last-child { display: grid; min-width: 0; gap: 2px; }
+.community-map-member strong {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.community-map-member small { color: var(--ig-muted); font-size: 9px; }
+.community-map-members-state { margin: 0; color: var(--ig-muted); font-size: 10px; line-height: 1.6; }
+.community-map-members-state.is-error { color: #b84940; }
+.community-map-members-note { margin: 9px 0 0; }
+@media (max-width: 540px) {
+  .community-map-members { padding: 12px; }
+  .media-grid .media-tile { min-height: 0 !important; }
+}

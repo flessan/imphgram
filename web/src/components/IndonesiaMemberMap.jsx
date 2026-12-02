@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import geoJsonRaw from '../data/indonesia-38-provinces.geojson?raw';
 import { Link } from 'react-router-dom';
+import api from '../api';
 import { IconMapPin, IconSettings } from './Icons.jsx';
 
 const GEO = JSON.parse(geoJsonRaw);
@@ -51,6 +52,11 @@ function featurePath(feature) {
 
 export default function IndonesiaMemberMap({ provinceCounts = {}, memberCount = 0, user }) {
   const [selected, setSelected] = useState('');
+  const [visibleMembers, setVisibleMembers] = useState([]);
+  const [visibleMemberCount, setVisibleMemberCount] = useState(0);
+  const [visibleMembersHasMore, setVisibleMembersHasMore] = useState(false);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState('');
   const selectedCount = selected ? provinceCounts[selected] || 0 : 0;
   const populated = Object.values(provinceCounts).filter((value) => value > 0).length;
 
@@ -61,13 +67,42 @@ export default function IndonesiaMemberMap({ provinceCounts = {}, memberCount = 
     path: featurePath(feature),
   })), [provinceCounts]);
 
+  useEffect(() => {
+    if (!selected) {
+      setVisibleMembers([]);
+      setVisibleMemberCount(0);
+      setVisibleMembersHasMore(false);
+      setMembersError('');
+      return undefined;
+    }
+
+    let active = true;
+    setMembersLoading(true);
+    setMembersError('');
+    api.get(`/users/community-stats?province=${encodeURIComponent(selected)}`)
+      .then((response) => {
+        if (!active) return;
+        setVisibleMembers(response.data.visibleMembers || []);
+        setVisibleMemberCount(response.data.visibleMemberCount || 0);
+        setVisibleMembersHasMore(Boolean(response.data.visibleMembersHasMore));
+      })
+      .catch((error) => {
+        if (active) setMembersError(error.response?.data?.error || 'Daftar akun gagal dimuat.');
+      })
+      .finally(() => {
+        if (active) setMembersLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [selected]);
+
   return (
     <section className="community-map-section" id="member-map" aria-labelledby="community-map-title">
       <div className="community-section-heading">
         <div>
           <p className="community-eyebrow">DARI SABANG SAMPAI MERAUKE</p>
           <h2 id="community-map-title">Developer ada di mana-mana.</h2>
-          <p>Pilih provinsi untuk melihat jumlah anggota yang memilih membagikan wilayahnya.</p>
+          <p>Pilih provinsi untuk melihat jumlah anggota dan akun yang mengizinkan namanya ditampilkan.</p>
         </div>
         <span className="community-section-icon"><IconMapPin size={20}/></span>
       </div>
@@ -98,18 +133,47 @@ export default function IndonesiaMemberMap({ provinceCounts = {}, memberCount = 
           <div className="community-map-detail-copy">
             <p className="community-eyebrow">PROVINSI TERPILIH</p>
             <h3>{selected || 'Ketuk salah satu provinsi'}</h3>
-            <p>{selected ? (selectedCount ? 'Anggota yang memilih wilayah ini' : 'Belum ada anggota yang memilih provinsi ini.') : 'Setiap pilihan dihitung secara anonim dan hanya ditampilkan sebagai total.'}</p>
+            <p>{selected ? 'Total anggota dihitung secara agregat. Identitas hanya tampil jika pemilik akun mengaktifkannya.' : 'Total anggota tetap anonim sampai Anda memilih provinsi.'}</p>
           </div>
           {selected && <strong className="community-map-count">{selectedCount.toLocaleString('id-ID')}<small>anggota</small></strong>}
           {!selected && <strong className="community-map-count">{populated}<small>provinsi aktif</small></strong>}
         </div>
+
+        {selected && (
+          <div className="community-map-members" aria-live="polite">
+            <div className="community-map-members-head">
+              <div><strong>Akun yang memilih tampil</strong><span>Identitas hanya dari anggota yang memberi izin</span></div>
+              <strong className="community-map-visible-count">{visibleMemberCount.toLocaleString('id-ID')}</strong>
+            </div>
+            {membersLoading ? (
+              <p className="community-map-members-state">Memuat akun yang mengizinkan tampil…</p>
+            ) : membersError ? (
+              <p className="community-map-members-state is-error" role="alert">{membersError}</p>
+            ) : visibleMembers.length === 0 ? (
+              <p className="community-map-members-state">Belum ada anggota yang memilih menampilkan akunnya di provinsi ini.</p>
+            ) : (
+              <div className="community-map-member-list">
+                {visibleMembers.map((member) => (
+                  <Link key={member.username} to={`/u/${member.username}`} className="community-map-member">
+                    {member.avatarUrl
+                      ? <img src={member.avatarUrl} alt="" loading="lazy" />
+                      : <span className="community-map-member-avatar">{(member.displayName || member.username).slice(0, 1).toUpperCase()}</span>}
+                    <span><strong>{member.displayName}</strong><small>@{member.username}</small></span>
+                  </Link>
+                ))}
+              </div>
+            )}
+            {visibleMembersHasMore && <p className="community-map-members-note">Menampilkan 30 akun pertama.</p>}
+          </div>
+        )}
+
         <div className="community-map-foot">
           <span><i className="community-map-legend-dot is-active"/> Ada anggota</span>
           <span><i className="community-map-legend-dot"/> Belum ada data</span>
-          {user && <Link to="/settings" className="community-map-settings"><IconSettings size={14}/> Atur provinsi</Link>}
+          {user && <Link to="/settings" className="community-map-settings"><IconSettings size={14}/> Atur privasi peta</Link>}
         </div>
       </div>
-      <p className="community-map-privacy">Privasi dijaga: peta hanya memakai jumlah agregat. Nama anggota dan lokasi detail tidak ditampilkan.</p>
+      <p className="community-map-privacy">Privasi tetap menjadi pilihan masing-masing anggota. Secara default nama akun tidak ditampilkan; akun hanya muncul setelah pemiliknya mengaktifkan opsi tampil di Pengaturan.</p>
       <p className="community-map-attribution">Data batas provinsi: <a href="https://github.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces" target="_blank" rel="noreferrer">Indonesia GeoJSON &amp; TopoJSON Maps</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.</p>
     </section>
   );
