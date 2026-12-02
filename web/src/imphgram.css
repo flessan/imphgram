@@ -918,3 +918,273 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
     max-width: min(560px, calc(100vw - 28px));
   }
 }
+
+
+/* Secondary pages use the same reading width and surfaces as the main feed. */
+.bookmarks-page,
+.blocked-page,
+.drafts-page,
+.tag-page {
+  width: min(100%, 720px);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 5px 0 34px;
+}
+.bookmarks-heading,
+.blocked-heading,
+.drafts-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin: 0 0 22px;
+}
+.bookmarks-heading .page-title,
+.blocked-heading .page-title,
+.drafts-heading .page-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bookmarks-count,
+.blocked-count,
+.drafts-count {
+  display: inline-flex;
+  min-width: 37px;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid var(--ig-line);
+  border-radius: 10px;
+  background: var(--ig-paper);
+  color: var(--ig-accent-strong);
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.bookmarks-load-more,
+.blocked-load-more {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* Drafts are real, keyboard-accessible cards rather than clickable generic divs. */
+.drafts-list {
+  display: grid;
+  gap: 10px;
+}
+.drafts-page .draft-card {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--ig-line);
+  border-radius: 14px;
+  background: var(--ig-paper);
+}
+.drafts-page .draft-card:hover { border-color: var(--ig-accent); }
+.drafts-page .draft-open {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ig-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.drafts-page .draft-open:hover { background: var(--ig-paper-2); }
+.drafts-page .draft-title {
+  color: var(--ig-ink);
+  font-size: 13px;
+  font-weight: 850;
+  line-height: 1.45;
+}
+.drafts-page .draft-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ig-muted);
+  font-size: 11.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.drafts-page .draft-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-top: 2px;
+  color: var(--ig-muted);
+  font-size: 9.5px;
+}
+.drafts-page .draft-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.drafts-page .draft-delete {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  place-items: center;
+  margin: 5px 5px 0 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ig-muted);
+  cursor: pointer;
+}
+.drafts-page .draft-delete:hover {
+  border-color: #edc4c0;
+  background: #fff0ee;
+  color: #b84940;
+}
+[data-theme="dark"] .drafts-page .draft-delete:hover {
+  border-color: #75403b;
+  background: #452b2a;
+  color: #ffaaa1;
+}
+
+/* Blocked users: compact profile rows with clear, non-destructive actions. */
+.blocked-list {
+  display: grid;
+  gap: 9px;
+}
+.blocked-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--ig-line);
+  border-radius: 14px;
+  background: var(--ig-paper);
+}
+.blocked-user-link {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  color: var(--ig-ink);
+  text-decoration: none;
+}
+.blocked-user-avatar {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--ig-line);
+  border-radius: 13px;
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent-strong);
+  object-fit: cover;
+  font-size: 13px;
+  font-weight: 850;
+}
+.blocked-user-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.blocked-user-copy strong {
+  overflow: hidden;
+  color: var(--ig-ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.blocked-user-copy small {
+  color: var(--ig-muted);
+  font-size: 10px;
+}
+.blocked-unblock {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding-inline: 12px;
+}
+.blocked-empty {
+  display: flex;
+  min-height: 210px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 25px;
+  border: 1px dashed var(--ig-line);
+  border-radius: 15px;
+  background: var(--ig-paper);
+  color: var(--ig-muted);
+  text-align: center;
+}
+.blocked-empty strong { color: var(--ig-ink); font-size: 12px; }
+.blocked-empty span { font-size: 10.5px; line-height: 1.6; }
+
+/* Tag pages previously missed the stylesheet because the JSX used a different class. */
+.tag-page { display: grid; gap: 17px; }
+.tag-page .tag-page-head {
+  display: flex;
+  align-items: center;
+  min-height: 145px;
+  padding: clamp(20px, 4vw, 28px);
+  border: 1px solid var(--ig-line);
+  border-radius: 16px;
+  background: var(--ig-paper);
+}
+.tag-page .tag-page-head h1 {
+  margin: 0;
+  color: var(--ig-ink);
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 900;
+  letter-spacing: -.045em;
+}
+.tag-page-count {
+  margin: 8px 0 0;
+  color: var(--ig-muted);
+  font-size: 11px;
+}
+.tag-page-empty { margin-inline: auto; width: min(100%, 560px); }
+
+/* Keep snackbars above all page surfaces, modals, and popovers. */
+.snackbar {
+  position: fixed !important;
+  z-index: 10000 !important;
+  pointer-events: auto;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 13px 15px;
+  border-radius: 12px;
+}
+.snackbar[role="alert"] { border-color: color-mix(in srgb, var(--md-error) 50%, var(--md-outline-variant)); }
+.snackbar[role="alert"] > .ui-icon { color: var(--md-error); }
+@media (max-width: 560px) {
+  .bookmarks-page,
+  .blocked-page,
+  .drafts-page,
+  .tag-page { padding-bottom: 22px; }
+  .bookmarks-heading,
+  .blocked-heading,
+  .drafts-heading { gap: 10px; margin-bottom: 16px; }
+  .bookmarks-heading .page-title,
+  .blocked-heading .page-title,
+  .drafts-heading .page-title { font-size: 22px; }
+  .blocked-item { align-items: flex-start; padding: 10px; }
+  .blocked-user-link { gap: 9px; }
+  .blocked-user-avatar { width: 39px; height: 39px; }
+  .blocked-unblock { min-height: 33px; padding-inline: 9px; font-size: 9px; }
+  .drafts-page .draft-card { gap: 3px; }
+  .drafts-page .draft-open { padding: 9px; }
+  .drafts-page .draft-delete { width: 31px; height: 31px; }
+}
