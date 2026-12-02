@@ -55,8 +55,11 @@ export default function IndonesiaMemberMap({ provinceCounts = {}, memberCount = 
   const [visibleMembers, setVisibleMembers] = useState([]);
   const [visibleMemberCount, setVisibleMemberCount] = useState(0);
   const [visibleMembersHasMore, setVisibleMembersHasMore] = useState(false);
+  const [memberPage, setMemberPage] = useState(1);
   const [membersLoading, setMembersLoading] = useState(false);
+  const [membersLoadingMore, setMembersLoadingMore] = useState(false);
   const [membersError, setMembersError] = useState('');
+  const [membersMoreError, setMembersMoreError] = useState('');
   const selectedCount = selected ? provinceCounts[selected] || 0 : 0;
   const populated = Object.values(provinceCounts).filter((value) => value > 0).length;
 
@@ -72,19 +75,24 @@ export default function IndonesiaMemberMap({ provinceCounts = {}, memberCount = 
       setVisibleMembers([]);
       setVisibleMemberCount(0);
       setVisibleMembersHasMore(false);
+      setMemberPage(1);
       setMembersError('');
+      setMembersMoreError('');
       return undefined;
     }
 
     let active = true;
     setMembersLoading(true);
+    setMemberPage(1);
     setMembersError('');
-    api.get(`/users/community-stats?province=${encodeURIComponent(selected)}`)
+    setMembersMoreError('');
+    api.get(`/users/community-stats?province=${encodeURIComponent(selected)}&page=1`)
       .then((response) => {
         if (!active) return;
         setVisibleMembers(response.data.visibleMembers || []);
         setVisibleMemberCount(response.data.visibleMemberCount || 0);
         setVisibleMembersHasMore(Boolean(response.data.visibleMembersHasMore));
+        setMemberPage(response.data.visibleMembersPage || 1);
       })
       .catch((error) => {
         if (active) setMembersError(error.response?.data?.error || 'Daftar akun gagal dimuat.');
@@ -95,6 +103,23 @@ export default function IndonesiaMemberMap({ provinceCounts = {}, memberCount = 
 
     return () => { active = false; };
   }, [selected]);
+
+  async function loadMoreMembers() {
+    if (!selected || membersLoadingMore || !visibleMembersHasMore) return;
+    const nextPage = memberPage + 1;
+    setMembersLoadingMore(true);
+    setMembersMoreError('');
+    try {
+      const response = await api.get(`/users/community-stats?province=${encodeURIComponent(selected)}&page=${nextPage}`);
+      setVisibleMembers((current) => [...current, ...(response.data.visibleMembers || [])]);
+      setVisibleMembersHasMore(Boolean(response.data.visibleMembersHasMore));
+      setMemberPage(response.data.visibleMembersPage || nextPage);
+    } catch (error) {
+      setMembersMoreError(error.response?.data?.error || 'Akun berikutnya gagal dimuat.');
+    } finally {
+      setMembersLoadingMore(false);
+    }
+  }
 
   return (
     <section className="community-map-section" id="member-map" aria-labelledby="community-map-title">
@@ -163,7 +188,17 @@ export default function IndonesiaMemberMap({ provinceCounts = {}, memberCount = 
                 ))}
               </div>
             )}
-            {visibleMembersHasMore && <p className="community-map-members-note">Menampilkan 30 akun pertama.</p>}
+            {membersMoreError && <p className="community-map-members-state is-error" role="alert">{membersMoreError}</p>}
+            {visibleMembersHasMore && (
+              <button
+                type="button"
+                className="community-map-load-more"
+                onClick={loadMoreMembers}
+                disabled={membersLoadingMore}
+              >
+                {membersLoadingMore ? 'Memuat akun…' : `Muat ${Math.min(30, visibleMemberCount - visibleMembers.length)} akun lainnya`}
+              </button>
+            )}
           </div>
         )}
 

@@ -528,6 +528,31 @@ describe('media validation', () => {
     expect(response.body.user.showProvinceOnMap).toBe(true);
   });
 
+  it('paginates opted-in province accounts in stable groups of 30', async () => {
+    for (let index = 0; index < 31; index += 1) {
+      ctx.prisma._store.user.push({
+        id: `u_map_${index}`,
+        username: `mapuser${String(index).padStart(2, '0')}`,
+        displayName: `Map User ${index}`,
+        province: 'Kalimantan Selatan',
+        showProvinceOnMap: true,
+        isBanned: false,
+        avatarUrl: '',
+      });
+    }
+
+    const firstPage = await ctx.get('/users/community-stats?province=Kalimantan%20Selatan&page=1');
+    const secondPage = await ctx.get('/users/community-stats?province=Kalimantan%20Selatan&page=2');
+
+    expect(firstPage.body.visibleMemberCount).toBe(31);
+    expect(firstPage.body.visibleMembers).toHaveLength(30);
+    expect(firstPage.body.visibleMembersPage).toBe(1);
+    expect(firstPage.body.visibleMembersHasMore).toBe(true);
+    expect(secondPage.body.visibleMembers).toHaveLength(1);
+    expect(secondPage.body.visibleMembersPage).toBe(2);
+    expect(secondPage.body.visibleMembersHasMore).toBe(false);
+  });
+
   it('exposes upload capabilities to the client', async () => {
     const response = await ctx.get('/media/capabilities');
     expect(response.status).toBe(200);

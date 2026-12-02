@@ -164,6 +164,11 @@ usersApp.get('/community-stats', authOptional, async (c) => {
             if (!INDONESIA_PROVINCES.has(province)) {
                 return c.json({ error: 'Provinsi tidak dikenal.' }, 400);
             }
+            const requestedPage = Number.parseInt(c.req.query('page') || '1', 10);
+            const page = Number.isSafeInteger(requestedPage)
+                ? Math.min(10000, Math.max(1, requestedPage))
+                : 1;
+            const pageSize = 30;
             const where = { province, showProvinceOnMap: true, isBanned: { not: true } };
             const [visibleMemberCount, visibleMembers] = await Promise.all([
                 prisma.user.count({ where }),
@@ -171,7 +176,8 @@ usersApp.get('/community-stats', authOptional, async (c) => {
                     where,
                     select: { username: true, displayName: true, avatarUrl: true },
                     orderBy: { username: 'asc' },
-                    take: 30,
+                    skip: (page - 1) * pageSize,
+                    take: pageSize,
                 }),
             ]);
             result.visibleMembers = visibleMembers.map((member) => ({
@@ -180,7 +186,8 @@ usersApp.get('/community-stats', authOptional, async (c) => {
                 avatarUrl: member.avatarUrl || '',
             }));
             result.visibleMemberCount = visibleMemberCount;
-            result.visibleMembersHasMore = visibleMemberCount > visibleMembers.length;
+            result.visibleMembersHasMore = page * pageSize < visibleMemberCount;
+            result.visibleMembersPage = page;
         }
 
         return c.json(result);
