@@ -64,6 +64,32 @@ describe('post payloads', () => {
   });
 });
 
+describe('reposts', () => {
+  it('toggles repost state and exposes shared posts on the member profile', async () => {
+    const token = await as('u_budi');
+
+    const created = await ctx.post('/posts/p_hello/repost', { token });
+    expect(created.status).toBe(200);
+    expect(created.body.reposted).toBe(true);
+    expect(created.body.repostCount).toBe(1);
+
+    const post = await ctx.get('/posts/p_hello', { token });
+    expect(post.body.post.isReposted).toBe(true);
+    expect(post.body.post.repostCount).toBe(1);
+
+    const profile = await ctx.get('/posts/user/budi/reposts', { token });
+    expect(profile.status).toBe(200);
+    expect(profile.body.posts).toHaveLength(1);
+    expect(profile.body.posts[0].id).toBe('p_hello');
+    expect(profile.body.posts[0].repostedBy.username).toBe('budi');
+
+    const removed = await ctx.post('/posts/p_hello/repost', { token });
+    expect(removed.status).toBe(200);
+    expect(removed.body.reposted).toBe(false);
+    expect(removed.body.repostCount).toBe(0);
+  });
+});
+
 describe('anonymous privacy', () => {
   it('does not expose anonymous authors in the stories rail', async () => {
     for (const post of ctx.prisma._store.post.filter((item) => item.authorId === 'u_budi')) {
