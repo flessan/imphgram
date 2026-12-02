@@ -26,21 +26,21 @@ export default function TagPage() {
   if (!tag) return <div className="center">Tag tidak ditemukan.</div>;
 
   return (
-    <div>
-      <div className="tag-page-header">
-        <span className={`tag ${tag.category}`} style={{ fontSize: 16, padding: '6px 16px' }}>
-          #{tag.name}
-        </span>
+    <div className="tag-page">
+      <header className="tag-page-head">
         <div>
-          <div style={{ fontWeight: 700, fontSize: 16 }}>{tag.name}</div>
-          <div className="tag-page-count">
-            Kategori: {tag.category} · {tag.usageCount} postingan
-          </div>
+          <p className="page-eyebrow">TOPIK KOMUNITAS</p>
+          <h1>#{tag.name}</h1>
+          <p className="tag-page-count">Kategori: {tag.category} · {tag.usageCount.toLocaleString('id-ID')} postingan</p>
         </div>
-      </div>
+      </header>
 
       {posts.length === 0 ? (
-        <div className="center muted" style={{ padding: 32 }}>Belum ada post dengan tag ini.</div>
+        <div className="empty-state tag-page-empty">
+          <div className="empty-state-icon">#</div>
+          <h3 className="empty-state-title">Belum ada postingan</h3>
+          <p className="empty-state-text">Postingan dengan tag #{tag.name} akan tampil di sini.</p>
+        </div>
       ) : (
         <div className="feed-list">
           {posts.map((p) => <PostCard key={p.id} post={p} />)}
