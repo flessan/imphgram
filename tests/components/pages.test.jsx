@@ -168,7 +168,9 @@ afterEach(() => cleanup());
 describe('Feed page', () => {
   it('renders discussion filters and posts without a stories rail', async () => {
     renderRoute('/', <Feed />);
-    expect(screen.getByRole('tab', { name: /Semua diskusi/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Terbaru/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /the wind/i })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Terbaru/ }).getAttribute('aria-selected')).toBe('true');
     await waitFor(() => expect(screen.getAllByText(/Halo dunia/).length).toBeGreaterThan(0));
     expect(screen.queryByRole('list', { name: 'Aktif hari ini' })).toBeNull();
   });
