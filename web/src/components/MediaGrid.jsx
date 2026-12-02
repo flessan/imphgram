@@ -51,6 +51,14 @@ function MediaTile({ item, index, onOpen, className = '' }) {
       aria-label={`Buka gambar ${index + 1}: ${altFor(item, index)}`}
     >
       <img
+        className="media-tile-blur-backdrop"
+        src={item.url}
+        alt=""
+        aria-hidden="true"
+        loading={index === 0 ? 'eager' : 'lazy'}
+        decoding="async"
+      />
+      <img
         src={item.url}
         alt={altFor(item, index)}
         loading={index === 0 ? 'eager' : 'lazy'}
