@@ -101,7 +101,7 @@ export default function Profile() {
     } catch (err) {
       setIsFollowing(!next);
       setFollowersCount((count) => Math.max(0, count + (next ? -1 : 1)));
-      setToast(err.response?.data?.error || 'Gagal memperbarui status mengikuti.');
+      notify(err.response?.data?.error || 'Gagal memperbarui status mengikuti.');
     } finally {
       setBusy(false);
     }
@@ -117,9 +117,9 @@ export default function Profile() {
       if (next) await api.post(`/blocks/users/${username}/block`);
       else await api.delete(`/blocks/users/${username}/block`);
       setBlocked(next);
-      setToast(next ? `@${username} diblokir` : `Blokir @${username} dilepas`);
+      notify(next ? `@${username} diblokir` : `Blokir @${username} dilepas`);
     } catch (err) {
-      setToast(err.response?.data?.error || 'Gagal memperbarui blokir.');
+      notify(err.response?.data?.error || 'Gagal memperbarui blokir.');
     } finally {
       setBusy(false);
     }
@@ -128,9 +128,9 @@ export default function Profile() {
   async function copyProfileLink() {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/u/${username}`);
-      setToast('Tautan profil disalin');
+      notify('Tautan profil disalin');
     } catch {
-      setToast('Tidak dapat menyalin tautan');
+      notify('Tidak dapat menyalin tautan');
     }
     setMenuOpen(false);
   }
@@ -354,7 +354,7 @@ export default function Profile() {
                 anchor.download = `anonimbuz-${profile.username}.json`;
                 anchor.click();
                 URL.revokeObjectURL(url);
-              } catch { setToast('Ekspor data gagal'); }
+              } catch { notify('Ekspor data gagal'); }
             }}>
               <IconDownload size={15} /> Unduh data saya
             </button>
