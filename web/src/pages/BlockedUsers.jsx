@@ -3,9 +3,11 @@ import { IconBan } from '../components/Icons.jsx';
 import { Link } from 'react-router-dom';
 import api from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { useSnackbar } from '../components/Snackbar.jsx';
 
 export default function BlockedUsers() {
     const { user } = useAuth();
+    const { showSnackbar } = useSnackbar();
     const [blockedUsers, setBlockedUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [page, setPage] = useState(1);
@@ -31,7 +33,7 @@ export default function BlockedUsers() {
             setPage(pageNum);
         } catch (err) {
             console.error('Failed to load blocked users:', err);
-            alert('Gagal memuat blocked users');
+            showSnackbar('Gagal memuat daftar pengguna yang diblokir.', { error: true });
         } finally {
             setLoading(false);
         }
@@ -45,9 +47,10 @@ export default function BlockedUsers() {
             await api.delete(`/blocks/users/${username}/block`);
             setBlockedUsers(prev => prev.filter(u => u.username !== username));
             setTotalCount(prev => prev - 1);
+            showSnackbar(`Blokir @${username} dilepas.`);
         } catch (err) {
             console.error('Failed to unblock user:', err);
-            alert('Gagal unblock user');
+            showSnackbar('Gagal melepas blokir pengguna.', { error: true });
         } finally {
             setUnblockBusy(prev => ({ ...prev, [username]: false }));
         }
@@ -58,89 +61,54 @@ export default function BlockedUsers() {
     }
 
     return (
-        <div className="blocked-users-container" style={{ maxWidth: '600px', margin: '0 auto', padding: '20px' }}>
-            <div style={{ marginBottom: '24px' }}>
-                <h2 style={{ margin: '0 0 8px 0' }}><IconBan size={19}/> Blocked Users</h2>
-                <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
-                    {totalCount} user yang di-block
-                </p>
-            </div>
+        <div className="blocked-page blocked-users-container">
+            <header className="blocked-heading">
+                <div>
+                    <p className="page-eyebrow">PREFERENSI AKUN</p>
+                    <h1 className="page-title"><IconBan size={20}/> Pengguna diblokir</h1>
+                    <p className="page-subtitle">{totalCount} akun tidak dapat berinteraksi denganmu.</p>
+                </div>
+                <span className="blocked-count">{totalCount.toLocaleString('id-ID')}</span>
+            </header>
 
             {loading && blockedUsers.length === 0 ? (
                 <div className="center">Memuat...</div>
             ) : blockedUsers.length === 0 ? (
-                <div className="center" style={{ padding: '40px 20px' }}>
-                    <p style={{ color: 'var(--color-text-secondary)' }}>
-                        Belum ada user yang di-block
-                    </p>
+                <div className="blocked-empty">
+                    <IconBan size={25}/>
+                    <strong>Belum ada akun yang diblokir.</strong>
+                    <span>Akun yang kamu blokir nanti muncul di sini.</span>
                 </div>
             ) : (
                 <>
-                    <div className="blocked-list" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div className="blocked-list">
                         {blockedUsers.map(blockedUser => (
-                            <div
-                                key={blockedUser.id}
-                                className="blocked-item"
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    padding: '12px',
-                                    background: 'var(--color-surface)',
-                                    borderRadius: '12px',
-                                    gap: '12px'
-                                }}
-                            >
+                            <article key={blockedUser.id} className="blocked-item">
                                 <Link
                                     to={`/u/${blockedUser.username}`}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '12px',
-                                        flex: 1,
-                                        textDecoration: 'none',
-                                        color: 'inherit',
-                                        minWidth: 0
-                                    }}
+                                    className="blocked-user-link"
                                 >
-                                    <div style={{ flexShrink: 0 }}>
-                                        {blockedUser.avatarUrl ? (
-                                            <img
-                                                src={blockedUser.avatarUrl}
-                                                alt={blockedUser.username}
-                                                style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }}
-                                            />
-                                        ) : (
-                                            <div
-                                                className="avatar-placeholder"
-                                                style={{ width: '48px', height: '48px', borderRadius: '50%' }}
-                                            >
-                                                {(blockedUser.displayName || blockedUser.username).charAt(0).toUpperCase()}
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{ fontWeight: '600', fontSize: '15px' }}>
-                                            {blockedUser.displayName || blockedUser.username}
-                                        </div>
-                                        <div style={{ color: 'var(--color-text-secondary)', fontSize: '13px' }}>
-                                            @{blockedUser.username}
-                                        </div>
-                                        <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px', marginTop: '4px' }}>
-                                            Diblokir {new Date(blockedUser.blockedAt).toLocaleDateString()}
-                                        </div>
-                                    </div>
+                                    {blockedUser.avatarUrl ? (
+                                        <img className="blocked-user-avatar" src={blockedUser.avatarUrl} alt="" loading="lazy"/>
+                                    ) : (
+                                        <span className="blocked-user-avatar is-empty">{(blockedUser.displayName || blockedUser.username).charAt(0).toUpperCase()}</span>
+                                    )}
+                                    <span className="blocked-user-copy">
+                                        <strong>{blockedUser.displayName || blockedUser.username}</strong>
+                                        <small>@{blockedUser.username}</small>
+                                        <small>Diblokir {new Date(blockedUser.blockedAt).toLocaleDateString('id-ID')}</small>
+                                    </span>
                                 </Link>
 
                                 <button
                                     className="profile-btn"
                                     onClick={() => handleUnblock(blockedUser.username)}
+                                    className="btn-outlined blocked-unblock"
                                     disabled={unblockBusy[blockedUser.username]}
-                                    style={{ flexShrink: 0 }}
                                 >
-                                    {unblockBusy[blockedUser.username] ? '...' : 'Unblock'}
+                                    {unblockBusy[blockedUser.username] ? '…' : 'Lepas blokir'}
                                 </button>
-                            </div>
+                            </article>
                         ))}
                     </div>
 
@@ -149,17 +117,7 @@ export default function BlockedUsers() {
                             className="load-more-btn"
                             onClick={() => loadBlockedUsers(page + 1)}
                             disabled={loading}
-                            style={{
-                                width: '100%',
-                                padding: '12px',
-                                marginTop: '16px',
-                                background: 'transparent',
-                                border: '1px solid var(--color-border)',
-                                borderRadius: '8px',
-                                color: 'var(--color-primary)',
-                                fontWeight: '600',
-                                cursor: 'pointer'
-                            }}
+                            className="btn-outlined load-more-btn blocked-load-more"
                         >
                             {loading ? 'Memuat...' : 'Muat Lebih Banyak'}
                         </button>
