@@ -17,8 +17,20 @@ const EMBED_PATTERNS = {
  * @param {string} url - URL untuk di-classify
  * @returns {Object} { type, id, metadata }
  */
-export function classifyUrl(url) {
+export function classifyUrl(value) {
+    if (!value) return null;
+
+    // Explicit embedUrl values can be older persisted records, so normalize them
+    // here too instead of relying only on body-text URL extraction.
+    const url = cleanUrlToken(String(value).trim());
     if (!url) return null;
+
+    try {
+        const parsed = new URL(url);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    } catch {
+        return null;
+    }
 
     for (const [type, pattern] of Object.entries(EMBED_PATTERNS)) {
         const match = url.match(pattern);
