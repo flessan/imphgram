@@ -2,9 +2,11 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import BadgeRole from './BadgeRole.jsx';
-import MediaGrid from './MediaGrid.jsx';
+import EmbedRenderer from './EmbedRenderer.jsx';
+import { classifyUrl } from '../utils/embedParser.js';
 import { ReactionPicker, ReactionGlyph, reactionLabel } from './Reactions.jsx';
 import { parsePostContent } from '../utils/markdownParser.js';
+import { stripImages } from '../utils/media.js';
 import { relativeTime, compactNumber } from '../utils/format.js';
 import { IconChevronRight, IconComment, IconMore, IconShield, IconThumbLike, IconTrash } from './Icons.jsx';
 import * as AllIcons from './Icons.jsx';
@@ -165,10 +167,16 @@ export default function CommentItem({
           <>
             <div
               className="comment-content"
-              dangerouslySetInnerHTML={{ __html: parsePostContent(comment.content) }}
+              dangerouslySetInnerHTML={{ __html: parsePostContent(stripImages(comment.content)) }}
             />
             {comment.media?.length > 0 && (
-              <MediaGrid media={comment.media} postId={comment.postId} />
+              <div className="comment-embed-list" aria-label="Media tersemat dalam komentar">
+                {comment.media.map((mediaItem, index) => {
+                  const embed = classifyUrl(mediaItem.url);
+                  if (!embed) return null;
+                  return <EmbedRenderer key={mediaItem.url || index} embed={{ ...embed, alt: mediaItem.alt || '' }} media={comment.media}/>;
+                })}
+              </div>
             )}
 
             <div className="comment-actions">
