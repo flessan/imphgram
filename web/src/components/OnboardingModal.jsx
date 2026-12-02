@@ -5,7 +5,6 @@ import {
   IconCheck,
   IconHand,
   IconLink,
-  IconSearch,
   IconShield,
   IconSparkles,
   IconUsers,
@@ -18,7 +17,7 @@ import api from '../api';
 const STEPS = [
   { icon: IconHand, title: 'Selamat datang di IMPHGRAM', text: 'Ruang komunitas untuk berdiskusi, bertukar ide, dan berbagi bersama anggota lain.' },
   { icon: IconShield, title: 'Privasi ada di tangan Anda', text: 'Pilih publik untuk tampil dengan nama profil, atau anonim untuk memakai pseudonim otomatis. Identitas akun tidak ditampilkan pada postingan anonim.' },
-  { icon: IconLink, title: 'Lebih dari sekadar teks', text: 'Sematkan tautan, unggah hingga empat gambar atau GIF ke Telegraph Cloud, buat polling, dan gunakan tag agar tulisan mudah ditemukan.' },
+  { icon: IconLink, title: 'Lebih dari sekadar teks', text: 'Sematkan tautan, lampirkan gambar, GIF, atau berkas apa pun, buat polling, dan gunakan tag agar tulisan mudah ditemukan.' },
   { icon: IconUsers, title: 'Temukan suara yang relevan', text: 'Ikuti anggota menarik untuk memperkaya lini masa Mengikuti. Anda selalu bisa berhenti mengikuti kapan saja.' },
   { icon: IconSparkles, title: 'Mulai percakapan pertama', text: 'Gunakan tombol Mulai diskusi atau tekan N. Draft tersimpan otomatis di perangkat, dan bisa disimpan ke akun untuk dilanjutkan nanti.' },
 ];
