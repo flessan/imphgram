@@ -81,6 +81,8 @@ const responses = {
   '/users/budi': { user: otherUser },
   '/posts/user/ana': { posts: [post] },
   '/posts/user/budi': { posts: [] },
+  '/posts/user/ana/reposts': { posts: [] },
+  '/posts/user/budi/reposts': { posts: [] },
   '/media/gallery': { assets: [{ id: 'm1', url: 'https://telestorage.pages.dev/a.png', kind: 'IMAGE', size: 1024, createdAt: new Date().toISOString() }] },
   '/media/usage': { bytes: 2048, limitBytes: 1048576, count: 1 },
   '/tags/popular': { tags: [{ id: 't1', name: 'Fun', slug: 'fun', usageCount: 4 }] },
