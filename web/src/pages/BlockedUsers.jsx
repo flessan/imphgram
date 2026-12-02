@@ -101,9 +101,8 @@ export default function BlockedUsers() {
                                 </Link>
 
                                 <button
-                                    className="profile-btn"
-                                    onClick={() => handleUnblock(blockedUser.username)}
                                     className="btn-outlined blocked-unblock"
+                                    onClick={() => handleUnblock(blockedUser.username)}
                                     disabled={unblockBusy[blockedUser.username]}
                                 >
                                     {unblockBusy[blockedUser.username] ? '…' : 'Lepas blokir'}
@@ -114,10 +113,9 @@ export default function BlockedUsers() {
 
                     {hasMore && (
                         <button
-                            className="load-more-btn"
+                            className="btn-outlined load-more-btn blocked-load-more"
                             onClick={() => loadBlockedUsers(page + 1)}
                             disabled={loading}
-                            className="btn-outlined load-more-btn blocked-load-more"
                         >
                             {loading ? 'Memuat...' : 'Muat Lebih Banyak'}
                         </button>
