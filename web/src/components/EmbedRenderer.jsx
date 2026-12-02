@@ -7,7 +7,7 @@ export default function EmbedRenderer({ embed, media = [] }) {
     if (!embed?.url) return null;
 
     if (isDirectImage(embed.url)) {
-        return <DirectImage url={embed.url} />;
+        return <DirectImage url={embed.url} alt={embed.alt || ''} />;
     }
 
     if (isDirectVideo(embed.url)) {
@@ -32,7 +32,7 @@ export default function EmbedRenderer({ embed, media = [] }) {
     return <RichLinkPreview url={embed.url} media={media} />;
 }
 
-function DirectImage({ url }) {
+function DirectImage({ url, alt = '' }) {
     const [failed, setFailed] = useState(false);
 
     return (
@@ -43,8 +43,8 @@ function DirectImage({ url }) {
                     <a href={url} target="_blank" rel="noopener noreferrer">Buka gambar</a>
                 </div>
             ) : (
-                <a className="embed-image-link" href={url} target="_blank" rel="noopener noreferrer" aria-label="Buka gambar ukuran asli">
-                    <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+                <a className="embed-image-link" href={url} target="_blank" rel="noopener noreferrer" aria-label={alt ? `Buka gambar: ${alt}` : 'Buka gambar ukuran asli'}>
+                    <img src={url} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
                 </a>
             )}
             <figcaption className="embed-image-caption">

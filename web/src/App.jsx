@@ -41,8 +41,13 @@ function RequireAuth({ children }) {
   if (!user) return <Navigate to="/login" replace/>;
   return children;
 }
-function Brand({ compact = false }) {
-  return <Link to="/" className="brand" aria-label="IMPHGRAM — Beranda"><span className="brand-mark"><BrandMark/></span>{!compact && <span className="brand-word">imphgram<span className="brand-dot">.</span></span>}</Link>;
+function Brand() {
+  return (
+    <Link to="/" className="auth-brand topbar-auth-brand" aria-label="IMPHGRAM — Beranda">
+      <BrandMark size={34}/>
+      <span>IMPHGRAM</span>
+    </Link>
+  );
 }
 export default function App() {
   const { user, logout, unreadCount, setUnreadCount } = useAuth();
@@ -152,7 +157,7 @@ export default function App() {
         ].map(({ to, label }) => <Link key={to} to={to} className={`top-primary-link ${location.pathname === to ? 'active' : ''}`} aria-current={location.pathname === to ? 'page' : undefined}>{label}</Link>)}
       </nav>
       <form className="global-search" role="search" onSubmit={(event) => { event.preventDefault(); const query = new FormData(event.currentTarget).get('q'); navigate(`/explore?q=${encodeURIComponent(query || '')}`); }}>
-        <IconSearch size={15}/><input ref={searchRef} name="q" type="search" placeholder="Cari diskusi atau anggota…" aria-label="Cari di IMPHGRAM" autoComplete="off"/><kbd>/</kbd>
+        <IconSearch size={15}/><button type="button" className="global-search-toggle" aria-label="Fokus pencarian" onClick={() => searchRef.current?.focus()}><IconSearch size={15}/></button><input ref={searchRef} name="q" type="search" placeholder="Cari diskusi atau anggota…" aria-label="Cari di IMPHGRAM" autoComplete="off"/><kbd>/</kbd>
       </form>
       <div className="top-bar-actions">
         {user ? <>
