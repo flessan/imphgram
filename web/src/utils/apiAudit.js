@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
     POSTS_FEED_RECENT: 'GET /feed/recent',
     POSTS_FEED_FOR_YOU: 'GET /feed/for-you',
     POSTS_USER: 'GET /posts/user/:username',
+    POSTS_USER_REPOSTS: 'GET /posts/user/:username/reposts',
     POSTS_DETAIL: 'GET /posts/:id',
     POSTS_LIKE: 'POST /posts/:id/like',
     POSTS_UNLIKE: 'DELETE /posts/:id/like',

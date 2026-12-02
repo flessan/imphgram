@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import PostCard from '../components/PostCard.jsx';
@@ -8,7 +8,7 @@ import AvatarStack from '../components/AvatarStack.jsx';
 import LazyImage from '../components/LazyImage.jsx';
 import MediaGrid from '../components/MediaGrid.jsx';
 import { compactNumber, relativeTime } from '../utils/format.js';
-import { IconBack, IconBookOpen, IconCalendar, IconDownload, IconFeather, IconFileText, IconFlame, IconImage, IconLink, IconMore, IconShield, IconTrophy, IconUser, IconUsers } from '../components/Icons.jsx';
+import { IconBack, IconBookOpen, IconCalendar, IconDownload, IconFeather, IconFileText, IconFlame, IconImage, IconLink, IconMore, IconRepost, IconShield, IconTrophy, IconUser, IconUsers } from '../components/Icons.jsx';
 import { useSnackbar } from '../components/Snackbar.jsx';
 
 /* ============================================
@@ -19,6 +19,7 @@ import { useSnackbar } from '../components/Snackbar.jsx';
 
 const TABS = [
   { id: 'posts', label: 'Postingan' },
+  { id: 'reposts', label: 'Repost' },
   { id: 'media', label: 'Media' },
   { id: 'about', label: 'Tentang' },
 ];
@@ -29,14 +30,18 @@ export default function Profile() {
   const { showSnackbar } = useSnackbar();
   const notify = (message) => showSnackbar(message, /gagal|tidak dapat/i.test(String(message)) ? { error: true } : null);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
 
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
+  const [reposts, setReposts] = useState([]);
+  const [repostsError, setRepostsError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
-  const [activeTab, setActiveTab] = useState('posts');
+  const [activeTab, setActiveTab] = useState(() => TABS.some((entry) => entry.id === requestedTab) ? requestedTab : 'posts');
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -47,14 +52,17 @@ export default function Profile() {
     setLoading(true);
     setError('');
     try {
-      const [profileResponse, postsResponse] = await Promise.all([
+      const [profileResponse, postsResponse, repostsResponse] = await Promise.all([
         api.get(`/users/${username}`),
         api.get(`/posts/user/${username}`).catch(() => ({ data: { posts: [] } })),
+        api.get(`/posts/user/${username}/reposts`).catch(() => ({ data: { posts: [], unavailable: true } })),
       ]);
 
       const data = profileResponse.data.user;
       setProfile(data);
       setPosts(postsResponse.data.posts || []);
+      setReposts(repostsResponse.data.posts || []);
+      setRepostsError(repostsResponse.data.unavailable ? 'Repost belum bisa dimuat.' : '');
       setIsFollowing(Boolean(data.isFollowing));
       setFollowersCount(data.followersCount || 0);
     } catch (err) {
@@ -65,6 +73,19 @@ export default function Profile() {
   }, [username]);
 
   useEffect(() => { fetchProfile(); }, [fetchProfile]);
+
+  useEffect(() => {
+    if (TABS.some((entry) => entry.id === requestedTab)) setActiveTab(requestedTab);
+    else setActiveTab('posts');
+  }, [requestedTab]);
+
+  function selectProfileTab(tab) {
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'posts') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  }
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -279,10 +300,11 @@ export default function Profile() {
             role="tab"
             aria-selected={activeTab === entry.id}
             className={`profile-tab ${activeTab === entry.id ? 'active' : ''}`}
-            onClick={() => setActiveTab(entry.id)}
+            onClick={() => selectProfileTab(entry.id)}
           >
             {entry.label}
             {entry.id === 'posts' && stats.posts > 0 && <span className="tab-count">{stats.posts}</span>}
+            {entry.id === 'reposts' && reposts.length > 0 && <span className="tab-count">{reposts.length}</span>}
             {entry.id === 'media' && mediaPosts.length > 0 && <span className="tab-count">{mediaPosts.length}</span>}
           </button>
         ))}
@@ -311,6 +333,28 @@ export default function Profile() {
         )
       )}
 
+      {activeTab === 'reposts' && (
+        repostsError ? (
+          <div className="empty-state profile-reposts-empty">
+            <div className="empty-state-icon" aria-hidden="true"><IconRepost size={23}/></div>
+            <h3 className="empty-state-title">Repost gagal dimuat</h3>
+            <p className="empty-state-text">{repostsError}</p>
+            <button type="button" className="btn-tonal" onClick={fetchProfile}>Coba lagi</button>
+          </div>
+        ) : reposts.length === 0 ? (
+          <div className="empty-state profile-reposts-empty">
+            <div className="empty-state-icon" aria-hidden="true"><IconRepost size={23}/></div>
+            <h3 className="empty-state-title">Belum ada repost</h3>
+            <p className="empty-state-text">{isOwner ? 'Postingan yang kamu bagikan ulang akan terkumpul di sini.' : `${profile.displayName || profile.username} belum membagikan ulang postingan.`}</p>
+          </div>
+        ) : (
+          <div className="feed-list profile-reposts-list">
+            {reposts.map((post) => (
+              <PostCard key={`${post.id}-${post.repostedAt || 'repost'}`} post={post}/>
+            ))}
+          </div>
+        )
+      )}
       {activeTab === 'media' && (
         mediaPosts.length === 0 ? (
           <div className="empty-state">

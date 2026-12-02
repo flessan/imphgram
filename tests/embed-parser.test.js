@@ -30,6 +30,14 @@ describe('embed URL parsing', () => {
     })).toBeNull();
   });
 
+  it('deduplicates image URLs when only cache query parameters differ', () => {
+    const imageUrl = 'https://telestorage.pages.dev/photo.jpg';
+    expect(getPostEmbed({
+      embedUrl: `${imageUrl}?v=2`,
+      media: [{ url: `${imageUrl}?v=1` }],
+    })).toBeNull();
+  });
+
   it('prioritizes the explicit embed URL and avoids duplicates', () => {
     const embed = getPostEmbed({
       embedUrl: 'https://youtu.be/abcdefghijk',
