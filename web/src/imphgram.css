@@ -733,3 +733,29 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .community-map-members { padding: 12px; }
   .media-grid .media-tile { min-height: 0 !important; }
 }
+
+
+.community-map-load-more {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  padding: 0 13px;
+  border: 1px solid var(--ig-line);
+  border-radius: 9px;
+  background: var(--ig-paper-2);
+  color: var(--ig-accent-strong);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.community-map-load-more:hover:not(:disabled) {
+  border-color: var(--ig-accent);
+  background: var(--ig-accent-soft);
+}
+.community-map-load-more:disabled {
+  opacity: .65;
+  cursor: wait;
+}
