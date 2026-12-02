@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { IconLink, IconPlay } from './Icons.jsx';
-import { getEmbedUrl, isDirectImage, isDirectVideo } from '../utils/embedParser.js';
+import { getEmbedUrl, isDirectImage, isDirectVideo, sameMediaResource } from '../utils/embedParser.js';
 import api from '../api';
 
-export default function EmbedRenderer({ embed }) {
+export default function EmbedRenderer({ embed, media = [] }) {
     if (!embed?.url) return null;
 
     if (isDirectImage(embed.url)) {
@@ -29,20 +29,29 @@ export default function EmbedRenderer({ embed }) {
     const embedUrl = getEmbedUrl(embed);
     if (embedUrl) return <IframeEmbed embed={embed} src={embedUrl} />;
 
-    return <RichLinkPreview url={embed.url} />;
+    return <RichLinkPreview url={embed.url} media={media} />;
 }
 
 function DirectImage({ url }) {
     const [failed, setFailed] = useState(false);
 
     return (
-        <div className="embed-container image-embed" onClick={(event) => event.stopPropagation()}>
+        <figure className="embed-container image-embed embed-image-card" onClick={(event) => event.stopPropagation()}>
             {failed ? (
-                <div className="embed-error" role="status">Gambar tidak dapat dimuat. <a href={url} target="_blank" rel="noopener noreferrer">Buka gambar</a></div>
+                <div className="embed-error" role="status">
+                    Gambar tidak dapat dimuat.
+                    <a href={url} target="_blank" rel="noopener noreferrer">Buka gambar</a>
+                </div>
             ) : (
-                <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+                <a className="embed-image-link" href={url} target="_blank" rel="noopener noreferrer" aria-label="Buka gambar ukuran asli">
+                    <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+                </a>
             )}
-        </div>
+            <figcaption className="embed-image-caption">
+                <span>Gambar tersemat</span>
+                {!failed && <a href={url} target="_blank" rel="noopener noreferrer">Lihat ukuran asli <IconPlay size={11}/></a>}
+            </figcaption>
+        </figure>
     );
 }
 
@@ -96,7 +105,7 @@ function safeThumbnail(value, baseUrl) {
     }
 }
 
-function RichLinkPreview({ url }) {
+function RichLinkPreview({ url, media = [] }) {
     const [metadata, setMetadata] = useState(null);
 
     useEffect(() => {
@@ -134,6 +143,10 @@ function RichLinkPreview({ url }) {
         thumbnail: null,
     };
 
+    const thumbnail = preview.thumbnail && !media.some((item) => item?.url && sameMediaResource(preview.thumbnail, item.url))
+        ? preview.thumbnail
+        : null;
+
     return (
         <a
             href={url}
@@ -142,9 +155,9 @@ function RichLinkPreview({ url }) {
             className="link-preview-card embed-rich-preview"
             onClick={(event) => event.stopPropagation()}
         >
-            {preview.thumbnail && (
+            {thumbnail && (
                 <img
-                    src={preview.thumbnail}
+                    src={thumbnail}
                     alt=""
                     className="link-preview-image"
                     loading="lazy"
