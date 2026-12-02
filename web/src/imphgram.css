@@ -759,3 +759,162 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   opacity: .65;
   cursor: wait;
 }
+
+
+/* Account menu: keep icons and labels anchored to the same left edge. */
+.community-popover.account-popover {
+  direction: ltr !important;
+  text-align: left !important;
+}
+.account-popover-heading {
+  width: 100%;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  text-align: left !important;
+}
+.account-popover-heading-copy {
+  display: grid !important;
+  justify-items: start !important;
+  align-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left !important;
+}
+.account-popover-heading-copy strong,
+.account-popover-heading-copy small {
+  width: 100%;
+  text-align: left !important;
+}
+.account-popover a,
+.account-popover > button {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  gap: 11px !important;
+  direction: ltr !important;
+  text-align: left !important;
+}
+.account-popover a > svg,
+.account-popover > button > svg {
+  flex: 0 0 16px;
+  margin: 0 !important;
+}
+.account-popover a > span,
+.account-popover > button > span {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left !important;
+}
+.account-popover a svg:last-child { margin-left: 0 !important; }
+
+/* Community empty panels and Explore empty results are centered in their page. */
+.community-home-sections,
+.community-meme-section,
+.community-spotlight-section,
+.explore-page {
+  width: 100%;
+  min-width: 0;
+}
+.community-empty-panel {
+  display: flex !important;
+  width: min(100%, 680px) !important;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: center !important;
+  justify-content: center !important;
+  justify-self: center;
+  margin-inline: auto !important;
+  text-align: center !important;
+}
+.community-empty-panel > * { max-width: 100%; }
+.explore-page .empty-state {
+  display: flex !important;
+  width: min(100%, 560px) !important;
+  min-height: 245px;
+  flex-direction: column;
+  align-items: center !important;
+  justify-content: center !important;
+  justify-self: center;
+  margin: 24px auto !important;
+  text-align: center !important;
+}
+.explore-page .empty-state-text {
+  max-width: 42ch;
+  margin-inline: auto;
+}
+.explore-page .explore-tabs {
+  max-width: 100%;
+}
+@media (max-width: 540px) {
+  .community-empty-panel { min-height: 135px; }
+  .explore-page .empty-state { min-height: 220px; padding-inline: 18px; }
+}
+
+/* Comment shortcut hint. The hint stays secondary to the message and counter. */
+.comment-shortcut-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--md-on-surface-variant);
+  font-size: 9px;
+  white-space: nowrap;
+}
+.comment-shortcut-hint kbd {
+  display: inline-grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  padding: 0 4px;
+  border: 1px solid var(--md-outline-variant);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  font: 600 8px/1 var(--font-sans);
+}
+@media (max-width: 540px) {
+  .comment-shortcut-hint { font-size: 8px; }
+  .comment-shortcut-hint kbd { min-width: 17px; height: 17px; }
+}
+
+/* Blurred colour fills the letterbox around contained post images. */
+.media-grid .media-tile {
+  position: relative;
+  isolation: isolate;
+  background: var(--md-surface-container-high);
+}
+.media-grid .media-tile .media-tile-blur-backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: -14px;
+  width: calc(100% + 28px) !important;
+  height: calc(100% + 28px) !important;
+  max-width: none;
+  object-fit: cover !important;
+  filter: blur(18px) saturate(1.25);
+  opacity: .76;
+  transform: scale(1.08);
+  pointer-events: none;
+}
+.media-grid .media-tile > img:not(.media-tile-blur-backdrop) {
+  position: relative;
+  z-index: 1;
+  object-fit: contain !important;
+  background: transparent !important;
+}
+
+/* One global toast surface sits above dialogs, popovers and the mobile nav. */
+.snackbar {
+  z-index: 10000 !important;
+  pointer-events: auto;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 900px) {
+  .snackbar {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    max-width: min(560px, calc(100vw - 28px));
+  }
+}
