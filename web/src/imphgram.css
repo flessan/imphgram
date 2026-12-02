@@ -1188,3 +1188,45 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .drafts-page .draft-open { padding: 9px; }
   .drafts-page .draft-delete { width: 31px; height: 31px; }
 }
+
+
+/* The profile menu panel remains viewport-safe; its contents use a true left edge. */
+.community-popover.account-popover {
+  right: 0 !important;
+  left: auto !important;
+  direction: ltr !important;
+  text-align: left !important;
+  align-items: stretch !important;
+}
+.community-popover.account-popover .account-popover-heading {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+}
+.community-popover.account-popover .account-popover-heading-copy {
+  display: grid !important;
+  flex: 1 1 auto !important;
+  justify-items: start !important;
+  text-align: left !important;
+}
+.community-popover.account-popover a,
+.community-popover.account-popover > button {
+  display: grid !important;
+  grid-template-columns: 18px minmax(0, 1fr) !important;
+  align-items: center !important;
+  justify-content: start !important;
+  justify-items: start !important;
+  text-align: left !important;
+}
+.community-popover.account-popover a > svg,
+.community-popover.account-popover > button > svg {
+  grid-column: 1;
+  margin: 0 !important;
+}
+.community-popover.account-popover a > span,
+.community-popover.account-popover > button > span {
+  grid-column: 2;
+  justify-self: start;
+  text-align: left !important;
+}
