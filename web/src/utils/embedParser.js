@@ -42,6 +42,24 @@ export function classifyUrl(url) {
 }
 
 /**
+ * Strip prose punctuation from a URL without removing balanced delimiters that
+ * are part of a real path (for example, Wikipedia-style "(topic)" URLs).
+ */
+export function cleanUrlToken(value) {
+    let url = String(value || '').replace(/[.,!?;:]+$/g, '');
+    const pairs = { ')': '(', ']': '[', '}': '{' };
+    while (pairs[url.at(-1)]) {
+        const close = url.at(-1);
+        const open = pairs[close];
+        const closes = [...url].filter((char) => char === close).length;
+        const opens = [...url].filter((char) => char === open).length;
+        if (closes <= opens) break;
+        url = url.slice(0, -1);
+    }
+    return url;
+}
+
+/**
  * Extract semua URLs dari text content
  * @param {string} text - Text content
  * @returns {Array<string>} Array of URLs
@@ -52,7 +70,7 @@ export function extractUrls(text) {
     const urlRegex = /https?:\/\/[^\s<>"']+/g;
     const matches = text.match(urlRegex) || [];
     const normalized = matches
-        .map((url) => url.replace(/[.,!?;:]+$/g, '').replace(/[)\]}]+$/g, ''))
+        .map(cleanUrlToken)
         .filter((url) => {
             try {
                 const parsed = new URL(url);
