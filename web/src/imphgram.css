@@ -1777,8 +1777,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .imphgram-topbar .topbar-auth-brand { gap: 8px; font-size: 19px; }
   .imphgram-topbar .topbar-auth-brand .brand-mark-svg { width: 30px; height: 30px; }
   .imphgram-topbar .top-bar-actions { gap: 3px; }
-  .imphgram-topbar .top-bar-actions .icon-button,
-  .imphgram-topbar .top-bar-actions button { width: 38px; min-width: 38px; height: 38px; }
+  .imphgram-topbar .community-notification-trigger,
+  .imphgram-topbar .community-avatar-trigger { width: 38px; min-width: 38px; height: 38px; }
   .imphgram-topbar .top-primary-nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1950,8 +1950,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .imphgram-topbar { padding-inline: 9px; gap: 7px; }
   .imphgram-topbar .topbar-auth-brand { gap: 6px; font-size: 17px; }
   .imphgram-topbar .topbar-auth-brand .brand-mark-svg { width: 27px; height: 27px; }
-  .imphgram-topbar .top-bar-actions .icon-button,
-  .imphgram-topbar .top-bar-actions button { width: 35px; min-width: 35px; height: 35px; }
+  .imphgram-topbar .community-notification-trigger,
+  .imphgram-topbar .community-avatar-trigger { width: 35px; min-width: 35px; height: 35px; }
   .imphgram-topbar .top-primary-link { min-height: 35px; padding-inline: 3px; font-size: 10px; }
   .imphgram-app-body { width: calc(100% - 16px); }
   .post-card { padding-inline: 10px !important; }
