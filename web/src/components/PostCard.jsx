@@ -81,6 +81,8 @@ export default function PostCard({
   const [commentsCount, setCommentsCount] = useState(post?.commentsCount || 0);
   const [poll, setPoll] = useState(post?.poll || null);
   const [isBookmarked, setIsBookmarked] = useState(post?.isBookmarked || false);
+  const [isReposted, setIsReposted] = useState(Boolean(post?.isReposted));
+  const [repostCount, setRepostCount] = useState(post?.repostCount || 0);
   const [isPinned, setIsPinned] = useState(post?.isPinned || false);
   const [busy, setBusy] = useState(false);
   const [sensitiveRevealed, setSensitiveRevealed] = useState(!post?.isSensitive);
@@ -118,9 +120,11 @@ export default function PostCard({
     setReactionCount(post?.reactionCount ?? post?.likes?.length ?? 0);
     setCommentsCount(post?.commentsCount || 0);
     setIsBookmarked(post?.isBookmarked || false);
+    setIsReposted(Boolean(post?.isReposted));
+    setRepostCount(post?.repostCount || 0);
     setIsPinned(post?.isPinned || false);
     setSensitiveRevealed(!post?.isSensitive);
-  }, [post?.id, post?.reactions, post?.userReaction, post?.reactionCount]);
+  }, [post?.id, post?.reactions, post?.userReaction, post?.reactionCount, post?.isReposted, post?.repostCount]);
 
   useEffect(() => {
     setPoll(post?.poll || null);
@@ -232,8 +236,10 @@ export default function PostCard({
     setShowMenu(false);
     try {
       const response = await api.post(`/posts/${post.id}/repost`);
-      notify(response.data.reposted ? 'Berhasil dibagikan ulang' : 'Repost dibatalkan');
-      window.dispatchEvent(new CustomEvent('new-post-created', { detail: response.data.post }));
+      const nextState = Boolean(response.data.reposted);
+      setIsReposted(nextState);
+      setRepostCount(Number(response.data.repostCount ?? Math.max(0, repostCount + (nextState ? 1 : -1))));
+      notify(nextState ? 'Ditambahkan ke profil kamu · buka tab Repost untuk melihatnya.' : 'Repost dihapus dari profil kamu.');
     } catch {
       notify('Gagal membagikan ulang');
     } finally {
@@ -381,6 +387,17 @@ export default function PostCard({
       onTouchMove={cancelLongPress}
       aria-label={`Postingan oleh ${safeAuthor.displayName || safeAuthor.username}`}
     >
+      {post.repostedBy && (
+        <div className="post-repost-header">
+          <IconRepost size={14}/>
+          <Link to={`/u/${post.repostedBy.username}`} onClick={(event) => event.stopPropagation()}>
+            {post.repostedBy.displayName || post.repostedBy.username}
+          </Link>
+          <span>membagikan ulang</span>
+          <time dateTime={post.repostedAt || post.createdAt}>{relativeTime(post.repostedAt || post.createdAt)}</time>
+        </div>
+      )}
+
       {isPinned && (
         <div className="post-pinned-flag">
           <IconPin size={13} /> Disematkan
@@ -478,7 +495,7 @@ export default function PostCard({
               <MediaGrid media={post.media} postId={post.id} />
             </div>
           )}
-          {postEmbed && <EmbedRenderer embed={postEmbed} />}
+          {postEmbed && <EmbedRenderer embed={postEmbed} media={post.media || []} />}
           <PollCard poll={poll} busy={busy} canVote={!!user} onVote={handleVote} />
         </>
       )}
@@ -560,9 +577,17 @@ export default function PostCard({
           <span className="post-action-count">{commentsCount > 0 ? compactNumber(commentsCount) : 'Komentar'}</span>
         </Link>
 
-        <button type="button" className="post-action" onClick={handleRepost} disabled={!user || busy} aria-label="Bagikan ulang">
+        <button
+          type="button"
+          className={`post-action ${isReposted ? 'is-reposted' : ''}`}
+          onClick={handleRepost}
+          disabled={!user || busy}
+          aria-pressed={isReposted}
+          aria-label={isReposted ? 'Sudah dibagikan ulang, batalkan repost' : 'Bagikan ulang'}
+        >
           <IconRepost size={18} />
-          <span className="post-action-count hide-sm">Bagikan</span>
+          <span className="post-action-count hide-sm">{isReposted ? 'Dibagikan' : 'Bagikan'}</span>
+          {repostCount > 0 && <span className="post-action-count post-repost-count">{compactNumber(repostCount)}</span>}
         </button>
 
         <button
@@ -581,6 +606,14 @@ export default function PostCard({
           <IconCopy size={17} />
         </button>
       </div>
+
+      {isReposted && user && (
+        <div className="post-repost-confirmation">
+          <IconCheck size={13}/>
+          <span>Sudah ada di profil kamu.</span>
+          <Link to={`/u/${user.username}?tab=reposts`} onClick={(event) => event.stopPropagation()}>Lihat repost</Link>
+        </div>
+      )}
 
       {reactions.length > 0 && (
         <div className="post-reaction-dock" onClick={(event) => event.stopPropagation()}>
