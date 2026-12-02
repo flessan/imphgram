@@ -88,6 +88,14 @@ export function createPrismaMock(seed = {}) {
         return store.post.find((post) => post.id === row.quotedPostId) || null;
       case 'post.mediaAssets':
         return store.mediaAsset.filter((asset) => asset.postId === row.id);
+      case 'post.reposts':
+        return store.repost.filter((repost) => repost.postId === row.id);
+      case 'user.reposts':
+        return store.repost.filter((repost) => repost.userId === row.id);
+      case 'repost.user':
+        return store.user.find((user) => user.id === row.userId) || null;
+      case 'repost.post':
+        return store.post.find((post) => post.id === row.postId) || null;
       case 'comment.author':
         return store.user.find((user) => user.id === row.authorId);
       case 'comment.reactions':
@@ -143,7 +151,7 @@ export function createPrismaMock(seed = {}) {
       }
 
       // Relation filters
-      if (['author', 'tags', 'likedBy', 'comments', 'reactions', 'bookmarks', 'poll', 'quotedPost', 'mediaAssets', 'post', 'options', 'votes', 'follower', 'following', 'sender', 'user', 'posts'].includes(key)) {
+      if (['author', 'tags', 'likedBy', 'comments', 'reactions', 'bookmarks', 'poll', 'quotedPost', 'mediaAssets', 'post', 'reposts', 'options', 'votes', 'follower', 'following', 'sender', 'user', 'posts'].includes(key)) {
         const value = resolveRelation(model, row, key);
         if (Array.isArray(value)) {
           if (condition && typeof condition === 'object' && 'some' in condition) {
@@ -169,7 +177,7 @@ export function createPrismaMock(seed = {}) {
   function guessModel(relationKey) {
     const map = {
       author: 'user', tags: 'tag', likedBy: 'user', comments: 'comment',
-      reactions: 'reaction', bookmarks: 'bookmark', poll: 'poll',
+      reactions: 'reaction', bookmarks: 'bookmark', poll: 'poll', reposts: 'repost',
       quotedPost: 'post', mediaAssets: 'mediaAsset', post: 'post',
       blocked: 'user', blocker: 'user',
       options: 'pollOption', votes: 'pollVote', follower: 'user',
@@ -207,7 +215,7 @@ export function createPrismaMock(seed = {}) {
             if (value.select?.posts) counts.posts = store.post.filter((p) => p.authorId === row.id).length;
             if (value.select?.comments) counts.comments = store.comment.filter((c) => c.authorId === row.id && !c.deletedAt).length;
             picked._count = counts;
-          } else if (key === 'reactions' || key === 'comments' || key === 'options' || key === 'votes' || key === 'mediaAssets' || key === 'tags' || key === 'likedBy' || key === 'bookmarks' || key === 'posts' || key === 'followers') {
+          } else if (key === 'reactions' || key === 'comments' || key === 'options' || key === 'votes' || key === 'mediaAssets' || key === 'tags' || key === 'likedBy' || key === 'bookmarks' || key === 'posts' || key === 'followers' || key === 'reposts') {
             const related = resolveRelation(model, row, key) ?? (key === 'followers' ? store.follow.filter((f) => f.followingId === row.id) : undefined);
             picked[key] = Array.isArray(related)
               ? related.map((item) => applyInclude(guessModel(key), item, value.include, value.select))
@@ -236,6 +244,7 @@ export function createPrismaMock(seed = {}) {
             else if (countKey === 'following') counts.following = store.follow.filter((f) => f.followerId === row.id).length;
             else if (countKey === 'posts') counts.posts = store.post.filter((p) => p.authorId === row.id).length;
             else if (countKey === 'comments') counts.comments = store.comment.filter((c) => c.postId === row.id && !c.deletedAt).length;
+            else if (countKey === 'reposts') counts.reposts = store.repost.filter((repost) => repost.postId === row.id).length;
             else counts[countKey] = 0;
           }
           out._count = counts;
