@@ -55,7 +55,8 @@ export function postInclude(currentUserId, { withReactions = true } = {}) {
     author: true,
     tags: true,
     likedBy: { select: { id: true } },
-    _count: { select: { comments: true } },
+    _count: { select: { comments: true, reposts: true } },
+    reposts: currentUserId ? { where: { userId: currentUserId }, select: { id: true } } : false,
     bookmarks: currentUserId ? { where: { userId: currentUserId }, select: { userId: true } } : false,
     mediaAssets: {
       select: { id: true, url: true, kind: true, contentType: true, width: true, height: true, byteSize: true, meta: true },
@@ -169,6 +170,8 @@ export function serializePost(post, currentUserId) {
     isSensitive: !!post.isSensitive,
     scheduleAt: post.scheduleAt || null,
     isRepost: !!post.isRepost,
+    isReposted: !!post.reposts?.length,
+    repostCount: post._count?.reposts || 0,
     author: post.isAnonymous ? anonymousAuthor(post) : publicAuthor(post.author),
     role: post.isAnonymous ? null : (post.author?.role || null),
     reactions: reactionSummary.reactions,
