@@ -25,7 +25,7 @@ function MediaTile({ item, index, onOpen, className = '' }) {
 
   if (isVideo) {
     return (
-      <button type="button" className={`media-tile media-tile-video ${className}`} onClick={() => onOpen(index)} aria-label={`Putar video ${index + 1}`}>
+      <button type="button" className={`media-tile media-tile-video ${className}`} style={{ aspectRatio: item.width && item.height ? `${item.width} / ${item.height}` : '16 / 9' }} onClick={() => onOpen(index)} aria-label={`Putar video ${index + 1}`}>
         <video
           ref={videoRef}
           src={item.url}
@@ -46,7 +46,7 @@ function MediaTile({ item, index, onOpen, className = '' }) {
     <button
       type="button"
       className={`media-tile ${className} ${status === 'error' ? 'is-broken' : ''}`}
-      style={{ aspectRatio: item.width && item.height ? `${item.width} / ${item.height}` : undefined }}
+      style={{ aspectRatio: item.width && item.height ? `${item.width} / ${item.height}` : '4 / 3' }}
       onClick={() => onOpen(index)}
       aria-label={`Buka gambar ${index + 1}: ${altFor(item, index)}`}
     >
