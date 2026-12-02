@@ -16,9 +16,9 @@ import { IconClock, IconFileText, IconHeart, IconRefreshCw, IconSparkles, IconUs
    ============================================ */
 
 const TABS = [
-  { id: 'for_you', label: 'Semua diskusi', icon: IconSparkles, endpoint: '/feed/for-you' },
-  { id: 'following', label: 'Mengikuti', icon: IconUsers, endpoint: '/posts/feed', requiresAuth: true },
   { id: 'recent', label: 'Terbaru', icon: IconClock, endpoint: '/feed/recent' },
+  { id: 'following', label: 'Mengikuti', icon: IconUsers, endpoint: '/posts/feed', requiresAuth: true },
+  { id: 'for_you', label: 'the wind', icon: IconSparkles, endpoint: '/feed/for-you' },
 ];
 
 const PAGE_SIZE = 20;
@@ -45,7 +45,7 @@ export default function Feed() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialTab = TABS.some((tab) => tab.id === searchParams.get('tab')) ? searchParams.get('tab') : 'for_you';
+  const initialTab = TABS.some((tab) => tab.id === searchParams.get('tab')) ? searchParams.get('tab') : 'recent';
   const feedListRef = useRef(null);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [posts, setPosts] = useState([]);
@@ -165,11 +165,13 @@ export default function Feed() {
 
   return (
     <div className="feed-page">
-      <CommunityHomeHero user={user}/>
-      <section className="community-discussions-heading" id="community-discussions">
-        <div><p className="community-eyebrow">OBROLAN HARI INI</p><h2>Diskusi komunitas</h2><p>Tempat tanya, berbagi, dan saling bantu.</p></div>
-        <span>ngobrol yuk <span aria-hidden="true">↘</span></span>
-      </section>
+      {!user && <CommunityHomeHero user={user}/>}
+      {!user && (
+        <section className="community-discussions-heading" id="community-discussions">
+          <div><p className="community-eyebrow">OBROLAN HARI INI</p><h2>Diskusi komunitas</h2><p>Tempat tanya, berbagi, dan saling bantu.</p></div>
+          <span>ngobrol yuk <span aria-hidden="true">↘</span></span>
+        </section>
+      )}
       {user && <CreatePostBar />}
 
       <div className="feed-toolbar">
