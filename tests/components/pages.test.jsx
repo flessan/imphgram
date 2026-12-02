@@ -131,6 +131,7 @@ vi.mock('../../web/src/api.js', () => ({
   },
 }));
 
+const App = (await import('../../web/src/App.jsx')).default;
 const Feed = (await import('../../web/src/pages/Feed.jsx')).default;
 const PostDetail = (await import('../../web/src/pages/PostDetail.jsx')).default;
 const Notifications = (await import('../../web/src/pages/Notifications.jsx')).default;
