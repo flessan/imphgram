@@ -528,6 +528,7 @@ usersApp.patch('/me', authRequired, async (c) => {
         }
         update.showProvinceOnMap = showProvinceOnMap;
     }
+    if (update.province === null) update.showProvinceOnMap = false;
 
     // Validasi URL sosial
     const urlFields = { githubUrl, instagramUrl, twitterUrl, facebookUrl };
