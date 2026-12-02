@@ -4,6 +4,7 @@ import CommentItem from './CommentItem.jsx';
 import { insertImageMarkdown, DEFAULT_MAX_BYTES } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
 import { IconComment, IconImage, IconSend } from './Icons.jsx';
+import { useSnackbar } from './Snackbar.jsx';
 
 /* ============================================
    COMMENTS SECTION
@@ -17,6 +18,7 @@ const SORTS = [
 ];
 
 export default function CommentsSection({ postId, initialCount = 0, onCountChange, currentUser, highlightId = null }) {
+  const { showSnackbar } = useSnackbar();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -88,6 +90,7 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
         return next;
       });
       setContent('');
+      showSnackbar('Komentar berhasil dikirim.');
     } catch (err) {
       setFormError(err.response?.data?.error || 'Gagal mengirim komentar.');
     } finally {
@@ -115,6 +118,7 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
       setCollapsed((prev) => ({ ...prev, [replyTo.id]: false }));
       setReplyContent('');
       setReplyTo(null);
+      showSnackbar('Balasan berhasil dikirim.');
     } catch (err) {
       setFormError(err.response?.data?.error || 'Gagal mengirim balasan.');
     } finally {
@@ -258,6 +262,13 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
             placeholder="Tulis komentar yang baik…"
             value={content}
             onChange={(event) => setContent(event.target.value)}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                event.preventDefault();
+                submit(event);
+              }
+            }}
             maxLength={1000}
             rows={3}
             disabled={busy}
@@ -273,6 +284,7 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
                 <span>{uploadProgress}%</span>
               </div>
             )}
+            <span className="comment-shortcut-hint"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> untuk kirim</span>
             <span className="composer-counter">{content.length}/1000</span>
             <button type="submit" className="btn-filled small" disabled={!content.trim() || busy || uploading}>
               <IconSend size={15} /> {busy ? 'Mengirim…' : 'Kirim'}
@@ -338,6 +350,13 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
                     placeholder={`Balas @${replyTo.author?.username || 'pengguna'}…`}
                     value={replyContent}
                     onChange={(event) => setReplyContent(event.target.value)}
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    onKeyDown={(event) => {
+                      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                        event.preventDefault();
+                        submitReply();
+                      }
+                    }}
                     maxLength={1000}
                     rows={2}
                     disabled={replyBusy}
@@ -347,6 +366,7 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
                     <button type="button" className="icon-button" onClick={() => openPicker('reply')} disabled={uploading || replyBusy} title="Lampirkan foto atau GIF">
                       <IconImage size={16} />
                     </button>
+                    <span className="comment-shortcut-hint"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> untuk balas</span>
                     <span className="composer-counter">{replyContent.length}/1000</span>
                     <button type="button" className="btn-text" onClick={() => { setReplyTo(null); setReplyContent(''); }}>Batal</button>
                     <button type="button" className="btn-filled small" onClick={submitReply} disabled={!replyContent.trim() || replyBusy}>

@@ -3,9 +3,11 @@ import { IconClock, IconClose, IconFileText, IconTag } from '../components/Icons
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
+import { useSnackbar } from '../components/Snackbar.jsx';
 
 export default function Drafts() {
   const { user } = useAuth();
+  const { showSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const [drafts, setDrafts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +25,8 @@ export default function Drafts() {
     try {
       await api.delete(`/drafts/${id}`);
       setDrafts(prev => prev.filter(d => d.id !== id));
-    } catch { alert('Gagal menghapus draft'); }
+      showSnackbar('Draft berhasil dihapus.');
+    } catch { showSnackbar('Gagal menghapus draft.', { error: true }); }
   }
 
   function openInComposer(draft) {
@@ -38,11 +41,15 @@ export default function Drafts() {
   if (loading) return <div className="center"><div className="ptr-spinner" style={{ width: 24, height: 24 }} /></div>;
 
   return (
-    <div style={{ padding: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}><IconFileText size={18}/> Draft Saya</h2>
-        <span style={{ fontSize: 13, color: 'var(--md-on-surface-variant)' }}>{drafts.length} draft</span>
-      </div>
+    <div className="drafts-page">
+      <header className="drafts-heading">
+        <div>
+          <p className="page-eyebrow">RUANG KERJA</p>
+          <h1 className="page-title"><IconFileText size={20}/> Draft saya</h1>
+          <p className="page-subtitle">Tulisan yang belum diterbitkan, siap dilanjutkan kapan saja.</p>
+        </div>
+        <span className="drafts-count">{drafts.length} draft</span>
+      </header>
 
       {drafts.length === 0 ? (
         <div className="empty-state">
@@ -51,29 +58,22 @@ export default function Drafts() {
           <p className="empty-state-text">Draft yang kamu simpan akan muncul di sini. Mulai menulis dan simpan untuk nanti!</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="drafts-list">
           {drafts.map(draft => (
-            <div key={draft.id} className="card" style={{ cursor: 'pointer' }} onClick={() => openInComposer(draft)}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-                <div style={{ flex: 1 }}>
-                  {draft.title && <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>{draft.title}</div>}
-                  <div style={{ fontSize: 14, color: 'var(--md-on-surface)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                    {draft.preview}
-                  </div>
-                  <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 12, color: 'var(--md-on-surface-variant)' }}>
-                    <span><IconFileText size={12}/> {draft.wordCount} kata</span>
-                    <span><IconClock size={12}/> {new Date(draft.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                    {draft.tags?.length > 0 && (
-                      <span><IconTag size={18}/> {draft.tags.length} tag</span>
-                    )}
-                  </div>
-                </div>
-                <button className="comment-action-link" style={{ color: 'var(--md-error)', flexShrink: 0 }}
-                  onClick={e => { e.stopPropagation(); deleteDraft(draft.id); }} title="Hapus draft">
-                  <IconClose size={16}/>
-                </button>
-              </div>
-            </div>
+            <article key={draft.id} className="draft-card">
+              <button type="button" className="draft-open" onClick={() => openInComposer(draft)}>
+                {draft.title && <strong className="draft-title">{draft.title}</strong>}
+                <span className="draft-preview">{draft.preview || 'Draft kosong'}</span>
+                <span className="draft-meta">
+                  <span><IconFileText size={12}/> {draft.wordCount} kata</span>
+                  <span><IconClock size={12}/> {new Date(draft.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                  {draft.tags?.length > 0 && <span><IconTag size={12}/> {draft.tags.length} tag</span>}
+                </span>
+              </button>
+              <button type="button" className="draft-delete" onClick={() => deleteDraft(draft.id)} title="Hapus draft" aria-label={`Hapus draft ${draft.title || 'tanpa judul'}`}>
+                <IconClose size={16}/>
+              </button>
+            </article>
           ))}
         </div>
       )}

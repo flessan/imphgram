@@ -187,7 +187,7 @@ export default function Explore() {
   ];
 
   return (
-    <div style={{ minHeight: '100%' }}>
+    <div className="explore-page">
       {/* Search Bar */}
       <div className="explore-search-wrap">
         <div className="search-input-wrap">

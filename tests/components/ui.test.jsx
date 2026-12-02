@@ -4,7 +4,8 @@
 
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { SnackbarProvider } from '../../web/src/components/Snackbar.jsx';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../../web/src/auth.jsx', () => ({
@@ -35,6 +36,10 @@ const PollCard = (await import('../../web/src/components/PollCard.jsx')).default
 const PostCard = (await import('../../web/src/components/PostCard.jsx')).default;
 const MediaGrid = (await import('../../web/src/components/MediaGrid.jsx')).default;
 const CommentItem = (await import('../../web/src/components/CommentItem.jsx')).default;
+
+function render(ui, options) {
+  return rtlRender(<SnackbarProvider>{ui}</SnackbarProvider>, options);
+}
 
 const withRouter = (ui) => <MemoryRouter>{ui}</MemoryRouter>;
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IconArrowRight, IconBookmark, IconFileText, IconLogOut, IconSettings, IconUser } from './Icons.jsx';
+import { IconBookmark, IconFileText, IconLogOut, IconSettings, IconUser } from './Icons.jsx';
 
 export default function AccountPopover({ user, onLogout }) {
   const [open, setOpen] = useState(false);
@@ -40,16 +40,16 @@ export default function AccountPopover({ user, onLogout }) {
       {open && <div className="community-popover account-popover" role="menu" aria-label="Menu akun">
         <div className="account-popover-heading">
           {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="account-popover-avatar"/> : <span className="account-popover-avatar is-empty">{initial}</span>}
-          <span><strong>{user.displayName || user.username}</strong><small>@{user.username}</small></span>
+          <span className="account-popover-heading-copy"><strong>{user.displayName || user.username}</strong><small>@{user.username}</small></span>
         </div>
         <div className="community-popover-divider"/>
-        <Link role="menuitem" to={`/u/${user.username}`} onClick={() => setOpen(false)}><IconUser size={16}/> Profil <IconArrowRight size={13}/></Link>
-        <Link role="menuitem" to="/settings" onClick={() => setOpen(false)}><IconSettings size={16}/> Pengaturan</Link>
-        <Link role="menuitem" to="/files" onClick={() => setOpen(false)}><IconFileText size={16}/> Berkas</Link>
-        <Link role="menuitem" to="/bookmarks" onClick={() => setOpen(false)}><IconBookmark size={16}/> Disimpan</Link>
-        <Link role="menuitem" to="/drafts" onClick={() => setOpen(false)}><IconFileText size={16}/> Draft</Link>
+        <Link role="menuitem" to={`/u/${user.username}`} onClick={() => setOpen(false)}><IconUser size={16}/><span>Profil</span></Link>
+        <Link role="menuitem" to="/settings" onClick={() => setOpen(false)}><IconSettings size={16}/><span>Pengaturan</span></Link>
+        <Link role="menuitem" to="/files" onClick={() => setOpen(false)}><IconFileText size={16}/><span>Berkas</span></Link>
+        <Link role="menuitem" to="/bookmarks" onClick={() => setOpen(false)}><IconBookmark size={16}/><span>Disimpan</span></Link>
+        <Link role="menuitem" to="/drafts" onClick={() => setOpen(false)}><IconFileText size={16}/><span>Draft</span></Link>
         <div className="community-popover-divider"/>
-        <button type="button" role="menuitem" className="community-popover-danger" onClick={() => { setOpen(false); onLogout?.(); }}><IconLogOut size={16}/> Keluar</button>
+        <button type="button" role="menuitem" className="community-popover-danger" onClick={() => { setOpen(false); onLogout?.(); }}><IconLogOut size={16}/><span>Keluar</span></button>
       </div>}
     </div>
   );

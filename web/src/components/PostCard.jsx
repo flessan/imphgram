@@ -18,6 +18,7 @@ import { ReactionPicker, ReactionSummary } from './Reactions.jsx';
 import Modal from './Modal.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import useMenu from '../hooks/useMenu.js';
+import { useSnackbar } from './Snackbar.jsx';
 
 const FALLBACK_AUTHOR = { id: 'unknown', username: 'unknown', displayName: 'Unknown User', avatarUrl: '', bio: '', role: null };
 const CORE_REACTION_IDS = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'];
@@ -69,6 +70,8 @@ export default function PostCard({
   showComments = false,
 }) {
   const { user } = useAuth();
+  const { showSnackbar } = useSnackbar();
+  const notify = (message) => showSnackbar(message, /gagal|tidak dapat/i.test(String(message)) ? { error: true } : null);
   const navigate = useNavigate();
   const safeAuthor = post?.author || FALLBACK_AUTHOR;
 
@@ -95,8 +98,6 @@ export default function PostCard({
   const [showEditModal, setShowEditModal] = useState(false);
   const [editContent, setEditContent] = useState('');
   const [editBusy, setEditBusy] = useState(false);
-  const [toast, setToast] = useState('');
-
   const longPressRef = useRef(null);
   const menuRef = useRef(null);
   const reactionAnchorRef = useRef(null);
@@ -126,12 +127,6 @@ export default function PostCard({
   }, [post?.id, post?.poll]);
 
 
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(''), 2600);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   const applyReactionPayload = useCallback((payload) => {
     if (!payload) return;
@@ -180,7 +175,7 @@ export default function PostCard({
       setReactions(previous.reactions);
       setUserReaction(previous.userReaction);
       setReactionCount(previous.reactionCount);
-      setToast(error.response?.data?.error || 'Gagal memberi reaksi');
+      notify(error.response?.data?.error || 'Gagal memberi reaksi');
     } finally {
       setBusy(false);
     }
@@ -193,7 +188,7 @@ export default function PostCard({
       const response = await api.delete(`/posts/${post.id}/react`);
       if (response.data?.post) applyReactionPayload(response.data.post);
     } catch {
-      setToast('Gagal menghapus reaksi');
+      notify('Gagal menghapus reaksi');
     } finally {
       setBusy(false);
     }
@@ -208,10 +203,10 @@ export default function PostCard({
     try {
       if (next) await api.post(`/posts/${post.id}/bookmark`);
       else await api.delete(`/posts/${post.id}/bookmark`);
-      setToast(next ? 'Disimpan ke bookmark' : 'Bookmark dihapus');
+      notify(next ? 'Disimpan ke bookmark' : 'Bookmark dihapus');
     } catch {
       setIsBookmarked(!next);
-      setToast('Gagal memperbarui bookmark');
+      notify('Gagal memperbarui bookmark');
     } finally {
       setBusy(false);
     }
@@ -225,7 +220,7 @@ export default function PostCard({
       if (response.data?.poll) setPoll(response.data.poll);
       else if (response.data?.post?.poll) setPoll(response.data.post.poll);
     } catch (error) {
-      setToast(error.response?.data?.error || 'Gagal memilih');
+      notify(error.response?.data?.error || 'Gagal memilih');
     } finally {
       setBusy(false);
     }
@@ -237,10 +232,10 @@ export default function PostCard({
     setShowMenu(false);
     try {
       const response = await api.post(`/posts/${post.id}/repost`);
-      setToast(response.data.reposted ? 'Berhasil dibagikan ulang' : 'Repost dibatalkan');
+      notify(response.data.reposted ? 'Berhasil dibagikan ulang' : 'Repost dibatalkan');
       window.dispatchEvent(new CustomEvent('new-post-created', { detail: response.data.post }));
     } catch {
-      setToast('Gagal membagikan ulang');
+      notify('Gagal membagikan ulang');
     } finally {
       setBusy(false);
     }
@@ -253,10 +248,10 @@ export default function PostCard({
       const response = await api.post(`/posts/${post.id}/quote`, { content: quoteContent });
       setQuoteContent('');
       setShowQuoteModal(false);
-      setToast('Kutipan dipublikasikan');
+      notify('Kutipan dipublikasikan');
       window.dispatchEvent(new CustomEvent('new-post-created', { detail: response.data.post }));
     } catch (error) {
-      setToast(error.response?.data?.error || 'Gagal mengutip');
+      notify(error.response?.data?.error || 'Gagal mengutip');
     } finally {
       setQuoteBusy(false);
     }
@@ -268,7 +263,7 @@ export default function PostCard({
       await api.delete(`/posts/${post.id}`);
       onDeleted?.(post.id);
     } catch {
-      setToast('Gagal menghapus postingan');
+      notify('Gagal menghapus postingan');
     }
   }
 
@@ -279,7 +274,7 @@ export default function PostCard({
       await api.delete(`/posts/${post.id}/moderate`, { data: { reason: reason.trim() } });
       onDeleted?.(post.id);
     } catch (error) {
-      setToast(error.response?.data?.error || 'Gagal moderasi');
+      notify(error.response?.data?.error || 'Gagal moderasi');
     }
   }
 
@@ -289,9 +284,9 @@ export default function PostCard({
     try {
       const response = await api.post(`/posts/${post.id}/pin`);
       setIsPinned(response.data.isPinned);
-      setToast(response.data.isPinned ? 'Disematkan di profil' : 'Sematan dilepas');
+      notify(response.data.isPinned ? 'Disematkan di profil' : 'Sematan dilepas');
     } catch {
-      setToast('Gagal menyematkan');
+      notify('Gagal menyematkan');
     } finally {
       setBusy(false);
     }
@@ -308,9 +303,9 @@ export default function PostCard({
         onUpdated?.(response.data.post);
       }
       setShowEditModal(false);
-      setToast('Perubahan disimpan');
+      notify('Perubahan disimpan');
     } catch (error) {
-      setToast(error.response?.data?.error || 'Gagal menyimpan');
+      notify(error.response?.data?.error || 'Gagal menyimpan');
     } finally {
       setEditBusy(false);
     }
@@ -320,9 +315,9 @@ export default function PostCard({
     const url = `${window.location.origin}/p/${post.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      setToast('Tautan disalin');
+      notify('Tautan disalin');
     } catch {
-      setToast('Tidak dapat menyalin tautan');
+      notify('Tidak dapat menyalin tautan');
     }
   }
 
@@ -607,10 +602,6 @@ export default function PostCard({
             Lihat siapa
           </button>
         </div>
-      )}
-
-      {toast && (
-        <div className="post-inline-toast" role="status" aria-live="polite">{toast}</div>
       )}
 
       <ReactionDetails
