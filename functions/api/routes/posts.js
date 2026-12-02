@@ -322,7 +322,8 @@ postsApp.post('/:id/repost', authRequired, async (c) => {
 
   if (existing) {
     await prisma.repost.delete({ where: key });
-    return c.json({ ok: true, reposted: false, message: 'Repost dibatalkan' });
+    const repostCount = await prisma.repost.count({ where: { postId } });
+    return c.json({ ok: true, reposted: false, repostCount, message: 'Repost dibatalkan' });
   }
 
   await prisma.repost.create({ data: { userId, postId } });
@@ -330,7 +331,8 @@ postsApp.post('/:id/repost', authRequired, async (c) => {
     await notify(prisma, { type: 'REPOST', senderId: userId, receiverId: post.authorId, postId });
   }
 
-  return c.json({ ok: true, reposted: true, message: 'Berhasil repost' });
+  const repostCount = await prisma.repost.count({ where: { postId } });
+  return c.json({ ok: true, reposted: true, repostCount, message: 'Berhasil repost' });
 });
 
 // ---------------------------------------------------------------- reactions
@@ -608,6 +610,57 @@ postsApp.get('/feed', authRequired, async (c) => {
   } catch (error) {
     console.error('[posts] following feed failed:', error?.message || error);
     return c.json({ error: 'Gagal memuat feed Mengikuti' }, 500);
+  }
+});
+
+// GET /posts/user/:username/reposts — posts shared by a member.
+// Reposts stay lightweight references to the original post; they do not clone content.
+postsApp.get('/user/:username/reposts', authOptional, async (c) => {
+  const prisma = c.get('prisma');
+  const currentUserId = c.get('userId');
+  const username = c.req.param('username');
+
+  const user = await prisma.user.findUnique({
+    where: { username },
+    select: { id: true, username: true, displayName: true, avatarUrl: true, role: true },
+  });
+  if (!user) return c.json({ error: 'User tidak ditemukan' }, 404);
+
+  try {
+    const [records, hidden] = await Promise.all([
+      prisma.repost.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        include: { post: { include: postInclude(currentUserId) } },
+      }),
+      hiddenAuthorIds(prisma, currentUserId),
+    ]);
+
+    const now = Date.now();
+    const posts = records
+      .filter(({ post }) => post
+        && post.status === 'ACTIVE'
+        && !post.deletedAt
+        && (!post.scheduleAt || new Date(post.scheduleAt).getTime() <= now)
+        && (user.id === currentUserId || !post.isAnonymous)
+        && !hidden.includes(post.authorId))
+      .map(({ post, createdAt }) => ({
+        ...serializePost(post, currentUserId),
+        repostedBy: {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName || user.username,
+          avatarUrl: user.avatarUrl || '',
+          role: user.role || null,
+        },
+        repostedAt: createdAt,
+      }));
+
+    return c.json({ posts });
+  } catch (error) {
+    console.error('[posts] user reposts failed:', error?.message || error);
+    return c.json({ error: 'Gagal memuat repost' }, 500);
   }
 });
 
