@@ -9,6 +9,7 @@ import LazyImage from '../components/LazyImage.jsx';
 import MediaGrid from '../components/MediaGrid.jsx';
 import { compactNumber, relativeTime } from '../utils/format.js';
 import { IconBack, IconBookOpen, IconCalendar, IconDownload, IconFeather, IconFileText, IconFlame, IconImage, IconLink, IconMore, IconShield, IconTrophy, IconUser, IconUsers } from '../components/Icons.jsx';
+import { useSnackbar } from '../components/Snackbar.jsx';
 
 /* ============================================
    PROFILE
@@ -25,6 +26,8 @@ const TABS = [
 export default function Profile() {
   const { username } = useParams();
   const { user: currentUser } = useAuth();
+  const { showSnackbar } = useSnackbar();
+  const notify = (message) => showSnackbar(message, /gagal|tidak dapat/i.test(String(message)) ? { error: true } : null);
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState(null);
@@ -35,7 +38,6 @@ export default function Profile() {
   const [followersCount, setFollowersCount] = useState(0);
   const [activeTab, setActiveTab] = useState('posts');
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [blocked, setBlocked] = useState(false);
 
@@ -63,12 +65,6 @@ export default function Profile() {
   }, [username]);
 
   useEffect(() => { fetchProfile(); }, [fetchProfile]);
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(''), 2600);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -101,7 +97,7 @@ export default function Profile() {
       if (typeof response.data.user?.followersCount === 'number') {
         setFollowersCount(response.data.user.followersCount);
       }
-      setToast(response.data.followed ? `Mengikuti @${username}` : `Berhenti mengikuti @${username}`);
+      notify(response.data.followed ? `Mengikuti @${username}` : `Berhenti mengikuti @${username}`);
     } catch (err) {
       setIsFollowing(!next);
       setFollowersCount((count) => Math.max(0, count + (next ? -1 : 1)));
@@ -366,7 +362,6 @@ export default function Profile() {
         </section>
       )}
 
-      {toast && <div className="snackbar" role="status" aria-live="polite">{toast}</div>}
     </div>
   );
 }
