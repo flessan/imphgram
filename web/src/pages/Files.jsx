@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api';
 import { formatBytes, relativeTime } from '../utils/format.js';
 import { DEFAULT_MAX_BYTES } from '../utils/media.js';
+import { useSnackbar } from '../components/Snackbar.jsx';
 import { IconArrowRight, IconCamera, IconDownload, IconFileText, IconRefreshCw, Upload } from '../components/Icons.jsx';
 
 function extensionOf(file) {
@@ -13,6 +14,7 @@ function extensionOf(file) {
 
 export default function Files() {
   const inputRef = useRef(null);
+  const { showSnackbar } = useSnackbar();
   const [assets, setAssets] = useState([]);
   const [usage, setUsage] = useState(null);
   const [cursor, setCursor] = useState(null);
@@ -21,7 +23,6 @@ export default function Files() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   const loadFiles = useCallback(async (nextCursor = null) => {
     setLoading(true);
@@ -50,7 +51,6 @@ export default function Files() {
     if (!files.length || uploading) return;
     setUploading(true);
     setProgress(0);
-    setNotice('');
     setError('');
     let complete = 0;
     let failed = 0;
@@ -83,7 +83,7 @@ export default function Files() {
 
     setUploading(false);
     setProgress(0);
-    if (complete) setNotice(`${complete} berkas berhasil diunggah.${failed ? ` ${failed} gagal.` : ''}`);
+    if (complete) showSnackbar(`${complete} berkas berhasil diunggah.${failed ? ` ${failed} gagal.` : ''}`, failed ? { error: true } : null);
     await loadFiles();
   }
 
@@ -112,7 +112,6 @@ export default function Files() {
         </div>
         {uploading && <div className="imphgram-upload-progress" role="progressbar" aria-label="Progres unggahan" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }}/></div>}
         {error && <p className="imphgram-inline-error" role="alert">{error}</p>}
-        {notice && <p className="imphgram-inline-success" role="status">{notice}</p>}
       </section>
 
       <section className="imphgram-files-library">
