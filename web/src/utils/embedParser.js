@@ -117,9 +117,9 @@ export function normalizeMediaResourceUrl(value) {
         const parsed = new URL(token);
         if (!['http:', 'https:'].includes(parsed.protocol)) return '';
         parsed.hash = '';
-        parsed.hostname = parsed.hostname.toLowerCase().replace(/^www\\./i, '');
+        parsed.hostname = parsed.hostname.toLowerCase().replace(/^www\./i, '');
 
-        const directImage = /\\.(avif|jpeg|jpg|gif|png|webp|svg)$/i.test(parsed.pathname);
+        const directImage = /\.(avif|jpeg|jpg|gif|png|webp|svg)$/i.test(parsed.pathname);
         if (directImage) return parsed.origin + parsed.pathname;
 
         for (const key of [...parsed.searchParams.keys()]) {
