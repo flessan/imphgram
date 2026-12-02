@@ -1,5 +1,6 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { cleanUrlToken } from './embedParser.js';
 
 // ─── Lazy-load highlight.js from CDN ─────────────────────────────────────────
 let hljs = null;
@@ -47,6 +48,20 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
+export function normalizeBareUrlPunctuation(source) {
+    // Keep inline and fenced code exactly as typed.
+    const parts = String(source || '').split(/(```[\s\S]*?```|`[^`\n]*`)/g);
+    return parts.map((part, index) => {
+        if (index % 2 === 1) return part;
+        return part.replace(/https?:\/\/[^\s<>"'`]+/gi, (raw, offset, whole) => {
+            // Markdown link destinations are parsed as a unit by marked.
+            if (whole.slice(Math.max(0, offset - 2), offset) === '](') return raw;
+            const cleaned = cleanUrlToken(raw);
+            return cleaned === raw ? raw : `<${cleaned}>${raw.slice(cleaned.length)}`;
+        });
+    }).join('');
+}
+
 // Configure marked
 marked.setOptions({
     breaks: true,
@@ -66,7 +81,7 @@ export function parseMarkdown(text) {
     }
 
     try {
-        let html = marked.parse(text);
+        let html = marked.parse(normalizeBareUrlPunctuation(text));
 
         // Sanitize untuk cegah XSS — allow hljs classes and code blocks
         html = DOMPurify.sanitize(html, {
