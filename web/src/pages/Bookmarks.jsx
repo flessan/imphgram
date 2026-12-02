@@ -72,18 +72,18 @@ export default function Bookmarks() {
     }
 
     return (
-        <div className="bookmarks-container" style={{ maxWidth: '600px', margin: '0 auto', padding: '20px' }}>
-            <div style={{ marginBottom: '24px' }}>
-                <h2 style={{ margin: '0 0 8px 0' }}><IconBookmark size={22}/> Bookmarks</h2>
-                <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
-                    {totalCount} post yang disimpan
-                </p>
-            </div>
+        <div className="bookmarks-page bookmarks-container">
+            <header className="bookmarks-heading">
+                <div>
+                    <p className="page-eyebrow">KONTEN TERSIMPAN</p>
+                    <h1 className="page-title"><IconBookmark size={21}/> Bookmark</h1>
+                    <p className="page-subtitle">{totalCount} post yang kamu simpan untuk dibaca kembali.</p>
+                </div>
+                <span className="bookmarks-count">{totalCount.toLocaleString('id-ID')}</span>
+            </header>
 
             {error && (
-                <div style={{ padding: '10px 14px', marginBottom: '12px', background: 'rgba(248,113,113,0.1)', border: '1px solid var(--color-danger)', borderRadius: '8px', color: 'var(--color-danger)', fontSize: '13px' }}>
-                    {error}
-                </div>
+                <div className="inline-alert error" role="alert">{error}</div>
             )}
 
             {loading && posts.length === 0 ? (
@@ -117,20 +117,10 @@ export default function Bookmarks() {
 
                     {hasMore && (
                         <button
-                            className="load-more-btn"
+                            type="button"
+                            className="btn-outlined load-more-btn bookmarks-load-more"
                             onClick={() => loadBookmarks(page + 1)}
                             disabled={loading}
-                            style={{
-                                width: '100%',
-                                padding: '12px',
-                                marginTop: '16px',
-                                background: 'transparent',
-                                border: '1px solid var(--color-border)',
-                                borderRadius: '8px',
-                                color: 'var(--color-accent)',
-                                fontWeight: '600',
-                                cursor: 'pointer'
-                            }}
                         >
                             {loading ? 'Memuat...' : 'Muat Lebih Banyak'}
                         </button>
