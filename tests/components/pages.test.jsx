@@ -6,6 +6,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { SnackbarProvider } from '../../web/src/components/Snackbar.jsx';
 
 const currentUser = {
   id: 'u_ana', username: 'ana', displayName: 'Ana', avatarUrl: '', role: 'dev',
@@ -146,9 +147,11 @@ const presets = [{ name: 'Purple', dark: '#D0BCFF', light: '#6750A4' }];
 function renderRoute(path, element, route = path) {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <Routes>
-        <Route path={path} element={element} />
-      </Routes>
+      <SnackbarProvider>
+        <Routes>
+          <Route path={path} element={element} />
+        </Routes>
+      </SnackbarProvider>
     </MemoryRouter>,
   );
 }
