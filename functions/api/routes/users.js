@@ -21,7 +21,10 @@ function userToPublicJSON(user, currentUserId = null) {
         username: user.username,
         displayName: user.displayName || user.username,
         bio: user.bio || '',
-        ...(currentUserId && currentUserId === user.id ? { province: user.province || '' } : {}),
+        ...(currentUserId && currentUserId === user.id ? {
+            province: user.province || '',
+            showProvinceOnMap: Boolean(user.showProvinceOnMap),
+        } : {}),
         avatarUrl: user.avatarUrl || '',
         bannerUrl: user.bannerUrl || '',
         followersCount: user._count?.followers || 0,
@@ -128,7 +131,7 @@ async function handleProfileUpload(c, { field, prefixSegment, kind }) {
     }
 }
 
-// GET /users/community-stats — public aggregates only; no member identities or city-level data.
+// GET /users/community-stats — aggregate totals; account directory is opt-in and fetched per province.
 usersApp.get('/community-stats', authOptional, async (c) => {
     const prisma = c.get('prisma');
     try {
@@ -147,12 +150,40 @@ usersApp.get('/community-stats', authOptional, async (c) => {
                 provinceCounts[entry.province] = entry._count?._all || 0;
             }
         }
-        return c.json({
+
+        const result = {
             memberCount,
             discussionCount,
             activeProvinceCount: Object.values(provinceCounts).filter((count) => count > 0).length,
             provinceCounts,
-        });
+        };
+
+        const requestedProvince = c.req.query('province');
+        if (requestedProvince !== undefined) {
+            const province = clampString(requestedProvince, 80).trim();
+            if (!INDONESIA_PROVINCES.has(province)) {
+                return c.json({ error: 'Provinsi tidak dikenal.' }, 400);
+            }
+            const where = { province, showProvinceOnMap: true, isBanned: { not: true } };
+            const [visibleMemberCount, visibleMembers] = await Promise.all([
+                prisma.user.count({ where }),
+                prisma.user.findMany({
+                    where,
+                    select: { username: true, displayName: true, avatarUrl: true },
+                    orderBy: { username: 'asc' },
+                    take: 30,
+                }),
+            ]);
+            result.visibleMembers = visibleMembers.map((member) => ({
+                username: member.username,
+                displayName: member.displayName || member.username,
+                avatarUrl: member.avatarUrl || '',
+            }));
+            result.visibleMemberCount = visibleMemberCount;
+            result.visibleMembersHasMore = visibleMemberCount > visibleMembers.length;
+        }
+
+        return c.json(result);
     } catch (error) {
         console.error('[users] community stats failed:', error?.message || error);
         return c.json({ error: 'Gagal memuat statistik komunitas.' }, 500);
@@ -475,7 +506,7 @@ usersApp.patch('/me', authRequired, async (c) => {
     const userId = c.get('userId');
     const body = await c.req.json();
 
-    const { displayName, bio, province, githubUrl, instagramUrl, twitterUrl, facebookUrl } = body;
+    const { displayName, bio, province, showProvinceOnMap, githubUrl, instagramUrl, twitterUrl, facebookUrl } = body;
 
     const update = {};
     if (displayName !== undefined) {
@@ -490,6 +521,12 @@ usersApp.patch('/me', authRequired, async (c) => {
             return c.json({ error: 'Provinsi tidak dikenal.' }, 400);
         }
         update.province = cleanedProvince || null;
+    }
+    if (showProvinceOnMap !== undefined) {
+        if (typeof showProvinceOnMap !== 'boolean') {
+            return c.json({ error: 'Pilihan visibilitas peta harus berupa boolean.' }, 400);
+        }
+        update.showProvinceOnMap = showProvinceOnMap;
     }
 
     // Validasi URL sosial
