@@ -5,6 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import api from '../api';
 import { useAuth } from '../auth.jsx';
 import LazyImage from '../components/LazyImage.jsx';
+import { useSnackbar } from '../components/Snackbar.jsx';
 import { downloadJson, ACCEPT_ATTRIBUTE, DEFAULT_MAX_BYTES } from '../utils/media.js';
 import { formatBytes, relativeTime } from '../utils/format.js';
 import {
@@ -54,6 +55,7 @@ function Toggle({ checked, onChange, label, description, disabled = false }) {
 
 export default function Settings({ theme, themeMode, setThemeMode, accentIndex, setAccent, presets, onOpenShortcuts, onOpenPlayground }) {
   const { user, setUser, logout } = useAuth();
+  const { showSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = TABS.some((entry) => entry.id === searchParams.get('tab')) ? searchParams.get('tab') : 'profile';
@@ -65,7 +67,6 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
   const [province, setProvince] = useState(user?.province || '');
   const [showProvinceOnMap, setShowProvinceOnMap] = useState(Boolean(user?.showProvinceOnMap));
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -94,13 +95,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
     }
   }, [user]);
 
-  useEffect(() => {
-    if (!msg) return undefined;
-    const timer = setTimeout(() => setMsg(''), 3200);
-    return () => clearTimeout(timer);
-  }, [msg]);
-
-  const flash = (text) => { setMsg(text); setErr(''); };
+  const flash = (text) => { setErr(''); showSnackbar(text); };
 
   const loadMedia = useCallback(async () => {
     setGalleryLoading(true);
@@ -221,11 +216,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
         {TABS.map((entry) => <Tab key={entry.id} value={entry.id} label={entry.label} id={`settings-tab-${entry.id}`} aria-controls={`settings-panel-${entry.id}`}/>)}
       </Tabs>
 
-      {(msg || err) && (
-        <div className={`inline-alert ${err ? 'error' : 'success'}`} role={err ? 'alert' : 'status'} aria-live="polite">
-          {err || msg}
-        </div>
-      )}
+      {err && <div className="inline-alert error" role="alert" aria-live="assertive">{err}</div>}
 
       {tab === 'profile' && (
         <div role="tabpanel" id="settings-panel-profile" aria-labelledby="settings-tab-profile">
