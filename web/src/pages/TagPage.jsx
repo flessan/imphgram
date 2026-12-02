@@ -31,7 +31,7 @@ export default function TagPage() {
         <div>
           <p className="page-eyebrow">TOPIK KOMUNITAS</p>
           <h1>#{tag.name}</h1>
-          <p className="tag-page-count">Kategori: {tag.category} · {tag.usageCount.toLocaleString('id-ID')} postingan</p>
+          <p className="tag-page-count">Kategori: {tag.category} · {(tag.usageCount || 0).toLocaleString('id-ID')} postingan</p>
         </div>
       </header>
 
