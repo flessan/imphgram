@@ -297,6 +297,22 @@ describe('CommentItem', () => {
     expect(screen.getByText('2')).toBeTruthy();
   });
 
+  it('renders comment images only once as image embeds', () => {
+    const url = 'https://telestorage.pages.dev/comment/photo.png';
+    const withImage = {
+      ...comment,
+      content: `Lihat ini ![Diagram arsitektur](${url})`,
+      media: [{ url, alt: 'Diagram arsitektur', kind: 'IMAGE' }],
+    };
+    const { container } = render(withRouter(<CommentItem comment={withImage} currentUser={currentUser} />));
+
+    expect(screen.getByText('Lihat ini')).toBeTruthy();
+    expect(container.querySelector('.comment-content img')).toBeNull();
+    expect(container.querySelector('.media-grid')).toBeNull();
+    expect(container.querySelector('.comment-embed-list .embed-image-card')).toBeTruthy();
+    expect(container.querySelector('.comment-embed-list img')?.getAttribute('alt')).toBe('Diagram arsitektur');
+  });
+
   it('posts a reaction through the API', async () => {
     api.post.mockResolvedValueOnce({ data: { reactions: [], userReaction: 'like', reactionCount: 3 } });
     render(withRouter(<CommentItem comment={comment} currentUser={currentUser} />));
