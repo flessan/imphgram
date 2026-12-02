@@ -262,6 +262,7 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
             placeholder="Tulis komentar yang baik…"
             value={content}
             onChange={(event) => setContent(event.target.value)}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
             onKeyDown={(event) => {
               if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
                 event.preventDefault();
@@ -349,6 +350,7 @@ export default function CommentsSection({ postId, initialCount = 0, onCountChang
                     placeholder={`Balas @${replyTo.author?.username || 'pengguna'}…`}
                     value={replyContent}
                     onChange={(event) => setReplyContent(event.target.value)}
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
                     onKeyDown={(event) => {
                       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
                         event.preventDefault();
