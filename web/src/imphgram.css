@@ -1230,3 +1230,396 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   justify-self: start;
   text-align: left !important;
 }
+
+
+/* Onboarding: a compact guided flow with a proper, readable suggestion list. */
+.onboarding-modal {
+  width: min(610px, calc(100vw - 28px)) !important;
+  max-height: min(88dvh, 780px) !important;
+  padding: 0 !important;
+  border: 1px solid var(--ig-line) !important;
+  border-radius: 19px !important;
+  background: var(--ig-paper) !important;
+  color: var(--ig-ink) !important;
+  text-align: left !important;
+}
+.onboarding-modal .modal-head {
+  padding: 16px 21px !important;
+  border-bottom: 1px solid var(--ig-line-soft) !important;
+  background: var(--ig-paper) !important;
+}
+.onboarding-modal .modal-head h2 { color: var(--ig-ink) !important; font-size: 14px; }
+.onboarding-modal .modal-description { color: var(--ig-muted) !important; font-size: 11px; }
+.onboarding-modal .modal-body { min-height: 0; overflow-y: auto; }
+.onboarding-body {
+  display: grid;
+  gap: 17px;
+  padding: 20px 21px 22px !important;
+}
+.onboarding-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.onboarding-progress > span {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ig-line-soft);
+  transition: background-color .18s ease, transform .18s ease;
+}
+.onboarding-progress > span.is-active { background: var(--ig-accent); }
+.onboarding-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 2px 1px 4px;
+  text-align: left;
+}
+.onboarding-illustration {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  place-items: center;
+  border: 1px solid var(--ig-line);
+  border-radius: 15px;
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent-strong);
+}
+.onboarding-step-copy { min-width: 0; padding-top: 1px; }
+.onboarding-kicker {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ig-accent-strong);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .1em;
+}
+.onboarding-step-copy h3 {
+  margin: 0 0 6px;
+  color: var(--ig-ink);
+  font-size: clamp(18px, 3vw, 22px);
+  font-weight: 850;
+  letter-spacing: -.035em;
+  line-height: 1.25;
+}
+.onboarding-step-copy p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--ig-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.onboarding-suggestions {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ig-line);
+  border-radius: 14px;
+  background: var(--ig-paper-2);
+  text-align: left;
+}
+.onboarding-suggestions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.onboarding-suggestions-head > div { min-width: 0; }
+.onboarding-suggestions-head strong {
+  display: block;
+  color: var(--ig-ink);
+  font-size: 12px;
+  font-weight: 850;
+}
+.onboarding-suggestions-head p {
+  margin: 4px 0 0;
+  color: var(--ig-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.onboarding-suggestion-count {
+  display: grid;
+  min-width: 27px;
+  height: 27px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--ig-line);
+  border-radius: 8px;
+  background: var(--ig-paper);
+  color: var(--ig-accent-strong);
+  font-size: 10px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.onboarding-suggestion-list { display: grid; gap: 7px; }
+.suggested-user {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--ig-line-soft);
+  border-radius: 11px;
+  background: var(--ig-paper);
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.suggested-user:hover { border-color: var(--ig-accent); }
+.suggested-user-profile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.suggested-user-profile > img,
+.suggested-user-profile .avatar-img,
+.suggested-user-profile .avatar-placeholder { flex: 0 0 42px; }
+.suggested-user-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.suggested-user-copy strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--ig-ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.suggested-user-copy small {
+  overflow: hidden;
+  color: var(--ig-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggested-user > button {
+  display: inline-flex;
+  min-width: 88px;
+  min-height: 33px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.suggested-user-skeleton { pointer-events: none; }
+.suggested-user-skeleton .skeleton-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.suggested-user-skeleton .skeleton-lines { display: grid; gap: 7px; }
+.suggested-user-skeleton .skeleton-line { height: 8px; width: min(170px, 42vw); }
+.suggested-user-skeleton .skeleton-line.short { width: min(110px, 28vw); }
+.suggested-user-button {
+  width: 88px;
+  height: 32px;
+  border-radius: 8px;
+}
+.onboarding-follow-error {
+  margin: 0;
+  color: #b84940;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.onboarding-shortcut {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+  padding: 11px 13px;
+  border: 1px solid var(--ig-line);
+  border-radius: 11px;
+  background: var(--ig-paper-2);
+  color: var(--ig-muted);
+  font-size: 10.5px;
+}
+.onboarding-shortcut > span { display: inline-flex; align-items: center; gap: 7px; }
+.onboarding-shortcut kbd {
+  display: inline-grid;
+  min-width: 25px;
+  height: 25px;
+  place-items: center;
+  padding: 0 7px;
+  border: 1px solid var(--ig-line);
+  border-bottom-width: 2px;
+  border-radius: 7px;
+  background: var(--ig-paper);
+  color: var(--ig-ink);
+  font-size: 10px;
+  font-weight: 850;
+}
+.onboarding-modal .modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 21px !important;
+  border-top: 1px solid var(--ig-line-soft) !important;
+  background: var(--ig-paper) !important;
+}
+.onboarding-footer-actions { display: flex; align-items: center; gap: 8px; }
+.onboarding-modal .modal-footer button { min-height: 37px; }
+@media (max-width: 560px) {
+  .onboarding-modal { width: min(100%, calc(100vw - 18px)) !important; max-height: 90dvh !important; border-radius: 16px !important; }
+  .onboarding-modal .modal-head { padding: 13px 15px !important; }
+  .onboarding-body { gap: 14px; padding: 15px !important; }
+  .onboarding-illustration { width: 45px; height: 45px; flex-basis: 45px; border-radius: 12px; }
+  .onboarding-illustration svg { width: 23px; height: 23px; }
+  .onboarding-step { gap: 11px; }
+  .onboarding-suggestions { padding: 11px; }
+  .suggested-user { padding: 8px; gap: 7px; }
+  .suggested-user > button { min-width: 77px; padding-inline: 8px; }
+  .onboarding-modal .modal-footer { padding: 11px 15px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-progress > span, .suggested-user { transition: none !important; }
+}
+
+/* Reposts are visible as an activity, not an invisible database toggle. */
+.post-repost-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: -2px 0 11px 49px;
+  color: var(--ig-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.post-repost-header > svg { flex: 0 0 auto; color: #26845c; }
+.post-repost-header a {
+  color: var(--ig-ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+.post-repost-header a:hover { color: var(--ig-accent-strong); text-decoration: underline; }
+.post-repost-header time { color: var(--ig-muted); font-variant-numeric: tabular-nums; }
+.post-action.is-reposted {
+  border-radius: 9px !important;
+  background: var(--ig-green) !important;
+  color: #24734f !important;
+}
+[data-theme="dark"] .post-action.is-reposted { color: #9be0bd !important; }
+.post-action.is-reposted svg { color: inherit; }
+.post-repost-count { color: inherit !important; font-variant-numeric: tabular-nums; }
+.post-repost-confirmation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 5px 0 2px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--ig-accent) 24%, var(--ig-line));
+  border-radius: 9px;
+  background: var(--ig-accent-soft);
+  color: var(--ig-muted);
+  font-size: 10px;
+}
+.post-repost-confirmation > svg { color: var(--ig-accent-strong); }
+.post-repost-confirmation a {
+  color: var(--ig-accent-strong);
+  font-weight: 850;
+  text-decoration: none;
+}
+.post-repost-confirmation a:hover { text-decoration: underline; }
+.profile-reposts-empty { width: min(100%, 580px); margin: 22px auto !important; }
+.profile-reposts-list { display: grid; gap: 10px; }
+
+/* Embeds have one clear visual role: images stay image embeds, link cards avoid
+   repeating a thumbnail that is already shown in the post's media grid. */
+.embed-image-card {
+  display: grid;
+  gap: 0;
+  margin: 12px 0 0;
+  overflow: hidden;
+  border: 1px solid var(--ig-line);
+  border-radius: 13px;
+  background: var(--ig-paper-2);
+}
+.embed-image-link {
+  display: grid;
+  min-height: 120px;
+  max-height: 570px;
+  place-items: center;
+  overflow: hidden;
+  background: var(--ig-paper-2);
+}
+.embed-image-link img {
+  display: block;
+  width: 100%;
+  max-height: 570px;
+  object-fit: contain;
+  background: transparent;
+}
+.embed-image-caption {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--ig-line-soft);
+  color: var(--ig-muted);
+  font-size: 9.5px;
+}
+.embed-image-caption a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ig-accent-strong);
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.embed-image-caption a:hover { text-decoration: underline; }
+.embed-rich-preview {
+  border: 1px solid var(--ig-line) !important;
+  border-radius: 13px !important;
+  background: var(--ig-paper) !important;
+}
+.embed-rich-preview .link-preview-image {
+  display: block;
+  width: 100%;
+  max-height: 330px;
+  height: auto;
+  object-fit: contain;
+  background: var(--ig-paper-2);
+}
+.embed-rich-preview .link-preview-body { display: grid; gap: 5px; padding: 12px 14px; }
+.embed-rich-preview .link-preview-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--ig-muted);
+  font-size: 9px;
+  letter-spacing: .04em;
+}
+.embed-rich-preview .link-preview-title { color: var(--ig-ink); font-size: 13px; font-weight: 850; }
+.embed-rich-preview .link-preview-desc { margin: 0; color: var(--ig-muted); font-size: 10.5px; line-height: 1.6; }
+.embed-preview-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: var(--ig-accent-strong);
+  font-size: 10px;
+  font-weight: 850;
+}
+.embed-image-card .embed-error { padding: 20px; color: var(--ig-muted); font-size: 11px; }
+.embed-image-card .embed-error a { color: var(--ig-accent-strong); font-weight: 800; }
+@media (max-width: 560px) {
+  .post-repost-header { margin-left: 0; margin-bottom: 8px; }
+  .post-repost-confirmation { font-size: 9px; }
+  .embed-image-link, .embed-image-link img { max-height: 440px; }
+  .embed-rich-preview .link-preview-image { max-height: 240px; }
+}
