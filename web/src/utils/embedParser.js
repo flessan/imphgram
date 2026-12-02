@@ -106,11 +106,45 @@ export function parseEmbeds(content) {
 }
 
 /**
+ * Normalize media URLs for duplicate detection without changing the URL used to load it.
+ * Tracking parameters and image cache-busters do not represent a different image asset.
+ */
+export function normalizeMediaResourceUrl(value) {
+    const token = cleanUrlToken(String(value || '').trim());
+    if (!token) return '';
+
+    try {
+        const parsed = new URL(token);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+        parsed.hash = '';
+        parsed.hostname = parsed.hostname.toLowerCase().replace(/^www\\./i, '');
+
+        const directImage = /\\.(avif|jpeg|jpg|gif|png|webp|svg)$/i.test(parsed.pathname);
+        if (directImage) return parsed.origin + parsed.pathname;
+
+        for (const key of [...parsed.searchParams.keys()]) {
+            if (/^utm_/i.test(key) || ['fbclid', 'gclid', 'mc_cid', 'mc_eid', 'ref_src'].includes(key.toLowerCase())) {
+                parsed.searchParams.delete(key);
+            }
+        }
+        parsed.searchParams.sort();
+        return parsed.origin + parsed.pathname + (parsed.search ? parsed.search : '');
+    } catch {
+        return token;
+    }
+}
+
+export function sameMediaResource(first, second) {
+    const normalizedFirst = normalizeMediaResourceUrl(first);
+    return Boolean(normalizedFirst) && normalizedFirst === normalizeMediaResourceUrl(second);
+}
+
+/**
  * Pick one preview URL for a post without repeating registered attachments.
  * Explicit post embeds take priority, followed by links in the post body.
  */
 export function getPostEmbed({ content = '', embedUrl = '', media = [] } = {}) {
-    const attachedUrls = new Set((media || []).map((item) => item?.url).filter(Boolean));
+    const attachedUrls = new Set((media || []).map((item) => normalizeMediaResourceUrl(item?.url)).filter(Boolean));
     const candidates = [
         ...(embedUrl ? [classifyUrl(embedUrl)] : []),
         ...parseEmbeds(content),
@@ -118,8 +152,9 @@ export function getPostEmbed({ content = '', embedUrl = '', media = [] } = {}) {
     const seen = new Set();
 
     return candidates.find((embed) => {
-        if (!embed.url || attachedUrls.has(embed.url) || seen.has(embed.url)) return false;
-        seen.add(embed.url);
+        const normalizedUrl = normalizeMediaResourceUrl(embed.url);
+        if (!embed.url || attachedUrls.has(normalizedUrl) || seen.has(normalizedUrl)) return false;
+        seen.add(normalizedUrl);
         return true;
     }) || null;
 }
