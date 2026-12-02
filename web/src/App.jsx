@@ -41,8 +41,13 @@ function RequireAuth({ children }) {
   if (!user) return <Navigate to="/login" replace/>;
   return children;
 }
-function Brand({ compact = false }) {
-  return <Link to="/" className="brand" aria-label="IMPHGRAM — Beranda"><span className="brand-mark"><BrandMark/></span>{!compact && <span className="brand-word">imphgram<span className="brand-dot">.</span></span>}</Link>;
+function Brand() {
+  return (
+    <Link to="/" className="auth-brand topbar-auth-brand" aria-label="IMPHGRAM — Beranda">
+      <BrandMark size={34}/>
+      <span>IMPHGRAM</span>
+    </Link>
+  );
 }
 export default function App() {
   const { user, logout, unreadCount, setUnreadCount } = useAuth();
