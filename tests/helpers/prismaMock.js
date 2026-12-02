@@ -340,7 +340,7 @@ export function createPrismaMock(seed = {}) {
     post: { status: 'ACTIVE', viewCount: 0, isAnonymous: false, isPinned: false, isSensitive: false, isEdited: false, mood: 'default', embedUrl: '' },
     comment: { status: 'ACTIVE', isAnonymous: false },
     notification: { isRead: false },
-    user: { role: 'user', isBanned: false, followerCount: 0, followingCount: 0, postsCount: 0 },
+    user: { role: 'user', isBanned: false, showProvinceOnMap: false, followerCount: 0, followingCount: 0, postsCount: 0 },
     reaction: { createdAt: new Date() },
     commentReaction: { createdAt: new Date() },
     pollVote: { createdAt: new Date() },
