@@ -13,7 +13,7 @@ import { reactionLabel, ReactionGlyph, resolveReaction } from './Reactions.jsx';
 import { reactionBurst } from '../utils/motion.js';
 import { relativeTime, readingMinutes, compactNumber } from '../utils/format.js';
 import { stripImages } from '../utils/media.js';
-import { IconBookmark, IconComment, IconCreate, IconEdit, IconExternalLink, IconEye, IconLink, IconMore, IconPin, IconRepost, IconShare, IconShield, IconTrash, IconThumbLike, IconChevronDown, IconCheck } from './Icons.jsx';
+import { IconBookmark, IconComment, IconCopy, IconCreate, IconEdit, IconExternalLink, IconEye, IconLink, IconMore, IconPin, IconRepost, IconShare, IconShield, IconTrash, IconThumbLike, IconChevronDown, IconCheck } from './Icons.jsx';
 import { ReactionPicker, ReactionSummary } from './Reactions.jsx';
 import Modal from './Modal.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
@@ -582,8 +582,8 @@ export default function PostCard({
           <span className="post-action-count hide-sm">{isBookmarked ? 'Tersimpan' : 'Simpan'}</span>
         </button>
 
-        <button type="button" className="post-action icon-only" onClick={nativeShare} aria-label="Bagikan tautan">
-          <IconShare size={17} />
+        <button type="button" className="post-action icon-only" onClick={copyLink} aria-label="Salin tautan">
+          <IconCopy size={17} />
         </button>
       </div>
 
