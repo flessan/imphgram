@@ -22,7 +22,29 @@ const TABS = [
 ];
 
 const PAGE_SIZE = 20;
+const FEED_CACHE_TTL_MS = 30_000;
+const FEED_CACHE_MAX_ENTRIES = 8;
 const feedCache = new Map();
+
+function feedCacheKey(tab, userId) {
+  return `${userId || 'guest'}:${tab}`;
+}
+
+function readFeedCache(key) {
+  const entry = feedCache.get(key);
+  if (!entry) return null;
+  return { ...entry, stale: Date.now() >= entry.expiresAt };
+}
+
+function writeFeedCache(key, entry) {
+  feedCache.set(key, { ...entry, expiresAt: Date.now() + FEED_CACHE_TTL_MS });
+  for (const [entryKey, value] of feedCache) {
+    if (value.expiresAt < Date.now() - FEED_CACHE_TTL_MS) feedCache.delete(entryKey);
+  }
+  while (feedCache.size > FEED_CACHE_MAX_ENTRIES) {
+    feedCache.delete(feedCache.keys().next().value);
+  }
+}
 
 function FeedSkeleton() {
   return (
@@ -64,13 +86,15 @@ export default function Feed() {
     if (user && !localStorage.getItem('anonimbuz_onboarded')) setShowOnboarding(true);
   }, [user]);
 
-  const loadFeed = useCallback(async (pageNum = 1, append = false, tab = activeTab) => {
-    const key = `${tab}:${pageNum}`;
-    if (inFlight.current.has(key)) return false;
-    inFlight.current.add(key);
+  const loadFeed = useCallback(async (pageNum = 1, append = false, tab = activeTab, { silent = false } = {}) => {
+    const viewerKey = user?.id || 'guest';
+    const requestKey = `${viewerKey}:${tab}:${pageNum}`;
+    const cacheKey = feedCacheKey(tab, viewerKey);
+    if (inFlight.current.has(requestKey)) return false;
+    inFlight.current.add(requestKey);
 
     if (append) setLoadingMore(true);
-    else setLoading(true);
+    else if (!silent) setLoading(true);
     setFeedError('');
 
     try {
@@ -86,30 +110,35 @@ export default function Feed() {
       });
       setPage(pageNum);
       setHasMore(more);
-      feedCache.set(tab, { posts: append ? [...(feedCache.get(tab)?.posts || []), ...incoming] : incoming, page: pageNum, hasMore: more });
+      const previousCache = feedCache.get(cacheKey);
+      const cachedPosts = append ? [...(previousCache?.posts || []), ...incoming] : incoming;
+      const uniqueCachedPosts = [...new Map(cachedPosts.map((post) => [post.id, post])).values()];
+      writeFeedCache(cacheKey, { posts: uniqueCachedPosts, page: pageNum, hasMore: more });
       return true;
     } catch (err) {
       setHasMore(false);
       setFeedError(err.response?.data?.error || 'Feed gagal dimuat. Periksa koneksi lalu coba lagi.');
       return false;
     } finally {
-      inFlight.current.delete(key);
-      setLoading(false);
+      inFlight.current.delete(requestKey);
+      if (!silent) setLoading(false);
       setLoadingMore(false);
     }
-  }, [activeTab]);
+  }, [activeTab, user?.id]);
 
   useEffect(() => {
-    const cached = feedCache.get(activeTab);
+    const cached = readFeedCache(feedCacheKey(activeTab, user?.id));
     if (cached?.posts?.length) {
       setPosts(cached.posts);
       setPage(cached.page);
       setHasMore(cached.hasMore);
       setLoading(false);
+      if (cached.stale) loadFeed(1, false, activeTab, { silent: true });
     } else {
+      setPosts([]);
       loadFeed(1, false, activeTab);
     }
-  }, [activeTab, loadFeed]);
+  }, [activeTab, user?.id, loadFeed]);
 
   useEffect(() => {
     const node = sentinelRef.current;
@@ -128,16 +157,22 @@ export default function Feed() {
       const created = event.detail;
       if (!created) return;
       setPosts((prev) => (prev.some((post) => post.id === created.id) ? prev : [created, ...prev]));
-      const cached = feedCache.get(activeTab);
-      if (cached) cached.posts = [created, ...cached.posts];
+      const cachedKey = feedCacheKey(activeTab, user?.id);
+      const cached = feedCache.get(cachedKey);
+      if (cached) writeFeedCache(cachedKey, {
+        ...cached,
+        posts: [created, ...cached.posts.filter((post) => post.id !== created.id)],
+        page: cached.page,
+        hasMore: cached.hasMore,
+      });
     };
     window.addEventListener('new-post-created', handler);
     return () => window.removeEventListener('new-post-created', handler);
-  }, [activeTab]);
+  }, [activeTab, user?.id]);
 
   function selectTab(tab) {
     if (activeTab === tab) {
-      feedCache.delete(tab);
+      feedCache.delete(feedCacheKey(tab, user?.id));
       loadFeed(1, false, tab);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -153,7 +188,7 @@ export default function Feed() {
     if (refreshing) return;
     setRefreshing(true);
     navigator.vibrate?.(12);
-    feedCache.delete(activeTab);
+    feedCache.delete(feedCacheKey(activeTab, user?.id));
     await loadFeed(1, false, activeTab);
     setRefreshing(false);
   }
