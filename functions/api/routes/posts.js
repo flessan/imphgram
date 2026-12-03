@@ -27,7 +27,10 @@ const postsApp = new Hono();
 const MAX_POST_LENGTH = 2000;
 const MAX_POLL_OPTIONS = 4;
 const MAX_POLL_DAYS = 30;
-const createPostRateLimiter = rateLimiter({ windowMs: 60 * 1000, maxRequests: 10, authMaxRequests: 10 });
+const postBurstLimiter = rateLimiter({ windowMs: 60 * 1000, maxRequests: 10, authMaxRequests: 10 });
+const createPostRateLimiter = (c, next) => (
+  c.env?.ENVIRONMENT === 'test' ? next() : postBurstLimiter(c, next)
+);
 
 async function verifyTurnstile(turnstileToken, clientIp, env) {
   if (!turnstileToken) {
