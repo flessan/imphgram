@@ -7,7 +7,7 @@ import { initFingerprint } from './utils/fingerprint';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
 import PlaygroundModal from './components/PlaygroundModal.jsx';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
-import { IconSearch, IconArrowRight, IconFeather } from './components/Icons.jsx';
+import { IconSearch, IconArrowRight, IconFeather, IconHome, IconFolder, IconCompass } from './components/Icons.jsx';
 import AccountPopover from './components/AccountPopover.jsx';
 import NotificationPopover from './components/NotificationPopover.jsx';
 import BackToTop from './components/BackToTop.jsx';
@@ -16,6 +16,7 @@ import { ACCENT_PRESETS, applyAccentColor } from './utils/theme.js';
 import { initPlayfulEffects } from './utils/effects.js';
 import { pageEnter } from './utils/motion.js';
 import { updateSeo } from './utils/seo.js';
+import { useSnackbar } from './components/Snackbar.jsx';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Register = lazy(() => import('./pages/Register.jsx'));
@@ -51,6 +52,7 @@ function Brand() {
 }
 export default function App() {
   const { user, logout, unreadCount, setUnreadCount } = useAuth();
+  const { showSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -72,6 +74,17 @@ export default function App() {
   const isEmbed = location.pathname.startsWith('/embed/');
 
   useEffect(() => { updateSeo(location); }, [location.pathname, location.search]);
+  useEffect(() => {
+    const onUpdateReady = (event) => {
+      showSnackbar('Pembaruan IMPHGRAM siap dipasang.', {
+        label: 'Perbarui',
+        onClick: () => event.detail?.update?.(),
+        duration: 12000,
+      });
+    };
+    window.addEventListener('imphgram:update-ready', onUpdateReady);
+    return () => window.removeEventListener('imphgram:update-ready', onUpdateReady);
+  }, [showSnackbar]);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
     if (!media) return undefined;
@@ -151,10 +164,10 @@ export default function App() {
       <div className="top-bar-brand"><Brand/><span className="brand-tagline">Ngobrol. Berbagi. Terhubung.</span></div>
       <nav className="top-primary-nav" aria-label="Navigasi utama">
         {[
-          { to: '/', label: 'Diskusi' },
-          { to: '/files', label: 'Berkas' },
-          { to: '/explore', label: 'Komunitas' },
-        ].map(({ to, label }) => <Link key={to} to={to} className={`top-primary-link ${location.pathname === to ? 'active' : ''}`} aria-current={location.pathname === to ? 'page' : undefined}>{label}</Link>)}
+          { to: '/', label: 'Diskusi', Icon: IconHome, active: location.pathname === '/' },
+          { to: '/files', label: 'Berkas', Icon: IconFolder, active: location.pathname === '/files' },
+          { to: '/explore', label: 'Komunitas', Icon: IconCompass, active: location.pathname === '/explore' || location.pathname.startsWith('/tag/') },
+        ].map(({ to, label, Icon, active }) => <Link key={to} to={to} className={`top-primary-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18}/><span>{label}</span></Link>)}
       </nav>
       <form className="global-search" role="search" onSubmit={(event) => { event.preventDefault(); const query = new FormData(event.currentTarget).get('q'); navigate(`/explore?q=${encodeURIComponent(query || '')}`); }}>
         <IconSearch size={15}/><button type="button" className="global-search-toggle" aria-label="Fokus pencarian" onClick={() => searchRef.current?.focus()}><IconSearch size={15}/></button><input ref={searchRef} name="q" type="search" placeholder="Cari diskusi atau anggota…" aria-label="Cari di IMPHGRAM" autoComplete="off"/><kbd>/</kbd>
