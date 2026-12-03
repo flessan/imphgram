@@ -2,14 +2,13 @@
 
 // In-memory store (per-isolate, resets on cold start)
 const rateLimitStore = new Map();
+const MAX_RATE_LIMIT_KEYS = 10_000;
+let totalRequests = 0;
 
 // Cleanup function - dipanggil di dalam handler, bukan global scope
-function cleanupExpired() {
-  const now = Date.now();
+function cleanupExpired(now = Date.now()) {
   for (const [key, data] of rateLimitStore.entries()) {
-    if (now > data.resetTime) {
-      rateLimitStore.delete(key);
-    }
+    if (now > data.resetTime) rateLimitStore.delete(key);
   }
 }
 
@@ -31,17 +30,24 @@ export function rateLimiter(options = {}) {
   } = options;
 
   return async (c, next) => {
-    cleanupExpired();
+    const now = Date.now();
+    totalRequests += 1;
+    if (totalRequests % 128 === 0 || rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+      cleanupExpired(now);
+    }
 
     const key = keyGenerator(c);
     const userId = c.get('userId');
     const effectiveMax = userId && authMaxRequests ? authMaxRequests : maxRequests;
-    const now = Date.now();
 
     let record = rateLimitStore.get(key);
 
     if (!record || now > record.resetTime) {
-      // Create new record
+      // Keep per-isolate memory bounded under high-cardinality IP traffic.
+      if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+        const oldestKey = rateLimitStore.keys().next().value;
+        if (oldestKey !== undefined) rateLimitStore.delete(oldestKey);
+      }
       record = {
         count: 1,
         resetTime: now + windowMs
