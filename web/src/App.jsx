@@ -178,6 +178,13 @@ export default function App() {
         </> : <Link to="/login" className="btn-tonal small">Masuk <IconArrowRight size={13}/></Link>}
       </div>
     </header>
+    <nav className="mobile-primary-nav" aria-label="Navigasi utama">
+      {[
+        { to: '/', label: 'Diskusi', Icon: IconHome, active: location.pathname === '/' },
+        { to: '/files', label: 'Berkas', Icon: IconFolder, active: location.pathname === '/files' },
+        { to: '/explore', label: 'Komunitas', Icon: IconCompass, active: location.pathname === '/explore' || location.pathname.startsWith('/tag/') },
+      ].map(({ to, label, Icon, active }) => <Link key={to} to={to} className={`top-primary-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18}/><span>{label}</span></Link>)}
+    </nav>
     <div className="app-body imphgram-app-body">
       <main ref={mainRef} className="container" id="main-content" tabIndex={-1}><Suspense fallback={<Skeleton count={3}/>}><div className="page-transition" ref={pageRef} key={location.pathname}>{routes}</div></Suspense></main>
     </div>
