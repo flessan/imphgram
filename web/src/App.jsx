@@ -79,8 +79,7 @@ export default function App() {
       showSnackbar('Pembaruan IMPHGRAM siap dipasang.', {
         label: 'Perbarui',
         onClick: () => event.detail?.update?.(),
-        duration: 12000,
-      });
+      }, 12000);
     };
     window.addEventListener('imphgram:update-ready', onUpdateReady);
     return () => window.removeEventListener('imphgram:update-ready', onUpdateReady);
