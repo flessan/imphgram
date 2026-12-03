@@ -40,6 +40,14 @@ describe('database migrations', () => {
     expect(indexes).toContain('MediaAsset_userId_createdAt_idx');
   });
 
+  it('creates a per-author idempotency key and feed ordering index for posts', async () => {
+    const columns = await database.columns('Post');
+    expect(columns.map((column) => column.column_name)).toContain('idempotencyKey');
+    const indexes = await database.indexes('Post');
+    expect(indexes).toContain('Post_authorId_idempotencyKey_key');
+    expect(indexes).toContain('Post_status_createdAt_idx');
+  });
+
   it('extends the notification enum and allows system notifications', async () => {
     const values = await database.enumValues('NotificationType');
     expect(values).toEqual(expect.arrayContaining(['REACTION', 'POLL_ENDED']));

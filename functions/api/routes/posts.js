@@ -4,6 +4,7 @@
 // per-post comments. Serialization and reaction/notification/media bookkeeping
 // live in functions/api/lib so every surface stays consistent.
 import { Hono } from 'hono';
+import { rateLimiter } from '../middleware/rateLimiter.js';
 import { authRequired, authOptional } from '../middleware/auth.js';
 import {
   serializePost,
@@ -26,6 +27,15 @@ const postsApp = new Hono();
 const MAX_POST_LENGTH = 2000;
 const MAX_POLL_OPTIONS = 4;
 const MAX_POLL_DAYS = 30;
+const postBurstLimiter = rateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 10,
+  authMaxRequests: 10,
+  keyGenerator: (c) => `post:create:${c.get('userId') || c.req.header('CF-Connecting-IP') || 'unknown'}`,
+});
+const createPostRateLimiter = (c, next) => (
+  c.env?.ENVIRONMENT === 'test' ? next() : postBurstLimiter(c, next)
+);
 
 async function verifyTurnstile(turnstileToken, clientIp, env) {
   if (!turnstileToken) {
@@ -76,7 +86,15 @@ async function upsertTags(tagsList, prisma) {
     if (!slug) continue;
 
     let tag = await prisma.tag.findUnique({ where: { slug } });
-    if (!tag) tag = await prisma.tag.create({ data: { name, slug, category } });
+    if (!tag) {
+      try {
+        tag = await prisma.tag.create({ data: { name, slug, category } });
+      } catch (error) {
+        if (error?.code !== 'P2002') throw error;
+        tag = await prisma.tag.findUnique({ where: { slug } });
+        if (!tag) throw error;
+      }
+    }
     results.push(tag);
   }
   return results;
@@ -137,12 +155,27 @@ async function applyStreak(prisma, userId) {
 
 // ---------------------------------------------------------------- create
 
-postsApp.post('/', authRequired, async (c) => {
+postsApp.post('/', authRequired, createPostRateLimiter, async (c) => {
   const prisma = c.get('prisma');
   const userId = c.get('userId');
   const body = await c.req.json().catch(() => ({}));
   const content = String(body.content || '').trim();
   const clientIp = c.req.header('CF-Connecting-IP') || 'unknown';
+  const rawIdempotencyKey = c.req.header('Idempotency-Key') || c.req.header('X-Idempotency-Key') || '';
+  const idempotencyKey = rawIdempotencyKey.trim() || null;
+  if (idempotencyKey && !/^[A-Za-z0-9_-]{16,64}$/.test(idempotencyKey)) {
+    return c.json({ error: 'Kunci permintaan posting tidak valid.' }, 400);
+  }
+
+  // A retry after a timeout must return the original post, not publish twice.
+  if (idempotencyKey) {
+    const existing = await prisma.post.findFirst({
+      where: { authorId: userId, idempotencyKey },
+      include: postInclude(userId),
+    });
+    if (existing) return c.json({ post: serializePost(existing, userId), duplicate: true }, 200);
+  }
+
   const requestedMediaIds = Array.isArray(body.mediaAssetIds) ? body.mediaAssetIds : [];
   if (requestedMediaIds.some((id) => typeof id !== 'string' || !id.trim())) {
     return c.json({ error: 'ID lampiran tidak valid.' }, 400);
@@ -188,64 +221,104 @@ postsApp.post('/', authRequired, async (c) => {
   const isAnonymous = !!body.isAnonymous;
   const poll = normalizePoll(body.poll);
 
-  const post = await prisma.post.create({
-    data: {
-      authorId: userId,
-      content,
-      embedUrl: embedUrl || '',
-      isAnonymous,
-      anonymousName: isAnonymous
-        ? ANONYMOUS_PSEUDONYMS[Math.floor(Math.random() * ANONYMOUS_PSEUDONYMS.length)]
-        : '',
-      mood: typeof body.mood === 'string' ? body.mood.slice(0, 32) : 'default',
-      isSensitive: !!body.isSensitive,
-      scheduleAt: body.scheduleAt ? new Date(body.scheduleAt) : null,
-      tags: { connect: tags.map((tag) => ({ id: tag.id })) },
-      poll: poll
-        ? {
-            create: {
-              question: poll.question,
-              expiresAt: poll.expiresAt,
-              options: { create: poll.options.map((text) => ({ text })) },
-            },
-          }
-        : undefined,
-    },
-    include: postInclude(userId),
-  });
+  let post;
+  try {
+    post = await prisma.$transaction(async (tx) => {
+      const created = await tx.post.create({
+        data: {
+          authorId: userId,
+          content,
+          embedUrl: embedUrl || '',
+          idempotencyKey,
+          isAnonymous,
+          anonymousName: isAnonymous
+            ? ANONYMOUS_PSEUDONYMS[Math.floor(Math.random() * ANONYMOUS_PSEUDONYMS.length)]
+            : '',
+          mood: typeof body.mood === 'string' ? body.mood.slice(0, 32) : 'default',
+          isSensitive: !!body.isSensitive,
+          scheduleAt: body.scheduleAt ? new Date(body.scheduleAt) : null,
+          tags: { connect: tags.map((tag) => ({ id: tag.id })) },
+          poll: poll
+            ? {
+                create: {
+                  question: poll.question,
+                  expiresAt: poll.expiresAt,
+                  options: { create: poll.options.map((text) => ({ text })) },
+                },
+              }
+            : undefined,
+        },
+        include: postInclude(userId),
+      });
 
-  if (mediaAssetIds.length) {
-    const attached = await prisma.mediaAsset.updateMany({
-      where: {
-        id: { in: mediaAssetIds },
-        userId,
-        postId: null,
-        provider: 'TELEGRAPH',
-        kind: { in: ['POST', 'GIF', 'FILE'] },
-      },
-      data: { postId: post.id },
+      if (mediaAssetIds.length) {
+        const attached = await tx.mediaAsset.updateMany({
+          where: {
+            id: { in: mediaAssetIds },
+            userId,
+            postId: null,
+            provider: 'TELEGRAPH',
+            kind: { in: ['POST', 'GIF', 'FILE'] },
+          },
+          data: { postId: created.id },
+        });
+        if (attached.count !== mediaAssetIds.length) {
+          const conflict = new Error('Lampiran sudah dipakai atau tidak lagi tersedia.');
+          conflict.code = 'MEDIA_ASSET_CONFLICT';
+          throw conflict;
+        }
+        created.mediaAssets = await tx.mediaAsset.findMany({ where: { postId: created.id } });
+      }
+
+      return created;
     });
-    if (attached.count !== mediaAssetIds.length) {
-      await prisma.post.delete({ where: { id: post.id } });
+  } catch (error) {
+    if (error?.code === 'P2002' && idempotencyKey) {
+      const duplicate = await prisma.post.findFirst({
+        where: { authorId: userId, idempotencyKey },
+        include: postInclude(userId),
+      });
+      if (duplicate) return c.json({ post: serializePost(duplicate, userId), duplicate: true }, 200);
+    }
+    if (error?.code === 'MEDIA_ASSET_CONFLICT') {
       return c.json({ error: 'Lampiran sudah dipakai atau tidak lagi tersedia. Coba unggah ulang.' }, 409);
+    }
+    throw error;
+  }
+
+  // The post is committed. Optional bookkeeping must not return a false failure.
+  if (tags.length) {
+    try {
+      await prisma.tag.updateMany({
+        where: { id: { in: tags.map((tag) => tag.id) } },
+        data: { usageCount: { increment: 1 } },
+      });
+    } catch (error) {
+      console.error('[posts] tag usage update failed:', error?.message || error);
     }
   }
 
-  if (tags.length) {
-    await prisma.tag.updateMany({
-      where: { id: { in: tags.map((tag) => tag.id) } },
-      data: { usageCount: { increment: 1 } },
-    });
+  try {
+    await syncInlineMedia(prisma, { userId, postId: post.id, content, env: c.env });
+  } catch (error) {
+    console.error('[posts] inline media indexing failed:', error?.message || error);
   }
-
-  await syncInlineMedia(prisma, { userId, postId: post.id, content, env: c.env });
   await applyStreak(prisma, userId);
   if (!isAnonymous) {
-    await notifyMentions(prisma, { content, senderId: userId, postId: post.id });
+    try {
+      await notifyMentions(prisma, { content, senderId: userId, postId: post.id });
+    } catch (error) {
+      console.error('[posts] mention notification failed:', error?.message || error);
+    }
   }
 
-  const fresh = await prisma.post.findUnique({ where: { id: post.id }, include: postInclude(userId) });
-  return c.json({ post: serializePost(fresh || post, userId) }, 201);
+  let fresh = post;
+  try {
+    fresh = await prisma.post.findUnique({ where: { id: post.id }, include: postInclude(userId) }) || post;
+  } catch (error) {
+    console.error('[posts] post refresh failed after publish:', error?.message || error);
+  }
+  return c.json({ post: serializePost(fresh, userId) }, 201);
 });
 
 // ---------------------------------------------------------------- quote / repost

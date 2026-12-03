@@ -135,6 +135,7 @@ model Follow {
 model Post {
   id            String     @id @default(uuid())
   content       String     @db.VarChar(2000)
+  idempotencyKey String?   @db.VarChar(64)
   embedUrl      String?    @default("") @db.VarChar(500)
   isAnonymous   Boolean    @default(false)
   anonymousName String?    @default("")
@@ -192,6 +193,8 @@ model Post {
   @@index([createdAt(sort: Desc)])
   @@index([status])
   @@index([quotedPostId])
+  @@index([status, createdAt(sort: Desc)])
+  @@unique([authorId, idempotencyKey])
 }
 
 // Model baru untuk banned IPs

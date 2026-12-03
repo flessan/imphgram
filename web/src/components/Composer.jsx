@@ -51,6 +51,7 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
   const { user } = useAuth();
   const { showSnackbar } = useSnackbar();
   const textareaRef = useRef(null);
+  const submissionRef = useRef(null);
   const mediaInputRef = useRef(null);
   const { getElapsedMs } = useFormTimer();
   const draftKey = useMemo(() => `anmbz_draft_${user?.id || 'guest'}`, [user?.id]);
@@ -139,22 +140,39 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
     if (showPollForm && cleanOptions.length < 2) { setErr('Polling membutuhkan setidaknya dua pilihan.'); return; }
     const mediaAssetIds = attachments.map((item) => item.assetId).filter(Boolean);
     const postContent = contentWithLegacyAttachments(content, attachments);
+    const payload = {
+      content: postContent,
+      mediaAssetIds,
+      embedUrl: embedUrl || undefined,
+      tags,
+      isAnonymous,
+      turnstileToken,
+      poll: showPollForm ? { options: cleanOptions, durationDays: Number(pollDuration) } : undefined,
+      _ft: getElapsedMs(),
+      _did: await getFingerprint(),
+    };
+    const requestFingerprint = JSON.stringify({
+      content: payload.content,
+      mediaAssetIds: payload.mediaAssetIds,
+      embedUrl: payload.embedUrl || '',
+      tags: payload.tags,
+      isAnonymous: payload.isAnonymous,
+      poll: payload.poll || null,
+    });
+    if (!submissionRef.current || submissionRef.current.fingerprint !== requestFingerprint) {
+      const key = globalThis.crypto?.randomUUID?.()
+        || `imphgram_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+      submissionRef.current = { fingerprint: requestFingerprint, key };
+    }
     setBusy(true); setErr('');
     try {
-      const response = await api.post('/posts', {
-        content: postContent,
-        mediaAssetIds,
-        embedUrl: embedUrl || undefined,
-        tags,
-        isAnonymous,
-        turnstileToken,
-        poll: showPollForm ? { options: cleanOptions, durationDays: Number(pollDuration) } : undefined,
-        _ft: getElapsedMs(),
-        _did: await getFingerprint(),
+      const response = await api.post('/posts', payload, {
+        headers: { 'Idempotency-Key': submissionRef.current.key },
       });
       if (initialDraft?.id) await api.delete(`/drafts/${initialDraft.id}`).catch(() => {});
       window.dispatchEvent(new CustomEvent('new-post-created', { detail: response.data.post }));
       localStorage.removeItem(draftKey);
+      submissionRef.current = null;
       setContent(''); setAttachments([]); setTags([]); setEmbedUrl(''); setTurnstileToken('');
       setShowPollForm(false); setPollOptions(['', '']); setFocusMode(false); setHasDraft(false); setIsAnonymous(false);
       showSnackbar(isAnonymous ? 'Cerita anonim berhasil dibagikan.' : 'Diskusi berhasil dibagikan.');

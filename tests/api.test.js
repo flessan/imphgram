@@ -62,6 +62,29 @@ describe('post payloads', () => {
     const response = await ctx.get('/posts/nope');
     expect(response.status).toBe(404);
   });
+
+  it('returns the original post when a publication request is retried', async () => {
+    const token = await as('u_ana');
+    const headers = { 'Idempotency-Key': 'imphgram-request-00001' };
+    const initialCount = ctx.prisma._store.post.length;
+
+    const first = await ctx.post('/posts', {
+      token,
+      headers,
+      body: { content: 'Posting once', turnstileToken: 'test-token' },
+    });
+    const retry = await ctx.post('/posts', {
+      token,
+      headers,
+      body: { content: 'Posting once', turnstileToken: 'test-token' },
+    });
+
+    expect(first.status).toBe(201);
+    expect(retry.status).toBe(200);
+    expect(retry.body.duplicate).toBe(true);
+    expect(retry.body.post.id).toBe(first.body.post.id);
+    expect(ctx.prisma._store.post).toHaveLength(initialCount + 1);
+  });
 });
 
 describe('reposts', () => {

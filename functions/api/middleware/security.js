@@ -16,7 +16,7 @@ export const securityMiddleware = (app) => {
             return ALLOWED_ORIGINS.includes(origin) ? origin : '';
         },
         credentials: true,
-        allowHeaders: ['Content-Type', 'Authorization'],
+        allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Idempotency-Key'],
         allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH']
     }));
 

@@ -49,6 +49,16 @@ export function createApiApp({ prisma: injectedPrisma = null } = {}) {
 
   securityMiddleware(app);
 
+  // Pages _headers only applies to static assets, not Functions responses.
+  // API data may contain private user/feed state, so keep it out of browser/CDN caches.
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+    c.header('CDN-Cache-Control', 'no-store');
+    c.header('Cloudflare-CDN-Cache-Control', 'no-store');
+    c.header('Pragma', 'no-cache');
+  });
+
   // Lightweight operational endpoint. It intentionally runs before auth, rate
   // limiting and database middleware so uptime checks can tell whether the Edge
   // worker itself is healthy even when the database is unavailable.

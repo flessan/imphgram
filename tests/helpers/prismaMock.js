@@ -328,6 +328,7 @@ export function createPrismaMock(seed = {}) {
   }
 
   function uniqueKeyMatches(model, row, data) {
+    if (model === 'post' && data.authorId && data.idempotencyKey && row.authorId === data.authorId && row.idempotencyKey === data.idempotencyKey) return true;
     if (model === 'reaction' && row.userId === data.userId && row.postId === data.postId) return true;
     if (model === 'commentReaction' && row.userId === data.userId && row.commentId === data.commentId) return true;
     if (model === 'bookmark' && row.userId === data.userId && row.postId === data.postId) return true;
