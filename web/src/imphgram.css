@@ -2000,6 +2000,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
 }
 
 
+.mobile-primary-nav { display:none; }
+
 /* ============================================
    MOBILE APP SHELL — bottom navigation + compact top bar
    ============================================ */
@@ -2043,7 +2045,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
     height:42px; padding:0 6px; opacity:1; border:0; pointer-events:auto; font-size:16px;
   }
   .imphgram-topbar .global-search:focus-within .global-search-toggle { display:none; }
-  .imphgram-topbar .top-primary-nav {
+  .imphgram-topbar .top-primary-nav { display:none !important; }
+  .mobile-primary-nav {
     position:fixed; z-index:95; inset-inline:12px; bottom:max(10px,env(safe-area-inset-bottom,0px));
     display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch;
     gap:4px; width:auto; min-width:0; padding:6px;
@@ -2053,18 +2056,18 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
     backdrop-filter:blur(22px) saturate(1.3); -webkit-backdrop-filter:blur(22px) saturate(1.3);
     overflow:visible;
   }
-  .imphgram-topbar .top-primary-nav::-webkit-scrollbar { display:none; }
-  .imphgram-topbar .top-primary-link {
+  .mobile-primary-nav::-webkit-scrollbar { display:none; }
+  .mobile-primary-nav .top-primary-link {
     display:flex; flex:1 1 0; flex-direction:column; align-items:center; justify-content:center;
     gap:3px; min-width:0; min-height:58px; padding:7px 4px 6px;
     border-radius:14px; color:var(--md-on-surface-variant); font-size:10.5px;
     font-weight:650; line-height:1.15; white-space:nowrap;
     transition:background 160ms ease,color 160ms ease,transform 160ms ease;
   }
-  .imphgram-topbar .top-primary-link svg { width:19px; height:19px; flex:0 0 auto; }
-  .imphgram-topbar .top-primary-link span { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
-  .imphgram-topbar .top-primary-link.active { color:var(--md-primary); background:var(--md-primary-container); }
-  .imphgram-topbar .top-primary-link:active { transform:scale(.96); }
+  .mobile-primary-nav .top-primary-link svg { width:19px; height:19px; flex:0 0 auto; }
+  .mobile-primary-nav .top-primary-link span { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  .mobile-primary-nav .top-primary-link.active { color:var(--md-primary); background:var(--md-primary-container); }
+  .mobile-primary-nav .top-primary-link:active { transform:scale(.96); }
   .imphgram-app-body {
     width:min(820px,calc(100% - 28px)); min-width:0;
     padding:78px 0 calc(112px + env(safe-area-inset-bottom,0px)) !important;
@@ -2072,7 +2075,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .imphgram-app-body .container,.imphgram-app-body .page-transition {
     width:100%; max-width:100%; min-width:0; border-inline:0;
   }
-  .app-layout.is-auth .imphgram-topbar .top-primary-nav { display:none; }
+  .app-layout.is-auth .imphgram-topbar .top-primary-nav,
+  .app-layout.is-auth .mobile-primary-nav { display:none !important; }
   .app-layout.is-auth .imphgram-app-body { padding-bottom:32px !important; }
 }
 @media (max-width:560px) {
@@ -2082,8 +2086,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .imphgram-topbar .top-bar-actions { gap:2px; }
   .imphgram-topbar .community-notification-trigger,.imphgram-topbar .community-avatar-trigger { width:40px; min-width:40px; height:40px; }
   .imphgram-topbar .global-search,.imphgram-topbar .global-search-toggle { width:40px; min-width:40px; height:40px; }
-  .imphgram-topbar .top-primary-nav { inset-inline:9px; bottom:max(8px,env(safe-area-inset-bottom,0px)); padding:5px; border-radius:18px; }
-  .imphgram-topbar .top-primary-link { min-height:56px; gap:2px; padding-inline:2px; font-size:10px; }
+  .mobile-primary-nav { inset-inline:9px; bottom:max(8px,env(safe-area-inset-bottom,0px)); padding:5px; border-radius:18px; }
+  .mobile-primary-nav .top-primary-link { min-height:56px; gap:2px; padding-inline:2px; font-size:10px; }
   .imphgram-app-body { width:calc(100% - 18px); padding-top:72px !important; padding-bottom:calc(104px + env(safe-area-inset-bottom,0px)) !important; }
   .feed-toolbar { position:sticky; top:60px; z-index:20; }
   .feed-page,.profile-page,.post-detail-page,.explore-page,.bookmarks-page,.drafts-page,.blocked-page,.tag-page,.settings-page {
@@ -2129,14 +2133,14 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .imphgram-topbar .top-bar-actions { gap:0; }
   .imphgram-topbar .community-notification-trigger,.imphgram-topbar .community-avatar-trigger { width:36px; min-width:36px; height:36px; }
   .imphgram-app-body { width:calc(100% - 14px); }
-  .imphgram-topbar .top-primary-nav { inset-inline:7px; }
-  .imphgram-topbar .top-primary-link { min-height:54px; font-size:9.5px; }
+  .mobile-primary-nav { inset-inline:7px; }
+  .mobile-primary-nav .top-primary-link { min-height:54px; font-size:9.5px; }
 }
 @media (hover:none) and (pointer:coarse) {
-  .imphgram-topbar .top-primary-link,.imphgram-topbar .global-search-toggle,
+  .mobile-primary-nav .top-primary-link,.imphgram-topbar .global-search-toggle,
   .imphgram-topbar .community-notification-trigger,.imphgram-topbar .community-avatar-trigger,
   .post-action-row .post-action { -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .imphgram-topbar .top-primary-link { transition:none !important; }
+  .mobile-primary-nav .top-primary-link { transition:none !important; }
 }
