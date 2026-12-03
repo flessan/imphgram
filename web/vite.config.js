@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: 'auto',
       manifest: {
         name: 'IMPHGRAM — Platform Menulis & Berdiskusi',
@@ -53,34 +53,21 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        cleanupOutdatedCaches: true,
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.(png|jpg|jpeg|svg|gif|webp)$/i,
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'image-cache',
+              cacheName: 'imphgram-image-cache-v3',
               expiration: {
                 maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 Days
+                maxAgeSeconds: 60 * 60 * 24 * 30,
               },
             },
           },
-          {
-            urlPattern: /\/api\/posts/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-posts-cache',
-              networkTimeoutSeconds: 5,
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24, // 1 Day
-              },
-              cacheableResponse: {
-                statuses: [0, 200]
-              }
-            },
-          }
-        ]
+        ],
       }
     })
   ],
