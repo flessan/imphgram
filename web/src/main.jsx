@@ -13,8 +13,19 @@ import api from './api.js';
 import { auditAllEndpoints } from './utils/apiAudit.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { bootPlayground } from './utils/playground.js';
+import { registerSW } from 'virtual:pwa-register';
 
 bootPlayground();
+
+let applyServiceWorkerUpdate;
+applyServiceWorkerUpdate = registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    window.dispatchEvent(new CustomEvent('imphgram:update-ready', {
+      detail: { update: () => applyServiceWorkerUpdate?.(true) },
+    }));
+  },
+});
 
 window.api = api;
 window.auditAPI = auditAllEndpoints;
