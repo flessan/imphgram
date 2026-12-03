@@ -17,12 +17,7 @@ For the custom domain's Cache Rules, do not use "Cache Everything" for the whole
 
 ## One-time browser cleanup after this deployment
 
-The old hand-written service worker used cache-first for CSS and JavaScript. Existing installations may keep its old cache until the replacement worker activates. After the first rollout, ask affected users to:
-
-1. Open the site in a normal browser tab, not the installed PWA window.
-2. Open DevTools → Application → Service Workers and unregister the old worker if the new worker has not taken control.
-3. In Application → Storage, clear the old site's Cache Storage, then reload once.
-4. Reopen or reinstall the PWA after the current version has loaded.
+The app now removes the known legacy cache buckets (`anonimbuz-v2`, `image-cache`, and `api-posts-cache`) during startup, and the generated Workbox worker replaces the old `/sw.js` registration. After the first rollout, ask affected users to open the site once in a normal browser tab so the new worker can install. If the old worker still controls the page, unregister it in DevTools → Application → Service Workers, clear the site's Cache Storage, and reload.
 
 A regular hard refresh alone may not remove a controlling service worker.
 
