@@ -17,6 +17,18 @@ import { registerSW } from 'virtual:pwa-register';
 
 bootPlayground();
 
+// Remove cache buckets left by the previous hand-written cache-first worker.
+// The current Workbox worker owns its own versioned caches.
+if ('caches' in window) {
+  window.caches.keys()
+    .then((names) => Promise.all(
+      names
+        .filter((name) => ['anonimbuz-v2', 'image-cache', 'api-posts-cache'].includes(name))
+        .map((name) => window.caches.delete(name)),
+    ))
+    .catch(() => {});
+}
+
 let applyServiceWorkerUpdate;
 applyServiceWorkerUpdate = registerSW({
   immediate: true,
