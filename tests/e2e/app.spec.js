@@ -93,6 +93,11 @@ test('mobile navigation and composer remain reachable without horizontal overflo
   expect(navMetrics.bottomGap).toBeGreaterThanOrEqual(0);
   expect(navMetrics.links.every((link) => link.width >= 44 && link.height >= 44)).toBe(true);
 
+  const appBodyGap = await page.locator('.imphgram-app-body').evaluate((element) => (
+    Number.parseFloat(getComputedStyle(element).paddingTop)
+  ));
+  expect(appBodyGap).toBeLessThanOrEqual(20);
+
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 
