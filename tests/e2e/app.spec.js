@@ -9,7 +9,7 @@ async function login(page) {
   await page.getByLabel('Password', { exact: true }).fill('password123');
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('tab', { name: 'Untuk kamu' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Terbaru' })).toBeVisible();
 }
 
 test('login reaches the feed and renders real API posts without emoji icons', async ({ page }) => {
@@ -36,13 +36,13 @@ test('reaction picker uses custom artwork and updates the reaction count', async
 
 test('composer restores a local draft and keeps destructive discard behind a dialog', async ({ page }) => {
   await login(page);
-  await page.getByRole('button', { name: 'Tulis postingan', exact: true }).first().click();
-  const dialog = page.getByRole('dialog', { name: /Tulis postingan/ });
+  await page.locator('.create-post-bar-action').click();
+  const dialog = page.getByRole('dialog', { name: /Mulai diskusi/ });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Isi postingan').fill('Draft uji yang harus tetap aman.');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Tulis postingan', exact: true }).first().click();
+  await page.locator('.create-post-bar-action').click();
   await expect(dialog.getByLabel('Isi postingan')).toHaveValue('Draft uji yang harus tetap aman.');
   await dialog.getByRole('button', { name: 'Buang draft' }).click();
   const confirm = page.getByRole('dialog', { name: 'Buang draft ini?' });
@@ -69,14 +69,46 @@ test('settings deep links and keyboard tabs stay in sync', async ({ page }) => {
 test('mobile navigation and composer remain reachable without horizontal overflow', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'mobile-only navigation');
   await login(page);
-  await expect(page.locator('.bottom-nav')).toBeVisible();
+
+  const nav = page.locator('.mobile-primary-nav');
+  await expect(nav).toBeVisible();
+  for (const label of ['Diskusi', 'Berkas', 'Komunitas']) {
+    await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  }
+
+  const navMetrics = await nav.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      position: getComputedStyle(element).position,
+      height: rect.height,
+      bottomGap: window.innerHeight - rect.bottom,
+      links: [...element.querySelectorAll('a')].map((link) => {
+        const box = link.getBoundingClientRect();
+        return { width: box.width, height: box.height };
+      }),
+    };
+  });
+  expect(navMetrics.position).toBe('fixed');
+  expect(navMetrics.height).toBeGreaterThanOrEqual(54);
+  expect(navMetrics.bottomGap).toBeGreaterThanOrEqual(0);
+  expect(navMetrics.links.every((link) => link.width >= 44 && link.height >= 44)).toBe(true);
+
+  const appBodyGap = await page.locator('.imphgram-app-body').evaluate((element) => (
+    Number.parseFloat(getComputedStyle(element).paddingTop)
+  ));
+  expect(appBodyGap).toBeLessThanOrEqual(20);
+
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  await page.locator('.bottom-nav-compose').click();
-  await expect(page.getByRole('dialog', { name: /Tulis postingan/ })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.locator('.bottom-nav').getByRole('link', { name: /Jelajah/ }).click();
+
+  await nav.getByRole('link', { name: 'Komunitas' }).click();
   await expect(page).toHaveURL(/explore/);
+  await expect(nav.getByRole('link', { name: 'Komunitas' })).toHaveAttribute('aria-current', 'page');
+
+  await page.goto('/');
+  await page.locator('.create-post-bar-action').click();
+  await expect(page.getByRole('dialog', { name: /Mulai diskusi/ })).toBeVisible();
+  await page.keyboard.press('Escape');
 });
 
 test('core surfaces have no serious accessibility violations', async ({ page }) => {
@@ -134,7 +166,7 @@ test('profile follower/following counts match their lists', async ({ page }) => 
 test('mobile surfaces stay within the viewport at 390px and 320px', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'mobile-only viewport audit');
   await login(page);
-  const routes = ['/', '/explore', '/trending', '/tags', '/notifications', '/bookmarks', '/drafts', '/u/ana', '/u/ana/followers', '/u/ana/following', '/p/p_hello', '/settings?tab=profile', '/settings?tab=media', '/settings?tab=privacy', '/settings?tab=appearance', '/settings?tab=account', '/about'];
+  const routes = ['/', '/explore', '/files', '/trending', '/tags', '/notifications', '/bookmarks', '/drafts', '/u/ana', '/u/ana/followers', '/u/ana/following', '/p/p_hello', '/settings?tab=profile', '/settings?tab=media', '/settings?tab=privacy', '/settings?tab=appearance', '/settings?tab=account', '/about'];
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const path of routes) {

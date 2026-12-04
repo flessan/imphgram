@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
-      injectRegister: 'auto',
+      injectRegister: null,
       manifest: {
         name: 'IMPHGRAM — Platform Menulis & Berdiskusi',
         short_name: 'IMPHGRAM',
