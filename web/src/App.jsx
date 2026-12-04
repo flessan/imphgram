@@ -3,7 +3,6 @@ import { Routes, Route, Link, Navigate, useNavigate, useLocation } from 'react-r
 import { useAuth } from './auth.jsx';
 import BrandMark from './components/BrandMark.jsx';
 import { ComposerModal } from './components/Composer.jsx';
-import { initFingerprint } from './utils/fingerprint';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
 import PlaygroundModal from './components/PlaygroundModal.jsx';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
@@ -102,7 +101,6 @@ export default function App() {
     handleScroll(); window.addEventListener('scroll', handleScroll, { passive: true });
     const handleInstall = (event) => { event.preventDefault(); setInstallEvent(event); };
     window.addEventListener('beforeinstallprompt', handleInstall);
-    initFingerprint();
     return () => { window.removeEventListener('scroll', handleScroll); window.removeEventListener('beforeinstallprompt', handleInstall); };
   }, []);
   const toggleTheme = () => setThemeMode(theme === 'dark' ? 'light' : 'dark');
