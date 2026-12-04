@@ -2070,7 +2070,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .mobile-primary-nav .top-primary-link:active { transform:scale(.96); }
   .imphgram-app-body {
     width:min(820px,calc(100% - 28px)); min-width:0;
-    padding:78px 0 calc(112px + env(safe-area-inset-bottom,0px)) !important;
+    padding:16px 0 calc(112px + env(safe-area-inset-bottom,0px)) !important;
   }
   .imphgram-app-body .container,.imphgram-app-body .page-transition {
     width:100%; max-width:100%; min-width:0; border-inline:0;
@@ -2088,7 +2088,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .imphgram-topbar .global-search,.imphgram-topbar .global-search-toggle { width:40px; min-width:40px; height:40px; }
   .mobile-primary-nav { inset-inline:9px; bottom:max(8px,env(safe-area-inset-bottom,0px)); padding:5px; border-radius:18px; }
   .mobile-primary-nav .top-primary-link { min-height:56px; gap:2px; padding-inline:2px; font-size:10px; }
-  .imphgram-app-body { width:calc(100% - 18px); padding-top:72px !important; padding-bottom:calc(104px + env(safe-area-inset-bottom,0px)) !important; }
+  .imphgram-app-body { width:calc(100% - 18px); padding-top:14px !important; padding-bottom:calc(104px + env(safe-area-inset-bottom,0px)) !important; }
   .feed-toolbar { position:sticky; top:60px; z-index:20; }
   .feed-page,.profile-page,.post-detail-page,.explore-page,.bookmarks-page,.drafts-page,.blocked-page,.tag-page,.settings-page {
     max-width:100%; min-width:0;
@@ -2132,7 +2132,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ig-accent) !impo
   .imphgram-topbar .topbar-auth-brand .brand-mark-svg { width:26px; height:26px; }
   .imphgram-topbar .top-bar-actions { gap:0; }
   .imphgram-topbar .community-notification-trigger,.imphgram-topbar .community-avatar-trigger { width:36px; min-width:36px; height:36px; }
-  .imphgram-app-body { width:calc(100% - 14px); }
+  .imphgram-app-body { width:calc(100% - 14px); padding-top:12px !important; }
   .mobile-primary-nav { inset-inline:7px; }
   .mobile-primary-nav .top-primary-link { min-height:54px; font-size:9.5px; }
 }
