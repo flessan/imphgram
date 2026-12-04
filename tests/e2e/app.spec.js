@@ -42,7 +42,7 @@ test('composer restores a local draft and keeps destructive discard behind a dia
   await dialog.getByLabel('Isi postingan').fill('Draft uji yang harus tetap aman.');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Tulis postingan', exact: true }).first().click();
+  await page.locator('.create-post-bar-action').click();
   await expect(dialog.getByLabel('Isi postingan')).toHaveValue('Draft uji yang harus tetap aman.');
   await dialog.getByRole('button', { name: 'Buang draft' }).click();
   const confirm = page.getByRole('dialog', { name: 'Buang draft ini?' });
