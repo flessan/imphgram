@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import useFormTimer from '../hooks/useFormTimer';
-import { getFingerprint } from '../utils/fingerprint';
 import AuthLayout from '../components/AuthLayout.jsx';
 import { IconAlert, IconEye, IconEyeSlash } from '../components/Icons.jsx';
 
@@ -20,7 +19,10 @@ export default function Login() {
   async function submit(event) {
     event.preventDefault(); setErr(''); setBusy(true); navigator.vibrate?.(10);
     try {
-      const result = await login(username.trim(), password, getElapsedMs(), await getFingerprint());
+      const deviceId = await import('../utils/fingerprint.js')
+        .then(({ getFingerprint }) => getFingerprint())
+        .catch(() => null);
+      const result = await login(username.trim(), password, getElapsedMs(), deviceId);
       if (result.success) { navigator.vibrate?.([10, 50, 10]); navigate('/'); }
       else { setErr(result.error || 'Username atau password tidak sesuai.'); navigator.vibrate?.([50, 30, 50]); }
     } catch (error) { setErr(error.response?.data?.error || 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'); navigator.vibrate?.([50, 30, 50]); }
