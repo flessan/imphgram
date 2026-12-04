@@ -17,6 +17,14 @@ import { registerSW } from 'virtual:pwa-register';
 
 bootPlayground();
 
+// Let the HTML shell hide its splash only after React has committed a UI.
+function AppReadySignal() {
+  React.useEffect(() => {
+    window.dispatchEvent(new Event('imphgram:app-ready'));
+  }, []);
+  return null;
+}
+
 // Remove cache buckets left by the previous hand-written cache-first worker.
 // The current Workbox worker owns its own versioned caches.
 if ('caches' in window) {
@@ -44,6 +52,7 @@ window.auditAPI = auditAllEndpoints;
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
+    <AppReadySignal />
     <ErrorBoundary>
       <BrowserRouter>
         <FeatureFlagProvider>
