@@ -3,7 +3,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { Turnstile } from '@marsidev/react-turnstile';
 import useFormTimer from '../hooks/useFormTimer';
-import { getFingerprint } from '../utils/fingerprint';
 import AuthLayout from '../components/AuthLayout.jsx';
 import { IconAlert, IconEye, IconEyeSlash, IconCheck } from '../components/Icons.jsx';
 
@@ -26,7 +25,10 @@ export default function Register() {
     if (!turnstileToken) { setErr('Selesaikan verifikasi keamanan terlebih dahulu.'); return; }
     setBusy(true); navigator.vibrate?.(10);
     try {
-      const result = await register(username, password, displayName.trim() || username, turnstileToken, getElapsedMs(), await getFingerprint());
+      const deviceId = await import('../utils/fingerprint.js')
+        .then(({ getFingerprint }) => getFingerprint())
+        .catch(() => null);
+      const result = await register(username, password, displayName.trim() || username, turnstileToken, getElapsedMs(), deviceId);
       if (result.success) { navigator.vibrate?.([10, 50, 10]); navigate('/'); }
       else { setErr(result.error || 'Pendaftaran gagal. Coba lagi.'); navigator.vibrate?.([50, 30, 50]); }
     } catch (error) { setErr(error.response?.data?.error || 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'); navigator.vibrate?.([50, 30, 50]); }
