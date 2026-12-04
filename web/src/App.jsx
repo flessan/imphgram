@@ -134,6 +134,22 @@ export default function App() {
     }
   }, [user, location.search]);
   useKeyboardShortcuts({ onOpenComposer: () => openComposer(), onToggleTheme: toggleTheme, onShowShortcuts: () => setShortcutsOpen(true), onSearch: () => { if (window.innerWidth < 900) navigate('/explore'); else searchRef.current?.focus(); }, isLoggedIn: !!user, suspended: composerOpen || shortcutsOpen || playgroundOpen });
+  const primaryNavigation = [
+    {
+      to: '/',
+      label: 'Diskusi',
+      Icon: IconHome,
+      active: location.pathname === '/' || location.pathname.startsWith('/p/') || location.pathname.startsWith('/u/'),
+    },
+    { to: '/files', label: 'Berkas', Icon: IconFolder, active: location.pathname === '/files' },
+    {
+      to: '/explore',
+      label: 'Komunitas',
+      Icon: IconCompass,
+      active: location.pathname === '/explore' || location.pathname.startsWith('/tag/'),
+    },
+  ];
+
   const routes = <Routes>
     <Route path="/" element={<Feed/>}/>
     <Route path="/explore" element={<Explore/>}/>
@@ -162,11 +178,7 @@ export default function App() {
     <header className={`top-bar imphgram-topbar ${scrolled ? 'scrolled' : ''}`}>
       <div className="top-bar-brand"><Brand/><span className="brand-tagline">Ngobrol. Berbagi. Terhubung.</span></div>
       <nav className="top-primary-nav" aria-label="Navigasi utama">
-        {[
-          { to: '/', label: 'Diskusi', Icon: IconHome, active: location.pathname === '/' },
-          { to: '/files', label: 'Berkas', Icon: IconFolder, active: location.pathname === '/files' },
-          { to: '/explore', label: 'Komunitas', Icon: IconCompass, active: location.pathname === '/explore' || location.pathname.startsWith('/tag/') },
-        ].map(({ to, label, Icon, active }) => <Link key={to} to={to} className={`top-primary-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18}/><span>{label}</span></Link>)}
+        {primaryNavigation.map(({ to, label, Icon, active }) => <Link key={to} to={to} className={`top-primary-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18}/><span>{label}</span></Link>)}
       </nav>
       <form className="global-search" role="search" onSubmit={(event) => { event.preventDefault(); const query = new FormData(event.currentTarget).get('q'); navigate(`/explore?q=${encodeURIComponent(query || '')}`); }}>
         <IconSearch size={15}/><button type="button" className="global-search-toggle" aria-label="Fokus pencarian" onClick={() => searchRef.current?.focus()}><IconSearch size={15}/></button><input ref={searchRef} name="q" type="search" placeholder="Cari diskusi atau anggota…" aria-label="Cari di IMPHGRAM" autoComplete="off"/><kbd>/</kbd>
@@ -179,11 +191,7 @@ export default function App() {
       </div>
     </header>
     <nav className="mobile-primary-nav" aria-label="Navigasi utama">
-      {[
-        { to: '/', label: 'Diskusi', Icon: IconHome, active: location.pathname === '/' },
-        { to: '/files', label: 'Berkas', Icon: IconFolder, active: location.pathname === '/files' },
-        { to: '/explore', label: 'Komunitas', Icon: IconCompass, active: location.pathname === '/explore' || location.pathname.startsWith('/tag/') },
-      ].map(({ to, label, Icon, active }) => <Link key={to} to={to} className={`top-primary-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18}/><span>{label}</span></Link>)}
+      {primaryNavigation.map(({ to, label, Icon, active }) => <Link key={to} to={to} className={`top-primary-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18}/><span>{label}</span></Link>)}
     </nav>
     <div className="app-body imphgram-app-body">
       <main ref={mainRef} className="container" id="main-content" tabIndex={-1}><Suspense fallback={<Skeleton count={3}/>}><div className="page-transition" ref={pageRef} key={location.pathname}>{routes}</div></Suspense></main>
