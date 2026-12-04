@@ -37,15 +37,7 @@ if ('caches' in window) {
     .catch(() => {});
 }
 
-let applyServiceWorkerUpdate;
-applyServiceWorkerUpdate = registerSW({
-  immediate: true,
-  onNeedRefresh() {
-    window.dispatchEvent(new CustomEvent('imphgram:update-ready', {
-      detail: { update: () => applyServiceWorkerUpdate?.(true) },
-    }));
-  },
-});
+registerSW({ immediate: true });
 
 window.api = api;
 window.auditAPI = auditAllEndpoints;
