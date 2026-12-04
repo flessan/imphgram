@@ -6,7 +6,6 @@ import { parsePostContent } from '../utils/markdownParser.js';
 import { ACCEPT_ATTRIBUTE, DEFAULT_MAX_BYTES, insertImageMarkdown, insertFileMarkdown, extractImageUrls, extractFileUrls, stripImages, stripFileLinks, isGifUrl } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
 import useFormTimer from '../hooks/useFormTimer';
-import { getFingerprint } from '../utils/fingerprint';
 import Modal from './Modal.jsx';
 import { useSnackbar } from './Snackbar.jsx';
 import { IconClose, IconEdit, IconEye, IconFileText, IconFocus, IconLink, IconSave, IconVote, IconCamera, IconBold, IconItalic, IconCode, IconSparkles, IconCreate, IconSend, IconLock, IconGlobe, IconCheck, IconAlert, IconTag, IconMinimize2 as IconMinimize, IconTrash } from './Icons.jsx';
@@ -149,7 +148,9 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
       turnstileToken,
       poll: showPollForm ? { options: cleanOptions, durationDays: Number(pollDuration) } : undefined,
       _ft: getElapsedMs(),
-      _did: await getFingerprint(),
+      _did: await import('../utils/fingerprint.js')
+        .then(({ getFingerprint }) => getFingerprint())
+        .catch(() => null),
     };
     const requestFingerprint = JSON.stringify({
       content: payload.content,
