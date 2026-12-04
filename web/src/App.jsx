@@ -6,7 +6,7 @@ import { ComposerModal } from './components/Composer.jsx';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
 import PlaygroundModal from './components/PlaygroundModal.jsx';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
-import { IconSearch, IconArrowRight, IconFeather, IconHome, IconFolder, IconCompass } from './components/Icons.jsx';
+import { IconSearch, IconArrowRight, IconFeather, IconHome, IconFolder, IconCompass, IconClose } from './components/Icons.jsx';
 import AccountPopover from './components/AccountPopover.jsx';
 import NotificationPopover from './components/NotificationPopover.jsx';
 import BackToTop from './components/BackToTop.jsx';
