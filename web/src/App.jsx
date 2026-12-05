@@ -3,11 +3,10 @@ import { Routes, Route, Link, Navigate, useNavigate, useLocation } from 'react-r
 import { useAuth } from './auth.jsx';
 import BrandMark from './components/BrandMark.jsx';
 import { ComposerModal } from './components/Composer.jsx';
-import { initFingerprint } from './utils/fingerprint';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
 import PlaygroundModal from './components/PlaygroundModal.jsx';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
-import { IconSearch, IconArrowRight, IconFeather, IconHome, IconFolder, IconCompass } from './components/Icons.jsx';
+import { IconSearch, IconArrowRight, IconFeather, IconHome, IconFolder, IconCompass, IconClose } from './components/Icons.jsx';
 import AccountPopover from './components/AccountPopover.jsx';
 import NotificationPopover from './components/NotificationPopover.jsx';
 import BackToTop from './components/BackToTop.jsx';
@@ -16,7 +15,6 @@ import { ACCENT_PRESETS, applyAccentColor } from './utils/theme.js';
 import { initPlayfulEffects } from './utils/effects.js';
 import { pageEnter } from './utils/motion.js';
 import { updateSeo } from './utils/seo.js';
-import { useSnackbar } from './components/Snackbar.jsx';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Register = lazy(() => import('./pages/Register.jsx'));
@@ -52,7 +50,6 @@ function Brand() {
 }
 export default function App() {
   const { user, logout, unreadCount, setUnreadCount } = useAuth();
-  const { showSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -74,16 +71,6 @@ export default function App() {
   const isEmbed = location.pathname.startsWith('/embed/');
 
   useEffect(() => { updateSeo(location); }, [location.pathname, location.search]);
-  useEffect(() => {
-    const onUpdateReady = (event) => {
-      showSnackbar('Pembaruan IMPHGRAM siap dipasang.', {
-        label: 'Perbarui',
-        onClick: () => event.detail?.update?.(),
-      }, 12000);
-    };
-    window.addEventListener('imphgram:update-ready', onUpdateReady);
-    return () => window.removeEventListener('imphgram:update-ready', onUpdateReady);
-  }, [showSnackbar]);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
     if (!media) return undefined;
@@ -114,7 +101,6 @@ export default function App() {
     handleScroll(); window.addEventListener('scroll', handleScroll, { passive: true });
     const handleInstall = (event) => { event.preventDefault(); setInstallEvent(event); };
     window.addEventListener('beforeinstallprompt', handleInstall);
-    initFingerprint();
     return () => { window.removeEventListener('scroll', handleScroll); window.removeEventListener('beforeinstallprompt', handleInstall); };
   }, []);
   const toggleTheme = () => setThemeMode(theme === 'dark' ? 'light' : 'dark');
