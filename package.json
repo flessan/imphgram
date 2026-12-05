@@ -16,7 +16,7 @@
     "verify": "npm run prisma:validate && node scripts/check-syntax.mjs && npm run test && npm run build --prefix web && npm run test:e2e",
     "test:e2e": "playwright test",
     "build:web": "npm run prisma:generate && npm install --prefix web && npm run build --prefix web",
-    "build:production": "RUN_PRISMA_MIGRATIONS=1 node scripts/build.mjs"
+    "build:production": "node scripts/build.mjs --migrate"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.9.4",
