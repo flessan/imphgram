@@ -1,6 +1,6 @@
 // functions/api/routes/auth.js
 import { Hono } from 'hono';
-import { sign } from 'hono/jwt';
+import { sign, verify } from 'hono/jwt';
 import { hashPassword as hashPasswordHelper, verifyPassword, needsPasswordUpgrade, upgradePasswordHash } from '../utils/password.js';
 import { authRequired, neonAuthRequired } from '../middleware/auth.js';
 
