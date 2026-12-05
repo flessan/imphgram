@@ -3,6 +3,9 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import useFormTimer from '../hooks/useFormTimer';
 import AuthLayout from '../components/AuthLayout.jsx';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faGoogle } from '@fortawesome/free-brands-svg-icons';
+import { authClient } from '../neonAuth.js';
 import { IconAlert, IconEye, IconEyeSlash } from '../components/Icons.jsx';
 
 export default function Login() {
@@ -16,6 +19,25 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const { getElapsedMs } = useFormTimer();
   useEffect(() => { const errorParam = searchParams.get('error'); if (errorParam) setErr(errorParam); }, [searchParams]);
+  async function signInWithGoogle() {
+    if (!authClient) {
+      setErr('Login Google belum dikonfigurasi untuk deployment ini.');
+      return;
+    }
+    setErr('');
+    setBusy(true);
+    try {
+      const result = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: `${window.location.origin}/auth/callback`,
+      });
+      if (result.error) throw result.error;
+    } catch (error) {
+      setErr(error.message || 'Tidak dapat memulai login Google. Coba lagi.');
+      setBusy(false);
+    }
+  }
+
   async function submit(event) {
     event.preventDefault(); setErr(''); setBusy(true); navigator.vibrate?.(10);
     try {
@@ -35,5 +57,12 @@ export default function Login() {
       {err && <div className="inline-alert error" role="alert"><IconAlert size={16}/><span>{err}</span></div>}
       <button type="submit" className="btn-filled auth-submit" disabled={busy || !username.trim() || !password}>{busy ? <span className="spinner"/> : null}{busy ? 'Memproses…' : 'Masuk'}</button>
     </form>
+    {authClient && <>
+      <div className="auth-divider"><span>atau</span></div>
+      <button type="button" className="btn-outlined auth-submit auth-google-button" onClick={signInWithGoogle} disabled={busy}>
+        <FontAwesomeIcon icon={faGoogle} aria-hidden="true" />
+        {busy ? 'Menghubungkan…' : 'Lanjutkan dengan Google'}
+      </button>
+    </>}
   </AuthLayout>;
 }
