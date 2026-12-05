@@ -36,7 +36,7 @@ jobs:
         run: npm ci
 
       - name: Install web dependencies
-        run: npm ci --prefix web
+        run: npm install --prefix web --no-audit --no-fund
 
       - name: Validate Prisma schema
         run: npx prisma validate
