@@ -2,9 +2,8 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { IconClose } from './Icons.jsx';
 import { modalEnter } from '../utils/motion.js';
+import { acquireBodyScrollLock } from '../utils/scrollLock.js';
 
-let lockCount = 0;
-let originalOverflow = '';
 const dialogStack = [];
 export function prefersReducedMotion() { return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches); }
 export function scrollBehavior() { return prefersReducedMotion() ? 'auto' : 'smooth'; }
@@ -27,7 +26,7 @@ export default function Modal({ open = true, onClose, title, description, childr
     const node = ref.current;
     const token = {};
     dialogStack.push(token);
-    if (lockCount++ === 0) { originalOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; }
+    const releaseScrollLock = acquireBodyScrollLock();
     const focusTimer = setTimeout(() => {
       const target = node?.querySelector('[data-autofocus]') || node?.querySelector(focusableSelector) || node;
       target?.focus({ preventScroll: true });
@@ -47,7 +46,7 @@ export default function Modal({ open = true, onClose, title, description, childr
       clearTimeout(focusTimer);
       document.removeEventListener('keydown', onKey, true);
       const index = dialogStack.indexOf(token); if (index !== -1) dialogStack.splice(index, 1);
-      if (--lockCount === 0) document.body.style.overflow = originalOverflow;
+      releaseScrollLock();
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [open, dismissible]);
