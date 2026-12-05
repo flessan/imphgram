@@ -129,6 +129,7 @@ export function AuthProvider({ children }) {
         _did: deviceId
       });
       localStorage.setItem('anomia_token', r.data.token);
+      localStorage.setItem(AUTH_PROVIDER_KEY, 'legacy');
       setUser(r.data.user);
       return { success: true };
     } catch (err) {
