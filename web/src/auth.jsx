@@ -69,13 +69,12 @@ export function AuthProvider({ children }) {
   }, [handleSessionExpired]);
 
   // Login function
-  const login = useCallback(async (username, password, formTimerMs, deviceId) => {
+  const login = useCallback(async (username, password, formTimerMs) => {
     try {
       const r = await api.post('/auth/login', {
         username,
         password,
         _ft: formTimerMs,
-        _did: deviceId
       });
       localStorage.setItem('anomia_token', r.data.token);
       setUser(r.data.user);
@@ -87,7 +86,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Register function
-  const register = useCallback(async (username, password, displayName, turnstileToken, formTimerMs, deviceId) => {
+  const register = useCallback(async (username, password, displayName, turnstileToken, formTimerMs) => {
     try {
       const r = await api.post('/auth/register', {
         username,
@@ -95,7 +94,6 @@ export function AuthProvider({ children }) {
         displayName,
         turnstileToken,
         _ft: formTimerMs,
-        _did: deviceId
       });
       localStorage.setItem('anomia_token', r.data.token);
       setUser(r.data.user);

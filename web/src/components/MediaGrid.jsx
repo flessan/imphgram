@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { mediaGridClass, isGifUrl, isImageUrl } from '../utils/media.js';
 import { formatBytes } from '../utils/format.js';
+import { acquireBodyScrollLock } from '../utils/scrollLock.js';
 import { IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconGif, IconPlay, IconFileText } from './Icons.jsx';
 
 /* ============================================
@@ -101,12 +102,13 @@ export default function MediaGrid({ media = [], postId }) {
     });
   }, [items.length]);
 
+  const isOpen = openIndex >= 0;
+
   useEffect(() => {
-    if (openIndex < 0) return undefined;
+    if (!isOpen) return undefined;
     const previousFocus = document.activeElement;
     closeRef.current?.focus();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScrollLock = acquireBodyScrollLock();
 
     const onKey = (event) => {
       if (event.key === 'Escape') close();
@@ -124,10 +126,10 @@ export default function MediaGrid({ media = [], postId }) {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
-  }, [openIndex, close, step]);
+  }, [isOpen, close, step]);
 
   if (!items.length && !files.length) return null;
 

@@ -148,9 +148,6 @@ export function ComposerModal({ isOpen, onClose, initialContent = '', initialDra
       turnstileToken,
       poll: showPollForm ? { options: cleanOptions, durationDays: Number(pollDuration) } : undefined,
       _ft: getElapsedMs(),
-      _did: await import('../utils/fingerprint.js')
-        .then(({ getFingerprint }) => getFingerprint())
-        .catch(() => null),
     };
     const requestFingerprint = JSON.stringify({
       content: payload.content,

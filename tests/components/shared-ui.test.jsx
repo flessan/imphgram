@@ -5,6 +5,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import Modal from '../../web/src/components/Modal.jsx';
 import ConfirmDialog from '../../web/src/components/ConfirmDialog.jsx';
 import { Tabs, Tab, EmptyState, ErrorState } from '../../web/src/components/UI.jsx';
+import { acquireBodyScrollLock } from '../../web/src/utils/scrollLock.js';
 
 afterEach(cleanup);
 
@@ -34,6 +35,28 @@ describe('Modal', () => {
     fireEvent.mouseDown(document.querySelector('.modal-backdrop'));
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Tutup dialog' }).disabled).toBe(true);
+  });
+});
+
+describe('body scroll lock', () => {
+  it('keeps scrolling disabled until every overlay releases its lock', () => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'auto';
+
+    const releaseDialog = acquireBodyScrollLock();
+    const releaseLightbox = acquireBodyScrollLock();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    releaseDialog();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    releaseLightbox();
+    expect(document.body.style.overflow).toBe('auto');
+
+    // A cleanup may run more than once; releasing again must be harmless.
+    releaseLightbox();
+    expect(document.body.style.overflow).toBe('auto');
+    document.body.style.overflow = previousOverflow;
   });
 });
 
