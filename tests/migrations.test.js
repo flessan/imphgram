@@ -60,6 +60,29 @@ describe('database migrations', () => {
     );
   });
 
+  it('adds a nullable unique Neon Auth identity without changing local user IDs', async () => {
+    const columns = await database.columns('User');
+    const neonIdentity = columns.find((column) => column.column_name === 'neonAuthId');
+    expect(neonIdentity).toBeTruthy();
+    expect(neonIdentity.is_nullable).toBe('YES');
+    expect(await database.indexes('User')).toContain('User_neonAuthId_key');
+
+    const now = new Date().toISOString();
+    await database.db.query(
+      `INSERT INTO "User" ("id","username","passwordHash","updatedAt")
+       VALUES ($1,$2,$3,$4), ($5,$6,$7,$4)`,
+      ['u_old_a', 'old_user_a', 'hash-a', now, 'u_old_b', 'old_user_b', 'hash-b'],
+    );
+    const users = await database.db.query(
+      `SELECT "id", "neonAuthId" FROM "User" WHERE "id" IN ($1, $2) ORDER BY "id"`,
+      ['u_old_a', 'u_old_b'],
+    );
+    expect(users.rows).toEqual([
+      { id: 'u_old_a', neonAuthId: null },
+      { id: 'u_old_b', neonAuthId: null },
+    ]);
+  });
+
   it('keeps legacy Cloudinary URLs renderable while registering them', async () => {
     const now = new Date().toISOString();
     await database.db.query(
