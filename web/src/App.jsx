@@ -17,6 +17,7 @@ import { pageEnter } from './utils/motion.js';
 import { updateSeo } from './utils/seo.js';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
+const AuthCallback = lazy(() => import('./pages/AuthCallback.jsx'));
 const Register = lazy(() => import('./pages/Register.jsx'));
 const Feed = lazy(() => import('./pages/Feed.jsx'));
 const Profile = lazy(() => import('./pages/Profile.jsx'));
@@ -141,6 +142,7 @@ export default function App() {
     <Route path="/explore" element={<Explore/>}/>
     <Route path="/files" element={<RequireAuth><Files/></RequireAuth>}/>
     <Route path="/login" element={<Login/>}/>
+    <Route path="/auth/callback" element={<AuthCallback/>}/>
     <Route path="/register" element={<Register/>}/>
     <Route path="/u/:username" element={<Profile/>}/>
     <Route path="/u/:username/followers" element={<FollowList type="followers"/>}/>
@@ -159,7 +161,7 @@ export default function App() {
     <Route path="*" element={<EmptyState icon={IconSearch} title="Sepertinya kita tersesat" action={<Link to="/" className="btn-filled">Kembali ke beranda <IconArrowRight size={15}/></Link>}>Halaman ini tidak tersedia atau sudah dipindahkan.</EmptyState>}/>
   </Routes>;
   if (isEmbed) return <main className="embed-shell"><Suspense fallback={<Skeleton label="Memuat postingan"/>}>{routes}</Suspense></main>;
-  return <div className={`app-layout ${['/login', '/register'].includes(location.pathname) ? 'is-auth' : ''}`}>
+  return <div className={`app-layout ${['/login', '/register', '/auth/callback'].includes(location.pathname) ? 'is-auth' : ''}`}>
     <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
     <header className={`top-bar imphgram-topbar ${scrolled ? 'scrolled' : ''}`}>
       <div className="top-bar-brand"><Brand/><span className="brand-tagline">Ngobrol. Berbagi. Terhubung.</span></div>
