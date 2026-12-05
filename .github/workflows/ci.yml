@@ -53,8 +53,8 @@ jobs:
       - name: Run API, migration, and component tests
         run: npm test
 
-      - name: Build web application
-        run: npm run build --prefix web
+      - name: Build application through deployment script
+        run: npm run build
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
