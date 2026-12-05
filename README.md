@@ -129,13 +129,15 @@ npm test
 
 ### Production database
 
-The root `npm run build` script runs Prisma migrations and generates the Prisma client before building the frontend. Configure `DATABASE_URL` for the build environment and production runtime. For an existing production database, apply migrations with:
+The root `npm run build` uses `CF_PAGES_BRANCH` to apply migrations only when Cloudflare Pages builds the configured production branch (default: `main`). Preview branch builds and ordinary local builds skip database migrations, so a preview cannot accidentally mutate the production schema.
+
+Set the Cloudflare Pages project build command to `npm run build` at the repository root. Configure `DATABASE_URL` for both the build and Pages Functions runtime. For an intentional manual production build, use:
 
 ```bash
-npm run prisma:migrate:deploy
+npm run build:production
 ```
 
-Verify that `/api/health/db` reports `schema: "current"`. Do not use `prisma db push` against the production database.
+Or apply migrations explicitly with `npm run prisma:migrate:deploy`. Verify that `/api/health/db` reports `schema: "current"`. Do not use `prisma db push` against the production database.
 
 ### Tests
 
