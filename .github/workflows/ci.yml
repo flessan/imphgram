@@ -47,8 +47,8 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
-      - name: Check Cloudflare Functions syntax
-        run: find functions -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Check build and Cloudflare Functions syntax
+        run: node --check scripts/build.mjs && find functions -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
       - name: Run API, migration, and component tests
         run: npm test
