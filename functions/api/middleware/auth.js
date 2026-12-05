@@ -52,7 +52,9 @@ async function verifyNeonAuthToken(token, env) {
     const now = Math.floor(Date.now() / 1000);
     const normalizedIssuer = issuer.replace(/\/+$/, '');
 
-    if (typeof payload.iss !== 'string' || payload.iss.replace(/\\/+$/, '') !== normalizedIssuer) return null;
+    let tokenIssuer = typeof payload.iss === 'string' ? payload.iss : '';
+    while (tokenIssuer.endsWith('/')) tokenIssuer = tokenIssuer.slice(0, -1);
+    if (tokenIssuer !== normalizedIssuer) return null;
     if (typeof payload.sub !== 'string' || !payload.sub) return null;
     if (typeof payload.exp !== 'number' || payload.exp <= now) return null;
     if (typeof payload.nbf === 'number' && payload.nbf > now) return null;
