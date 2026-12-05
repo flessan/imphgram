@@ -4704,3 +4704,26 @@ input:focus, textarea:focus, select:focus {
   .trending-sidebar-wrap { display: none; }
   .container { max-width: 720px; }
 }
+
+
+/* Neon Auth option on the existing login surface. */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1 1 auto;
+  border-top: 1px solid var(--md-outline-variant);
+}
+.auth-google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
