@@ -4,12 +4,12 @@ import api from './api';
 import { authClient } from './neonAuth.js';
 
 const AuthContext = createContext(null);
+const AUTH_PROVIDER_KEY = 'anomia_auth_provider';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
-  const AUTH_PROVIDER_KEY = 'anomia_auth_provider';
 
   // Fungsi terpusat untuk handle session expired
   const handleSessionExpired = useCallback(() => {
