@@ -19,10 +19,7 @@ export default function Login() {
   async function submit(event) {
     event.preventDefault(); setErr(''); setBusy(true); navigator.vibrate?.(10);
     try {
-      const deviceId = await import('../utils/fingerprint.js')
-        .then(({ getFingerprint }) => getFingerprint())
-        .catch(() => null);
-      const result = await login(username.trim(), password, getElapsedMs(), deviceId);
+      const result = await login(username.trim(), password, getElapsedMs());
       if (result.success) { navigator.vibrate?.([10, 50, 10]); navigate('/'); }
       else { setErr(result.error || 'Username atau password tidak sesuai.'); navigator.vibrate?.([50, 30, 50]); }
     } catch (error) { setErr(error.response?.data?.error || 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'); navigator.vibrate?.([50, 30, 50]); }
