@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Tabs, Tab } from '../components/UI.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import api from '../api';
+import { authClient } from '../neonAuth.js';
 import { useAuth } from '../auth.jsx';
 import LazyImage from '../components/LazyImage.jsx';
 import { useSnackbar } from '../components/Snackbar.jsx';
@@ -71,6 +72,7 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [removeTarget, setRemoveTarget] = useState(null);
+  const [googleLinkBusy, setGoogleLinkBusy] = useState(false);
 
   const [gallery, setGallery] = useState([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
@@ -186,6 +188,25 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
       flash('Data diekspor.');
     } catch (error) {
       setErr(error.response?.data?.error || 'Ekspor data gagal.');
+    }
+  }
+
+  async function linkGoogleAccount() {
+    if (!authClient) {
+      setErr('Login Google belum dikonfigurasi untuk deployment ini.');
+      return;
+    }
+    setGoogleLinkBusy(true);
+    setErr('');
+    try {
+      const result = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: `${window.location.origin}/auth/callback?link=1`,
+      });
+      if (result.error) throw result.error;
+    } catch (error) {
+      setErr(error.message || 'Tidak dapat memulai proses hubungkan Google.');
+      setGoogleLinkBusy(false);
     }
   }
 
@@ -459,6 +480,21 @@ export default function Settings({ theme, themeMode, setThemeMode, accentIndex, 
               <span className="setting-row-label">Bergabung</span>
               <span className="setting-row-value">{user.createdAt ? new Date(user.createdAt).toLocaleDateString('id-ID', { year: 'numeric', month: 'long' }) : '—'}</span>
             </div>
+            <div className="setting-row">
+              <span className="setting-row-label">Login Google</span>
+              {user.hasGoogleLogin ? (
+                <span className="setting-row-value">Terhubung</span>
+              ) : authClient ? (
+                <button type="button" className="btn-outlined small" onClick={linkGoogleAccount} disabled={googleLinkBusy}>
+                  {googleLinkBusy ? 'Membuka Google…' : 'Hubungkan Google'}
+                </button>
+              ) : (
+                <span className="setting-row-value">Belum dikonfigurasi</span>
+              )}
+            </div>
+            {!user.hasGoogleLogin && authClient && (
+              <p className="field-hint">Hubungkan secara manual agar akun lama ini bisa digunakan untuk masuk dengan Google. Email yang sama tidak akan otomatis menggabungkan akun.</p>
+            )}
             <button type="button" className="btn-outlined" onClick={() => { logout(); navigate('/login'); }} style={{ width: '100%', marginTop: 8 }}>
               Keluar dari akun
             </button>
