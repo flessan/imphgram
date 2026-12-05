@@ -1,7 +1,7 @@
 // functions/api/middleware/auth.js
 import { verify } from 'hono/jwt';
 
-let jwksCache = { keys: null, expiresAt: 0 };
+let jwksCache = { url: null, keys: null, expiresAt: 0 };
 
 function decodeBase64Url(value) {
     const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -18,7 +18,7 @@ async function getNeonJwks(env) {
     const url = env?.NEON_AUTH_JWKS_URL;
     if (!url) throw new Error('NEON_AUTH_JWKS_URL is not configured');
 
-    if (jwksCache.keys && jwksCache.expiresAt > Date.now()) {
+    if (jwksCache.url === url && jwksCache.keys && jwksCache.expiresAt > Date.now()) {
         return jwksCache.keys;
     }
 
@@ -34,7 +34,7 @@ async function getNeonJwks(env) {
         throw new Error('Neon Auth JWKS does not contain signing keys');
     }
 
-    jwksCache = { keys: document.keys, expiresAt: Date.now() + 5 * 60 * 1000 };
+    jwksCache = { url, keys: document.keys, expiresAt: Date.now() + 5 * 60 * 1000 };
     return jwksCache.keys;
 }
 
