@@ -5,7 +5,7 @@
   "description": "Anonimbuz - Platform sosial anonim: Telegraph Cloud media, reaksi sosial lengkap, dan workspace bergaya Discord (Hono + Prisma + React)",
   "main": "functions/api/[[route]].js",
   "scripts": {
-    "build": "npm run prisma:migrate:deploy && npm run prisma:generate && npm install --prefix web && npm run build --prefix web",
+    "build": "node scripts/build.mjs",
     "dev:backend": "wrangler pages dev --port 3000",
     "prisma:push": "prisma db push",
     "prisma:generate": "prisma generate",
@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify": "npm run prisma:validate && node scripts/check-syntax.mjs && npm run test && npm run build --prefix web && npm run test:e2e",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:web": "npm run prisma:generate && npm install --prefix web && npm run build --prefix web",
+    "build:production": "node scripts/build.mjs --migrate"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.9.4",

@@ -42,6 +42,7 @@ const REQUIRED_SCHEMA_PROBES = [
   'SELECT 1 FROM "MediaAsset" LIMIT 0',
   'SELECT 1 FROM "CommentReaction" LIMIT 0',
   'SELECT "meta" FROM "Notification" LIMIT 0',
+  'SELECT "neonAuthId" FROM "User" LIMIT 0',
 ];
 
 export function createApiApp({ prisma: injectedPrisma = null } = {}) {
@@ -160,6 +161,25 @@ export function createApiApp({ prisma: injectedPrisma = null } = {}) {
         error: 'Database migrations are pending',
       }, 503);
     }
+  });
+
+  // Resolve Managed Neon Auth identities to IMPHGRAM's existing User.id.
+  // The public profile and all existing foreign keys continue to use User.id.
+  app.use('*', async (c, next) => {
+    const neonAuthId = c.get('neonAuthId');
+    if (neonAuthId && !c.get('userId')) {
+      try {
+        const user = await c.get('prisma').user.findUnique({
+          where: { neonAuthId },
+          select: { id: true },
+        });
+        if (user?.id) c.set('userId', user.id);
+      } catch (error) {
+        console.error('[Auth] Failed to resolve Neon identity:', error?.message || error);
+        return c.json({ error: 'Gagal memeriksa identitas akun.' }, 500);
+      }
+    }
+    await next();
   });
 
   // ---------------------------------------------------------------- routes

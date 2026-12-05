@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createTestApp, tokenFor, makeEnv, seedStore } from './helpers/api.js';
+import { createTestApp, tokenFor, makeEnv, seedStore, TEST_PASSWORD } from './helpers/api.js';
 import { notificationToJSON } from '../functions/api/lib/notificationSerializer.js';
 
 let ctx;
@@ -768,5 +768,29 @@ describe('follow graph', () => {
     const budiFollowing = await ctx.get('/users/budi/following');
     expect(budiFollowing.body.totalCount).toBe(2);
     expect(budiFollowing.body.following.map((u) => u.username).sort()).toEqual(['ana', 'moderator']);
+  });
+});
+
+
+describe('Neon Auth migration compatibility', () => {
+  it('keeps legacy password login available', async () => {
+    const response = await ctx.post('/auth/login', {
+      body: { username: 'ana', password: TEST_PASSWORD },
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.token).toBeTruthy();
+    expect(response.body.user.username).toBe('ana');
+  });
+
+  it('does not permit Neon profile operations without a verified Neon session', async () => {
+    const session = await ctx.get('/auth/neon/session');
+    const complete = await ctx.post('/auth/neon/complete', {
+      body: { username: 'new_member' },
+    });
+    const link = await ctx.post('/auth/neon/link', { body: {} });
+
+    expect(session.status).toBe(401);
+    expect(complete.status).toBe(401);
+    expect(link.status).toBe(401);
   });
 });
