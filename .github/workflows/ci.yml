@@ -35,8 +35,11 @@ jobs:
       - name: Install API dependencies
         run: npm ci
 
+      - name: Refresh web dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --prefix web --no-audit --no-fund
+
       - name: Install web dependencies
-        run: npm install --prefix web --no-audit --no-fund
+        run: npm ci --prefix web
 
       - name: Validate Prisma schema
         run: npx prisma validate
