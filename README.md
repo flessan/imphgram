@@ -69,6 +69,30 @@ Anonimbuz/
 └── prisma/              # PostgreSQL schema and migrations
 ```
 
+## Google Sign-In with Neon Auth
+
+Google sign-in is provided by Managed Neon Auth. IMPHGRAM keeps its own `User.id` as the application identity so existing posts, comments, follows, notifications, and other relations remain intact.
+
+Configure these variables in Cloudflare Pages:
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `VITE_NEON_AUTH_URL` | Build environment | Neon Auth base URL used by the React client |
+| `NEON_AUTH_BASE_URL` | Pages Functions runtime | Expected JWT issuer when verifying Neon Auth tokens |
+| `NEON_AUTH_JWKS_URL` | Pages Functions runtime | Public JWKS endpoint used to verify EdDSA session tokens |
+| `JWT_SECRET` | Pages Functions runtime | Retained for existing username/password sessions during migration |
+
+Use the URLs shown by Neon for the production branch. Do not place Google's OAuth Client Secret in Cloudflare Pages, frontend variables, or GitHub; the secret belongs only in Neon Auth's Google provider configuration. The public `VITE_NEON_AUTH_URL` is not a secret.
+
+The app supports two sign-in paths during the transition:
+
+- Existing members can keep signing in with username and password. From **Pengaturan → Akun**, they can explicitly connect Google to their current IMPHGRAM account.
+- New Google users choose an IMPHGRAM username during profile setup. Google email and profile name are not copied into public profile fields, and accounts are never auto-linked by matching email addresses.
+
+The migration adds only a nullable, unique `User.neonAuthId` column. It does not rewrite local user IDs or existing relations. The production build runs `prisma migrate deploy`; deploy only after the updated application and environment variables are ready.
+
+Add the production origin (and local development origin when needed) to the branch's Neon Auth trusted domains. Keep the existing password login enabled until Google sign-in and account linking have been tested in production.
+
 ## Development
 
 Install dependencies:
