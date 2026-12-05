@@ -42,6 +42,7 @@ const REQUIRED_SCHEMA_PROBES = [
   'SELECT 1 FROM "MediaAsset" LIMIT 0',
   'SELECT 1 FROM "CommentReaction" LIMIT 0',
   'SELECT "meta" FROM "Notification" LIMIT 0',
+  'SELECT "neonAuthId" FROM "User" LIMIT 0',
 ];
 
 export function createApiApp({ prisma: injectedPrisma = null } = {}) {
