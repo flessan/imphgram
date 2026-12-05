@@ -42,46 +42,76 @@ async function verifyNeonAuthToken(token, env) {
     const parts = String(token).split('.');
     if (parts.length !== 3) return null;
 
-    const header = decodeJsonSegment(parts[0]);
-    if (header.alg !== 'EdDSA' || !header.kid) return null;
+    const [encodedHeader, encodedPayload, encodedSignature] = parts;
+    const header = decodeJsonSegment(encodedHeader);
+    if (!header.kid || header.crit?.length) return null;
+
+    const algorithms = {
+        EdDSA: {
+            kty: 'OKP',
+            crv: 'Ed25519',
+            importAlgorithm: { name: 'Ed25519' },
+            verifyAlgorithm: { name: 'Ed25519' },
+        },
+        RS256: {
+            kty: 'RSA',
+            importAlgorithm: { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+            verifyAlgorithm: { name: 'RSASSA-PKCS1-v1_5' },
+        },
+        ES256: {
+            kty: 'EC',
+            crv: 'P-256',
+            importAlgorithm: { name: 'ECDSA', namedCurve: 'P-256' },
+            verifyAlgorithm: { name: 'ECDSA', hash: 'SHA-256' },
+        },
+    };
+    const algorithm = algorithms[header.alg];
+    if (!algorithm) return null;
 
     const issuer = env?.NEON_AUTH_BASE_URL;
     if (!issuer) throw new Error('NEON_AUTH_BASE_URL is not configured');
 
-    const payload = decodeJsonSegment(parts[1]);
+    const payload = decodeJsonSegment(encodedPayload);
     const now = Math.floor(Date.now() / 1000);
     const normalizedIssuer = issuer.replace(/\/+$/, '');
-
     let tokenIssuer = typeof payload.iss === 'string' ? payload.iss : '';
     while (tokenIssuer.endsWith('/')) tokenIssuer = tokenIssuer.slice(0, -1);
+
     if (tokenIssuer !== normalizedIssuer) return null;
     if (typeof payload.sub !== 'string' || !payload.sub) return null;
     if (typeof payload.exp !== 'number' || payload.exp <= now) return null;
     if (typeof payload.nbf === 'number' && payload.nbf > now) return null;
 
+    const expectedAudience = env?.NEON_AUTH_JWT_AUDIENCE;
+    if (expectedAudience) {
+        const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+        if (!audiences.includes(expectedAudience)) return null;
+    }
+
     const jwks = await getNeonJwks(env);
     const jwk = jwks.find((key) =>
         key.kid === header.kid &&
-        key.kty === 'OKP' &&
-        key.crv === 'Ed25519' &&
-        (!key.alg || key.alg === 'EdDSA') &&
-        (!key.use || key.use === 'sig')
+        key.kty === algorithm.kty &&
+        (!algorithm.crv || key.crv === algorithm.crv) &&
+        (!key.alg || key.alg === header.alg) &&
+        (!key.use || key.use === 'sig') &&
+        (!key.key_ops || key.key_ops.includes('verify'))
     );
     if (!jwk) return null;
 
     const cryptoKey = await crypto.subtle.importKey(
         'jwk',
         jwk,
-        { name: 'Ed25519' },
+        algorithm.importAlgorithm,
         false,
         ['verify']
     );
 
     const verified = await crypto.subtle.verify(
-        { name: 'Ed25519' },
+        algorithm.verifyAlgorithm,
         cryptoKey,
-        decodeBase64Url(parts[2]),
-        new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+        decodeBase64Url(encodedSignature),
+        new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`)
     );
 
     return verified ? payload : null;
