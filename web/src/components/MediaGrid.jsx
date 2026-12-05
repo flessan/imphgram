@@ -102,8 +102,10 @@ export default function MediaGrid({ media = [], postId }) {
     });
   }, [items.length]);
 
+  const isOpen = openIndex >= 0;
+
   useEffect(() => {
-    if (openIndex < 0) return undefined;
+    if (!isOpen) return undefined;
     const previousFocus = document.activeElement;
     closeRef.current?.focus();
     const releaseScrollLock = acquireBodyScrollLock();
@@ -127,7 +129,7 @@ export default function MediaGrid({ media = [], postId }) {
       releaseScrollLock();
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
-  }, [openIndex, close, step]);
+  }, [isOpen, close, step]);
 
   if (!items.length && !files.length) return null;
 
