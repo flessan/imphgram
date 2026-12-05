@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 
 const productionBranch = process.env.PRODUCTION_BRANCH || 'main';
 const pagesBranch = process.env.CF_PAGES_BRANCH;
-const shouldMigrate = process.env.RUN_PRISMA_MIGRATIONS === '1'
+const shouldMigrate = process.argv.includes('--migrate')
+  || process.env.RUN_PRISMA_MIGRATIONS === '1'
   || (Boolean(pagesBranch) && pagesBranch === productionBranch);
 
 function run(command, args) {
