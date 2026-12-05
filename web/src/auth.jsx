@@ -1,6 +1,7 @@
 // web/src/auth.jsx
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import api from './api';
+import { authClient } from './neonAuth.js';
 
 const AuthContext = createContext(null);
 
@@ -8,10 +9,14 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
+  const AUTH_PROVIDER_KEY = 'anomia_auth_provider';
 
   // Fungsi terpusat untuk handle session expired
   const handleSessionExpired = useCallback(() => {
+    const provider = localStorage.getItem(AUTH_PROVIDER_KEY);
     localStorage.removeItem('anomia_token');
+    localStorage.removeItem(AUTH_PROVIDER_KEY);
+    if (provider === 'neon' && authClient) authClient.signOut().catch(() => {});
     setUser(null);
     setUnreadCount(0);
     if (!window.location.pathname.includes('/login')) {
@@ -49,20 +54,45 @@ export function AuthProvider({ children }) {
 
   // Load user data saat app pertama kali dibuka
   useEffect(() => {
+    const provider = localStorage.getItem(AUTH_PROVIDER_KEY);
     const token = localStorage.getItem('anomia_token');
+
+    if (provider === 'neon') {
+      if (!authClient) {
+        handleSessionExpired();
+        setLoading(false);
+        return;
+      }
+
+      api.get('/auth/neon/session')
+        .then((response) => {
+          if (response.data.user) setUser(response.data.user);
+          else handleSessionExpired();
+        })
+        .catch((err) => {
+          if (err.response?.status === 401 || err.response?.status === 403) {
+            handleSessionExpired();
+          } else {
+            console.error('Failed to restore Neon Auth session:', err);
+            setUser(null);
+          }
+        })
+        .finally(() => setLoading(false));
+      return;
+    }
+
     if (!token) {
       setLoading(false);
       return;
     }
 
-    api
-      .get('/auth/me')
-      .then((r) => setUser(r.data.user))
+    api.get('/auth/me')
+      .then((response) => setUser(response.data.user))
       .catch((err) => {
-        if (err.response?.status === 401) {
-          handleSessionExpired();
-        } else {
+        if (err.response?.status === 401) handleSessionExpired();
+        else {
           localStorage.removeItem('anomia_token');
+          localStorage.removeItem(AUTH_PROVIDER_KEY);
         }
       })
       .finally(() => setLoading(false));
@@ -78,6 +108,7 @@ export function AuthProvider({ children }) {
         _did: deviceId
       });
       localStorage.setItem('anomia_token', r.data.token);
+      localStorage.setItem(AUTH_PROVIDER_KEY, 'legacy');
       setUser(r.data.user);
       return { success: true };
     } catch (err) {
@@ -108,8 +139,18 @@ export function AuthProvider({ children }) {
 
   // Logout function
   const logout = useCallback(() => {
+    const provider = localStorage.getItem(AUTH_PROVIDER_KEY);
     localStorage.removeItem('anomia_token');
+    localStorage.removeItem(AUTH_PROVIDER_KEY);
     setUser(null);
+    setUnreadCount(0);
+    if (provider === 'neon' && authClient) authClient.signOut().catch(() => {});
+  }, []);
+
+  const completeNeonLogin = useCallback((nextUser) => {
+    localStorage.removeItem('anomia_token');
+    localStorage.setItem(AUTH_PROVIDER_KEY, 'neon');
+    setUser(nextUser);
     setUnreadCount(0);
   }, []);
 
@@ -127,10 +168,11 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    completeNeonLogin,
     loading,
     unreadCount,
     setUnreadCount,
-  }), [user, updateUser, login, register, logout, loading, unreadCount]);
+  }), [user, updateUser, login, register, logout, completeNeonLogin, loading, unreadCount]);
 
   return (
     <AuthContext.Provider value={contextValue}>
